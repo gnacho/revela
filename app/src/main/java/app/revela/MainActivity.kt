@@ -92,6 +92,9 @@ import androidx.compose.material.icons.filled.Texture
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -2391,21 +2394,29 @@ fun EditorScreen(
                                             TextButton(onClick = { undoAuto() }) { Text(stringResource(R.string.undo)) }
                                         }
                                     }
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.Center
+                                    // Los cinco parametros no caben de una vez: la fila se
+                                    // desplaza sola hasta el elegido, que ademas se puede
+                                    // cambiar con el gesto vertical sobre la foto.
+                                    val tuneRowState = rememberLazyListState()
+                                    LaunchedEffect(tuneParam) {
+                                        tuneRowState.animateScrollToItem(
+                                            TuneParam.entries.indexOf(tuneParam).coerceAtLeast(0)
+                                        )
+                                    }
+                                    LazyRow(
+                                        state = tuneRowState,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(horizontal = 12.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        TuneParam.entries.forEach { p ->
+                                        items(TuneParam.entries.toList()) { p ->
                                             FilterChip(
                                                 selected = tuneParam == p,
                                                 onClick = {
                                                     tuneParam = p
                                                     dragValue = Float.NaN
                                                 },
-                                                label = { Text(stringResource(p.labelRes), fontSize = 12.sp) },
-                                                modifier = Modifier.padding(horizontal = 4.dp)
+                                                label = { Text(stringResource(p.labelRes), fontSize = 12.sp) }
                                             )
                                         }
                                     }
@@ -4380,14 +4391,10 @@ fun FavoritesBar(
                     .padding(vertical = 4.dp)
             ) {
                 Icon(item.second, stringResource(item.third), tint = Ui.icon, modifier = Modifier.size(26.dp))
-                Text(
-                    stringResource(item.third),
+                AutoShrinkLabel(
+                    label = stringResource(item.third),
                     color = Ui.text,
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(top = 6.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
                 )
             }
         }
@@ -4399,14 +4406,12 @@ fun FavoritesBar(
                 .padding(vertical = 4.dp)
         ) {
             Icon(Icons.Outlined.Edit, stringResource(R.string.customize_toolbar), tint = Ui.textDim, modifier = Modifier.size(24.dp))
-            Text(
-                stringResource(R.string.customize_toolbar),
+            // El texto largo se queda como descripcion del icono para TalkBack; la etiqueta
+            // visible usa la version corta, que es la que cabe en 64dp.
+            AutoShrinkLabel(
+                label = stringResource(R.string.customize_toolbar_short),
                 color = Ui.textDim,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.padding(top = 6.dp)
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
             )
         }
     }
@@ -4454,16 +4459,10 @@ fun ToolsGrid(
                                     tint = Ui.icon,
                                     modifier = Modifier.size(26.dp)
                                 )
-                                Text(
-                                    stringResource(label),
+                                AutoShrinkLabel(
+                                    label = stringResource(label),
                                     color = Ui.textDim,
-                                    fontSize = 10.sp,
-                                    lineHeight = 12.sp,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    modifier = Modifier.padding(top = 6.dp)
+                                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
                                 )
                             }
                             IconButton(
