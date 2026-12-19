@@ -1,0 +1,161 @@
+# revela
+
+<p align="center">
+  <a href="README.md">English</a> |
+  <a href="README.es.md">Español</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/gnacho/revela/releases"><img alt="Release" src="https://img.shields.io/github/v/release/gnacho/revela"></a>
+  <a href="https://github.com/gnacho/revela/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/gnacho/revela/ci.yml?branch=main"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/gnacho/revela"></a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/hero-es-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/hero-es-light.png">
+    <img alt="El editor de revela con una foto de atardecer abierta y el carrusel de estilos abajo" src="assets/hero-es-light.png" width="300">
+  </picture>
+</p>
+
+revela es un editor de fotos para Android que funciona sin conexión, al estilo de Snapseed: tocas una herramienta, arrastras para ajustar y nada sale del teléfono. Sin cuenta, sin nube, sin seguimiento y sin anuncios. Está escrito de cero, sin código, recursos ni nombres de Google ni de Nik Software.
+
+## Por qué existe
+
+Snapseed es el editor al que volvía siempre, y lleva años a medio gas: alguna actualización de compatibilidad de Google y poco más. Además es cerrado, y las fotos que edito son de mi familia, así que cada retoque pasaba por una aplicación que no puedo leer. Quería la misma forma de trabajar en algo que pudiera hacer yo, mantener sin conexión y acabar publicando en F-Droid. Así que lo escribí.
+
+## Por qué este stack
+
+- **Kotlin y Jetpack Compose, sin backend**: la aplicación es todo. No hay servidor que levantar, ni cuenta que crear, ni nada que seguir pagando.
+- **El motor de imagen es Kotlin puro sobre CPU**: sin shaders de GPU y sin librerías nativas, así que las cuentas corren en tests de JVM en el portátil. Hay 593, y pasan en cada push.
+- **Un solo pipeline para la previa y la exportación**: la previa al tamaño de la pantalla y la exportación a tamaño completo ejecutan el mismo código, de modo que lo que apruebas es lo que se escribe.
+- **Las sesiones son un fichero, no una base de datos**: cada foto editada guarda su pila en un JSON pequeño junto a la miniatura. Una edición es una lista de operaciones, y de ahí salen gratis el deshacer, la hoja de capas y compartir un estilo como texto.
+
+## Funciones
+
+**29 herramientas en la rejilla**, colocadas como las coloca Snapseed:
+
+- **Ajustar imagen** con el gesto por el que se la conoce: arrastras en vertical para elegir el parámetro y en horizontal para ajustarlo. Exposición, contraste, saturación, ambiente, luces, sombras, temperatura y tinte, con histograma en vivo y un Auto de un toque.
+- **Detalles, Curvas, Balance de blancos, Contraste tonal, HDR, Brillo glamuroso, Drama, Vintage, Película granulada, Grano, Retrolux, Grunge, Noir, Desenfoque de lente y Viñeta** para todo lo que no es geometría.
+- **Recortar, Girar, Perspectiva y Expandir** para lo que sí lo es. Perspectiva deforma las esquinas en cuatro modos y Expandir agranda el lienzo con relleno replicado, en espejo o plano.
+- **Selectivo** coloca hasta ocho puntos de control que solo tocan los colores parecidos al que tienen debajo, y **Pincel** pinta exposición, saturación, temperatura o sobreexponer y subexponer, cada uno en su propia capa.
+- **Quitamanchas** pinta sobre la mancha y la rellena por difusión, escrito en Kotlin en vez de envolviendo OpenCV.
+- **Retrato** y **Pose de cabeza** trabajan sobre puntos que colocas tú, así que no hay modelo que descargar ni nada que enviar a ninguna parte.
+- **Blanco y negro** con seis filtros de color y cinco revelados, **Doble exposición** con ocho modos de fusión, y encima **Texto** y **Marcos**.
+
+**Alrededor de las herramientas:**
+
+- **Estilos**: un carrusel de preajustes renderizados con tu propia foto, y cualquier conjunto de ajustes se puede guardar como estilo con nombre y miniatura.
+- **Compartir un estilo como texto o como código QR**, generado en el propio teléfono. Quien lo recibe lo pega y se queda con tu edición, no con tu foto.
+- **Una hoja de capas** sobre la pila de ediciones: ocultar, retocar o quitar cualquier herramienta, y enmascarar una capa para que solo se aplique donde la pintes.
+- **No destructivo por construcción**: el fichero original no se toca nunca. Cada foto guarda su sesión, así que abrirla una semana después te deja justo donde lo dejaste.
+- **Abre DNG** leyendo la previa incrustada, que es lo que hace que un raw de 50 MB se abra en lo que tarda un JPEG.
+- **Exporta** a JPEG o PNG en `Imágenes/revela`, arrastrando el EXIF y dejando la orientación ya aplicada.
+- **Inglés y español**, claro y oscuro y seguir al sistema, todo desde Ajustes.
+
+## Capturas
+
+**Biblioteca**: cada foto que has editado se queda como una tarjeta de sesión con su miniatura.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/library-es-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/library-es-light.png">
+  <img alt="Rejilla de la biblioteca con siete fotos editadas, cada una con su miniatura y cuándo se abrió" src="assets/library-es-light.png" width="280">
+</picture>
+
+**Herramientas**: la rejilla completa, con una estrella en las que están ancladas a la barra de favoritos.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/tools-es-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/tools-es-light.png">
+  <img alt="Rejilla de 29 herramientas de edición sobre la foto que se está editando" src="assets/tools-es-light.png" width="280">
+</picture>
+
+**Ajustar imagen**: el parámetro y su valor en una regla fina, con la foto intacta detrás.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/tune-es-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/tune-es-light.png">
+  <img alt="Ajustar imagen abierto, con Exposición a 0.0 EV en la regla fina y la fila de parámetros bajo la foto" src="assets/tune-es-light.png" width="280">
+</picture>
+
+**Blanco y negro**: filtro naranja y revelado de película, previsualizados antes de confirmarlos.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/bnw-es-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/bnw-es-light.png">
+  <img alt="Panel de blanco y negro con el filtro naranja seleccionado, el revelado de película aplicado y los deslizadores de brillo, contraste y grano" src="assets/bnw-es-light.png" width="280">
+</picture>
+
+**Balance de blancos**: Auto lee la dominante de la foto y deja los deslizadores donde los ha puesto, para que puedas discutirle el resultado.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/wb-es-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/wb-es-light.png">
+  <img alt="Panel de balance de blancos tras pulsar Auto, con temperatura en -0,4 y matiz en +0,1" src="assets/wb-es-light.png" width="280">
+</picture>
+
+## Instalación
+
+Descarga el APK desde [Releases](https://github.com/gnacho/revela/releases/latest) y ábrelo. Android pregunta antes de instalar algo que no venga de una tienda, y ese aviso está para leerlo, no para pasarlo de largo.
+
+Requisitos: Android 10 (API 29) o posterior.
+
+A partir de ahí, la aplicación te avisa cuando hay una versión nueva y puede instalarla ella misma (ver [Privacidad y actualizaciones](#privacidad-y-actualizaciones)).
+
+<details>
+<summary><strong>Compilarlo tú</strong></summary>
+
+Necesitas JDK 17 y un SDK de Android con la plataforma android-37. Apunta `sdk.dir` en `local.properties` a él, o define `ANDROID_HOME`.
+
+```sh
+git clone https://github.com/gnacho/revela.git
+cd revela
+./gradlew assembleDebug
+```
+
+El APK sale en `app/build/outputs/apk/debug/`. Las compilaciones de release leen su firma de `keystore.properties` en la raíz del repo, que está en el gitignore; sin él, las de debug funcionan tal cual.
+
+</details>
+
+## Rendimiento
+
+Medido en un emulador x86_64 con un JPEG de 6000x4500, así que un teléfono de verdad debería ir mejor:
+
+| | |
+| --- | --- |
+| Abrir la foto hasta tener la primera previa en pantalla | 224 ms |
+| Volver a renderizar mientras arrastras un ajuste | de 3 a 7 ms por fotograma |
+| Exportar la foto editada | 290 ms |
+
+Todo el pipeline es Kotlin sobre CPU. La previa se renderiza al tamaño del visor mientras arrastras, y la exportación decodifica al mayor muestreo que se queda por debajo del tope de 4096 px, que para esa foto significa escribir 3000x2250.
+
+## Privacidad y actualizaciones
+
+Tus fotos no salen del dispositivo. La aplicación no lleva analítica ni informes de fallos, y nunca escribe en el fichero original. La única librería de terceros que incluye es OkHttp, para la única llamada de red que se describe abajo.
+
+Sí usa la red para una cosa exactamente: preguntarle a GitHub si existe una versión nueva de sí misma, como mucho una vez al día al arrancar, o cuando pulsas "Buscar actualizaciones". Si aceptas, la descarga y se la entrega a Android para que la instale. Por eso declara `INTERNET` y `REQUEST_INSTALL_PACKAGES`, y es el único motivo por el que están ahí. Android sigue pidiéndote confirmación, y rechaza una compilación firmada con otra clave.
+
+## Desarrollo
+
+Stack: Kotlin 2.4, Jetpack Compose, AGP 9.4, Gradle 9.8, compileSdk 37, minSdk 29.
+
+```sh
+./gradlew testDebugUnitTest          # 593 tests unitarios de JVM, sin dispositivo
+./gradlew lintDebug
+./gradlew connectedDebugAndroidTest  # 25 tests instrumentados, con dispositivo o emulador
+./gradlew assembleDebug
+```
+
+Los tests unitarios cubren las cuentas, no las pantallas: color y curvas, zonas tonales, geometría y perspectiva, máscaras de quitamanchas, la pila de ediciones, los niveles automáticos, el codificador QR contra vectores de referencia de `qrencode`, el códec de estilos, el balance de blancos y la aritmética de layout que decide cuánto sitio recibe la previa. Las dos suites corren en CI en cada push.
+
+## Hoja de ruta
+
+Publicar en F-Droid es lo siguiente que merece la pena. El resto va por [issues](https://github.com/gnacho/revela/issues); la auditoría contra Snapseed que dio forma a las funciones actuales está cerrada.
+
+## Licencia
+
+[AGPL-3.0](LICENSE). Copyright 2026 Nacho ([github.com/gnacho](https://github.com/gnacho)).
+
+Las issues y los pull requests son bienvenidos.
