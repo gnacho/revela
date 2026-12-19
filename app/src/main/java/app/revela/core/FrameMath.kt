@@ -370,6 +370,39 @@ object FrameMath {
         }
     }
 
+    /**
+     * Drama (#54): el contraste y la saturacion caben en una LUT, la estructura no.
+     *
+     * El orden es el mismo que tenia la receta cuando eran tres edits sueltos en la
+     * pila (contraste -> saturacion -> estructura), asi que el estilo de fabrica sin
+     * saturacion extra da pixel a pixel el render de antes.
+     */
+    fun applyDrama(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        strength: Float,
+        saturation: Float,
+        style: String
+    ) {
+        if (strength <= 0f && saturation == 0f) return
+        val s = DramaStyle.spec(style)
+        val t = strength.coerceIn(0f, 1f)
+        val adj = ColorMath.Adjustments(
+            exposureStops = s.exposure * t,
+            contrast = DramaStyle.BASE_CONTRAST * s.contrast * t,
+            saturation = (DramaStyle.BASE_SATURATION * s.saturation * t + saturation).coerceIn(-1f, 1f),
+            shadows = s.shadows * t,
+            highlights = s.highlights * t
+        )
+        ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
+        val structure = DramaStyle.BASE_STRUCTURE * s.structure * t
+        if (structure != 0f) {
+            val radius = max(2, (max(1, min(w, h) / 20) * s.radiusScale).toInt())
+            unsharp(pixels, boxBlur(pixels, w, h, radius), w, h, structure)
+        }
+    }
+
     /** v' = v + amount * (v - blur(v)); conserva el alpha. */
     private fun unsharp(pixels: IntArray, blurred: IntArray, w: Int, h: Int, amount: Float) {
         for (i in pixels.indices) {

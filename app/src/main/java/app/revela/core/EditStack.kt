@@ -33,6 +33,7 @@ object Tool {
     const val DOUBLE_EXPO = "doubleExpo"
     const val TEXT = "textOverlay"
     const val FRAME = "frame"
+    const val DRAMA = "drama"
 }
 
 /** Punto de control selectivo (coordenadas normalizadas al marco). */
@@ -161,6 +162,23 @@ sealed interface Edit {
     @SerialName("details")
     data class Details(val structure: Float = 0f, val sharpening: Float = 0f) : Edit {
         override val toolId: String get() = Tool.DETAILS
+    }
+
+    /**
+     * Drama (#54): contraste duro + estructura, con el estilo decidiendo por donde.
+     *
+     * Hasta #54 era una receta que escribia tres edits sueltos en la pila. Como capa
+     * propia se puede reajustar, enmascarar y reordenar de una pieza, y el estilo deja
+     * de ser un nombre para ser un parametro del render.
+     */
+    @Serializable
+    @SerialName("drama")
+    data class Drama(
+        val strength: Float = 0f,      // 0..1
+        val saturation: Float = 0f,    // -1..1, ENCIMA de la que ya baja el filtro
+        val style: String = DramaStyle.DEFAULT
+    ) : Edit {
+        override val toolId: String get() = Tool.DRAMA
     }
 
     @Serializable

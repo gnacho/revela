@@ -29,6 +29,7 @@ fun toolLabelRes(toolId: String): Int = when (toolId.substringBefore(':')) {
     Tool.BNW -> R.string.tool_bnw
     Tool.WHITE_BALANCE -> R.string.tool_white_balance
     Tool.DETAILS -> R.string.tool_details
+    Tool.DRAMA -> R.string.tool_drama
     Tool.HDR -> R.string.tool_hdr
     Tool.GRAIN -> R.string.tool_grain
     Tool.GLOW -> R.string.tool_glow
@@ -60,7 +61,7 @@ enum class EditorTool(val id: String) {
     GRAIN(Tool.GRAIN),
     GLOW(Tool.GLOW),
     LENS_BLUR(Tool.LENS_BLUR),
-    DRAMA("drama"),
+    DRAMA(Tool.DRAMA),
     VINTAGE("vintage"),
     GRAINY_FILM("grainyFilm"),
     RETROLUX("retrolux"),
@@ -78,9 +79,8 @@ enum class EditorTool(val id: String) {
     MASK("mask")
 }
 
-/** Receta de preset asociada a una herramienta (solo las 7 de preset). */
+/** Receta de preset asociada a una herramienta (las que siguen siendo un atajo). */
 fun EditorTool.presetKind(): Presets.Kind? = when (this) {
-    EditorTool.DRAMA -> Presets.Kind.DRAMA
     EditorTool.VINTAGE -> Presets.Kind.VINTAGE
     EditorTool.GRAINY_FILM -> Presets.Kind.GRAINY_FILM
     EditorTool.RETROLUX -> Presets.Kind.RETROLUX
@@ -117,6 +117,17 @@ fun hdrStyleLabel(id: String): Int = when (id) {
     app.revela.core.HdrStyle.FINE -> R.string.hdr_fine
     app.revela.core.HdrStyle.STRONG -> R.string.hdr_strong
     else -> R.string.hdr_nature
+}
+
+/** Etiqueta de cada estilo de Drama (#54). */
+@StringRes
+fun dramaStyleLabel(id: String): Int = when (id) {
+    app.revela.core.DramaStyle.DRAMA_2 -> R.string.drama_2
+    app.revela.core.DramaStyle.BRIGHT_1 -> R.string.drama_bright_1
+    app.revela.core.DramaStyle.BRIGHT_2 -> R.string.drama_bright_2
+    app.revela.core.DramaStyle.DARK_1 -> R.string.drama_dark_1
+    app.revela.core.DramaStyle.DARK_2 -> R.string.drama_dark_2
+    else -> R.string.drama_1
 }
 
 /** Etiqueta de cada estilo de brillo glamuroso. */
