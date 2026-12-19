@@ -1785,6 +1785,38 @@ fun EditorScreen(
                             }
                         }
 
+                        // Vintage: el centro de SU vineta, que no tiene por que coincidir
+                        // con el centro del encuadre.
+                        EditorTool.VINTAGE -> {
+                            val curV = (workingEdit as? Edit.Vintage)
+                                ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
+                                ?: Edit.Vintage()
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .pointerInput(g) {
+                                        detectTapGestures { pos ->
+                                            val (fx, fy) = app.revela.core.ViewportMath.normalized(
+                                                pos.x, pos.y, photoBoxW, photoBoxH,
+                                                g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
+                                            )
+                                            workingEdit = curV.copy(
+                                                centerX = fx.coerceIn(0f, 1f),
+                                                centerY = fy.coerceIn(0f, 1f)
+                                            )
+                                        }
+                                    }
+                            )
+                            if (curV.vignette > 0f && curV.strength > 0f) {
+                                Canvas(modifier = Modifier.matchParentSize()) {
+                                    val cx = ((curV.centerX - g.cropLeft) / g.cropWidthNorm) * size.width
+                                    val cy = ((curV.centerY - g.cropTop) / g.cropHeightNorm) * size.height
+                                    drawCircle(Color.White, radius = 22f, center = Offset(cx, cy), style = Stroke(3f))
+                                    drawCircle(Color.White, radius = 5f, center = Offset(cx, cy))
+                                }
+                            }
+                        }
+
                         EditorTool.CROP -> {
                             if (inCrop && cropWorking != null) {
                                 CropOverlay(
@@ -2958,7 +2990,55 @@ fun EditorScreen(
                                     }
                                 }
 
-                                EditorTool.VINTAGE, EditorTool.GRAINY_FILM, EditorTool.RETROLUX,
+                                EditorTool.VINTAGE -> {
+                                    val cur = (workingEdit as? Edit.Vintage)
+                                        ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
+                                        ?: Edit.Vintage()
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Ui.panel)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        StyleChips(
+                                            ids = app.revela.core.VintageStyle.ids,
+                                            selected = cur.style,
+                                            label = { vintageStyleLabel(it) }
+                                        ) { workingEdit = cur.copy(style = it) }
+                                        ParamSlider(stringResource(R.string.intensity), cur.strength) {
+                                            workingEdit = cur.copy(strength = it)
+                                        }
+                                        ParamSlider(
+                                            stringResource(R.string.brightness),
+                                            cur.brightness,
+                                            range = -1f..1f
+                                        ) { workingEdit = cur.copy(brightness = it) }
+                                        ParamSlider(
+                                            stringResource(R.string.saturation),
+                                            cur.saturation,
+                                            range = -1f..1f
+                                        ) { workingEdit = cur.copy(saturation = it) }
+                                        ParamSlider(stringResource(R.string.vignette_strength), cur.vignette) {
+                                            workingEdit = cur.copy(vignette = it)
+                                        }
+                                        Text(
+                                            stringResource(R.string.vignette_center_hint),
+                                            color = Ui.textDim,
+                                            fontSize = 11.sp
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            OutlinedButton(onClick = { resetTool(Tool.VINTAGE) }) {
+                                                Text(stringResource(R.string.reset))
+                                            }
+                                            Button(onClick = {
+                                                commitWorkingEdit(cur)
+                                                activeTool = null
+                                            }) { Text(stringResource(R.string.apply)) }
+                                        }
+                                    }
+                                }
+
+                                EditorTool.GRAINY_FILM, EditorTool.RETROLUX,
                                 EditorTool.GRUNGE, EditorTool.NOIR, EditorTool.PORTRAIT -> {
                                     val kind = activeTool?.presetKind()
                                     if (kind != null) {

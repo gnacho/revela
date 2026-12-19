@@ -408,4 +408,13 @@
     <string name="drama_bright_2">Claro 2</string>
     <string name="drama_dark_1">Oscuro 1</string>
     <string name="drama_dark_2">Oscuro 2</string>
+    <string name="vintage_classic">Clásico</string>
+    <string name="vintage_faded">Lavado</string>
+    <string name="vintage_warm">Cálido</string>
+    <string name="vintage_pink">Rosa</string>
+    <string name="vintage_cross">Revelado cruzado</string>
+    <string name="vintage_cool">Frío</string>
+    <string name="vintage_sepia">Sepia</string>
+    <string name="vintage_magenta">Magenta</string>
+    <string name="vignette_strength">Viñeta</string>
 </resources>

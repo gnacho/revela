@@ -403,6 +403,92 @@ object FrameMath {
         }
     }
 
+    /**
+     * Vintage (#55): viraje por rango tonal + lavado + vineta + grano.
+     *
+     * El orden es el que tenia la receta cuando eran cuatro edits sueltos en la pila
+     * (color -> vineta -> grano), de modo que el estilo de fabrica sin brillo ni
+     * saturacion extra da el render de antes pixel a pixel. El viraje va entre el color
+     * y la vineta, y con el estilo de fabrica no toca nada.
+     */
+    @Suppress("LongParameterList")
+    fun applyVintage(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        strength: Float,
+        brightness: Float,
+        saturation: Float,
+        vignette: Float,
+        centerX: Float,
+        centerY: Float,
+        style: String
+    ) {
+        if (strength <= 0f && brightness == 0f && saturation == 0f) return
+        val sp = VintageStyle.spec(style)
+        val t = strength.coerceIn(0f, 1f)
+        val adj = ColorMath.Adjustments(
+            exposureStops = brightness,
+            temperature = (VintageStyle.BASE_TEMPERATURE * sp.temperature * t).coerceIn(-1f, 1f),
+            saturation = (VintageStyle.BASE_SATURATION * sp.saturation * t + saturation).coerceIn(-1f, 1f)
+        )
+        ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
+        applyToneCast(pixels, sp.shadows, sp.mids, sp.highs, sp.fade, t)
+        applyVignette(pixels, w, h, vignette.coerceIn(0f, 1f) * t, 0f, centerX, centerY)
+        applyGrain(pixels, w, h, VintageStyle.BASE_GRAIN * sp.grain * t)
+    }
+
+    /** Cuanto puede desplazar una dominante un canal, en niveles de 0..255. */
+    private const val CAST_RANGE = 46f
+
+    /** A que nivel sube el negro con el lavado a tope. */
+    private const val FADE_FLOOR = 72f
+
+    /**
+     * Dominante distinta en sombras, medios y luces, mas lavado del negro.
+     *
+     * Los pesos se normalizan para que sumen uno: sin normalizar, un medio recibia mas
+     * desplazamiento total que un negro o un blanco solo por estar en el centro, y una
+     * dominante igual en los tres rangos no salia plana.
+     *
+     * @param amount escala global, para que la fuerza del filtro arrastre tambien esto.
+     */
+    fun applyToneCast(
+        pixels: IntArray,
+        shadows: Cast,
+        mids: Cast,
+        highs: Cast,
+        fade: Float,
+        amount: Float
+    ) {
+        val a = amount.coerceIn(0f, 1f)
+        if (a <= 0f) return
+        if (shadows.isEmpty && mids.isEmpty && highs.isEmpty && fade == 0f) return
+        val f = fade.coerceIn(0f, 1f) * a
+        val floor = FADE_FLOOR * f
+        val keep = 1f - floor / 255f
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val r = (p ushr 16) and 0xFF
+            val g = (p ushr 8) and 0xFF
+            val b = p and 0xFF
+            val v = (r * 77 + g * 150 + b * 29) / 256f / 255f
+            val wS = (1f - v) * (1f - v)
+            val wM = 4f * v * (1f - v)
+            val wH = v * v
+            val sum = wS + wM + wH
+            val dr = (shadows.r * wS + mids.r * wM + highs.r * wH) / sum * CAST_RANGE * a
+            val dg = (shadows.g * wS + mids.g * wM + highs.g * wH) / sum * CAST_RANGE * a
+            val db = (shadows.b * wS + mids.b * wM + highs.b * wH) / sum * CAST_RANGE * a
+            // El lavado conserva el blanco y levanta el negro: en 255 el resultado sigue
+            // siendo 255, que es lo que diferencia lavar de subir la exposicion.
+            val nr = (r * keep + floor + dr).toInt().coerceIn(0, 255)
+            val ng = (g * keep + floor + dg).toInt().coerceIn(0, 255)
+            val nb = (b * keep + floor + db).toInt().coerceIn(0, 255)
+            pixels[i] = (p and 0xFF000000.toInt()) or (nr shl 16) or (ng shl 8) or nb
+        }
+    }
+
     /** v' = v + amount * (v - blur(v)); conserva el alpha. */
     private fun unsharp(pixels: IntArray, blurred: IntArray, w: Int, h: Int, amount: Float) {
         for (i in pixels.indices) {

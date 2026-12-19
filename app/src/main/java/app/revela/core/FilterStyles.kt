@@ -99,3 +99,122 @@ object DramaStyle {
     /** Estructura de la receta original a fuerza plena. */
     const val BASE_STRUCTURE = 0.5f
 }
+
+/** Dominante de color: cuanto se desplaza cada canal, -1..1. */
+data class Cast(val r: Float = 0f, val g: Float = 0f, val b: Float = 0f) {
+    val isEmpty: Boolean get() = r == 0f && g == 0f && b == 0f
+}
+
+/**
+ * Estilos de Vintage.
+ *
+ * Lo que separa una foto vieja de una foto simplemente calentada es que la dominante
+ * NO es la misma en toda la foto: la emulsion vira las sombras hacia un lado y las
+ * luces hacia otro, y el negro no llega a ser negro. Por eso cada estilo son tres
+ * dominantes (sombras, medios, luces) mas un lavado, y no un numero de temperatura.
+ *
+ * Las escalas estan referidas a la receta anterior a #55 (temperatura 0,4, saturacion
+ * -0,2, vineta 0,35, grano 0,25), asi que el estilo de fabrica reproduce aquel render.
+ */
+object VintageStyle {
+    const val CLASSIC = "classic"
+    const val FADED = "faded"
+    const val WARM = "warm"
+    const val PINK = "pink"
+    const val CROSS = "cross"
+    const val COOL = "cool"
+    const val SEPIA = "sepia"
+    const val MAGENTA = "magenta"
+
+    /** El de fabrica reproduce el render de la receta anterior a #55. */
+    const val DEFAULT = CLASSIC
+
+    val ids = listOf(CLASSIC, FADED, WARM, PINK, CROSS, COOL, SEPIA, MAGENTA)
+
+    /**
+     * @param temperature escala de la temperatura calida de la receta.
+     * @param saturation escala de la bajada de saturacion.
+     * @param grain escala del grano.
+     * @param shadows dominante en el negro, @param mids en los medios, @param highs en el blanco.
+     * @param fade cuanto se levanta el negro (0 = sin lavar).
+     */
+    data class Spec(
+        val temperature: Float,
+        val saturation: Float,
+        val grain: Float,
+        val shadows: Cast,
+        val mids: Cast,
+        val highs: Cast,
+        val fade: Float
+    )
+
+    @Suppress("MagicNumber")
+    fun spec(id: String): Spec = when (id) {
+        // Lavado: el negro sube y las sombras se van a cian, que es como envejece un
+        // papel guardado a la luz.
+        FADED -> Spec(
+            temperature = 0.5f, saturation = 1.5f, grain = 1.2f,
+            shadows = Cast(r = -0.35f, b = 0.30f), mids = Cast(), highs = Cast(r = 0.10f),
+            fade = 0.55f
+        )
+        // Calido: amarillo en medios y luces, con el negro quieto para que no se
+        // confunda con subir la temperatura entera.
+        WARM -> Spec(
+            temperature = 1.4f, saturation = 0.8f, grain = 1f,
+            shadows = Cast(), mids = Cast(r = 0.25f, g = 0.12f, b = -0.25f),
+            highs = Cast(r = 0.30f, g = 0.18f, b = -0.30f), fade = 0.15f
+        )
+        // Rosa: la dominante se mete solo en el blanco, que es donde se ve el papel.
+        PINK -> Spec(
+            temperature = 0.8f, saturation = 1.1f, grain = 1f,
+            shadows = Cast(b = 0.12f), mids = Cast(r = 0.10f),
+            highs = Cast(r = 0.35f, g = -0.08f, b = 0.18f), fade = 0.30f
+        )
+        // Revelado cruzado: verde en las sombras y amarillo en las luces, los dos
+        // extremos en direcciones opuestas.
+        CROSS -> Spec(
+            temperature = 0.3f, saturation = 0.6f, grain = 0.8f,
+            shadows = Cast(r = -0.25f, g = 0.25f, b = -0.10f), mids = Cast(g = 0.08f),
+            highs = Cast(r = 0.30f, g = 0.22f, b = -0.35f), fade = 0.25f
+        )
+        // Frio: azul en todo el rango bajo, de diapositiva guardada en frio.
+        COOL -> Spec(
+            temperature = -0.4f, saturation = 1.3f, grain = 1.1f,
+            shadows = Cast(r = -0.20f, b = 0.35f), mids = Cast(b = 0.15f),
+            highs = Cast(r = -0.05f, b = 0.10f), fade = 0.35f
+        )
+        // Sepia: una sola dominante parda en todo el rango. La saturacion se apaga del
+        // todo (5 x 0,2 = 1) porque un sepia es un gris virado, no una foto en color con
+        // menos color: con la saturacion a media asta, un azul saturado seguia saliendo
+        // azul debajo del viraje.
+        SEPIA -> Spec(
+            temperature = 1.6f, saturation = 5f, grain = 1.3f,
+            shadows = Cast(r = 0.25f, g = 0.05f, b = -0.25f),
+            mids = Cast(r = 0.30f, g = 0.10f, b = -0.35f),
+            highs = Cast(r = 0.25f, g = 0.12f, b = -0.30f), fade = 0.30f
+        )
+        // Magenta: el viraje vive en los medios, que es donde esta la piel.
+        MAGENTA -> Spec(
+            temperature = 0.6f, saturation = 1.2f, grain = 1f,
+            shadows = Cast(r = 0.12f, b = 0.12f), mids = Cast(r = 0.28f, g = -0.15f, b = 0.22f),
+            highs = Cast(r = 0.10f, b = 0.08f), fade = 0.20f
+        )
+        // Clasico: la receta de siempre, sin dominante por rangos.
+        else -> Spec(
+            temperature = 1f, saturation = 1f, grain = 1f,
+            shadows = Cast(), mids = Cast(), highs = Cast(), fade = 0f
+        )
+    }
+
+    /** Temperatura de la receta original a fuerza plena. */
+    const val BASE_TEMPERATURE = 0.4f
+
+    /** Bajada de saturacion de la receta original a fuerza plena. */
+    const val BASE_SATURATION = -0.2f
+
+    /** Vineta de la receta original a fuerza plena (y valor de fabrica del deslizador). */
+    const val BASE_VIGNETTE = 0.35f
+
+    /** Grano de la receta original a fuerza plena. */
+    const val BASE_GRAIN = 0.25f
+}
