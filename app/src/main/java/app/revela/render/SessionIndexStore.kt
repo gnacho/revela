@@ -57,7 +57,9 @@ object SessionIndexStore {
         uri: String,
         stack: EditStack,
         geometry: GeometryModel,
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        /** Nombre que da el proveedor de contenido; null si no se ha podido consultar. */
+        resolvedName: String? = null
     ): String {
         val id = idFor(uri)
         runCatching {
@@ -75,7 +77,11 @@ object SessionIndexStore {
             val updated = entries + SessionEntry(
                 id = id,
                 uri = uri,
-                displayName = SessionIndexCodec.displayNameFromUri(uri),
+                displayName = SessionIndexCodec.displayName(
+                    resolved = resolvedName ?: prev.firstOrNull { it.id == id }?.displayName,
+                    uri = uri,
+                    fallbackDate = fallbackDate(now)
+                ),
                 thumbPath = thumbPath,
                 lastOpenedAt = now,
                 note = note
@@ -85,6 +91,11 @@ object SessionIndexStore {
         }
         return id
     }
+
+    /** Fecha legible para cuando ni el proveedor ni el URI dan un nombre util. */
+    private fun fallbackDate(millis: Long): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date(millis))
 
     /** Escribe la miniatura (PNG ya comprimido) de una sesion y la enlaza en el indice. */
     fun saveThumb(dir: File, id: String, pngBytes: ByteArray) {

@@ -24,12 +24,26 @@ class SessionIndexStoreTest {
     @Test
     fun `upsert crea entrada con nombre decodificado y la lista la devuelve`() {
         val dir = tmpDir()
-        val id = SessionIndexStore.upsert(dir, "content://media/external/images/media/1000", stackWithExposure(), GeometryModel(), now = 1000L)
+        val id = SessionIndexStore.upsert(
+            dir, "content://media/external/images/media/1000", stackWithExposure(), GeometryModel(),
+            now = 1000L, resolvedName = "mi foto.jpg"
+        )
         val entries = SessionIndexStore.list(dir)
         assertEquals(1, entries.size)
         assertEquals(id, entries[0].id)
-        assertEquals("1000", entries[0].displayName)
+        assertEquals("mi foto.jpg", entries[0].displayName)
         assertEquals(1000L, entries[0].lastOpenedAt)
+    }
+
+    @Test
+    fun `sin nombre del proveedor el id de MediaStore no se usa como titulo`() {
+        val dir = tmpDir()
+        SessionIndexStore.upsert(
+            dir, "content://media/external/images/media/1000", stackWithExposure(), GeometryModel(),
+            now = 1000L
+        )
+        // 1000 es el id de la fila, no el nombre de la foto: cae a la fecha
+        assertFalse(SessionIndexStore.list(dir).single().displayName == "1000")
     }
 
     @Test
@@ -55,11 +69,11 @@ class SessionIndexStoreTest {
     @Test
     fun `list ordena por ultimo uso descendente`() {
         val dir = tmpDir()
-        SessionIndexStore.upsert(dir, "content://a/1", stackWithExposure(), GeometryModel(), now = 1000L)
-        SessionIndexStore.upsert(dir, "content://a/2", stackWithExposure(), GeometryModel(), now = 3000L)
-        SessionIndexStore.upsert(dir, "content://a/3", stackWithExposure(), GeometryModel(), now = 2000L)
+        SessionIndexStore.upsert(dir, "content://a/1", stackWithExposure(), GeometryModel(), now = 1000L, resolvedName = "una.jpg")
+        SessionIndexStore.upsert(dir, "content://a/2", stackWithExposure(), GeometryModel(), now = 3000L, resolvedName = "dos.jpg")
+        SessionIndexStore.upsert(dir, "content://a/3", stackWithExposure(), GeometryModel(), now = 2000L, resolvedName = "tres.jpg")
         val names = SessionIndexStore.list(dir).map { it.displayName }
-        assertEquals(listOf("2", "3", "1"), names)
+        assertEquals(listOf("dos.jpg", "tres.jpg", "una.jpg"), names)
     }
 
     @Test
@@ -135,7 +149,8 @@ class SessionIndexStoreTest {
         SessionIndexStore.migrateLegacy(dir)
         val entries = SessionIndexStore.list(dir)
         assertEquals(1, entries.size)
-        assertEquals("1", entries[0].displayName)
+        // El URI legacy acaba en el id de la fila: el titulo cae a la fecha, no a "1"
+        assertFalse(entries[0].displayName == "1")
         assertFalse(legacy.exists(), "el legacy se borra tras importar")
         val loaded = SessionIndexStore.load(dir, entries[0].id)
         assertNotNull(loaded)
@@ -148,7 +163,7 @@ class SessionIndexStoreTest {
         @Serializable
         data class LegacySession(val uri: String, val editsJson: String, val geometry: GeometryModel)
 
-        SessionIndexStore.upsert(dir, "content://a/1", stackWithExposure(), GeometryModel(), now = 1000L)
+        SessionIndexStore.upsert(dir, "content://a/1", stackWithExposure(), GeometryModel(), now = 1000L, resolvedName = "una.jpg")
         File(dir, "revela_session.json").writeText(
             Json.encodeToString(
                 LegacySession.serializer(),
@@ -156,7 +171,7 @@ class SessionIndexStoreTest {
             )
         )
         SessionIndexStore.migrateLegacy(dir)
-        assertEquals(listOf("1"), SessionIndexStore.list(dir).map { it.displayName })
+        assertEquals(listOf("una.jpg"), SessionIndexStore.list(dir).map { it.displayName })
     }
 
     @Test

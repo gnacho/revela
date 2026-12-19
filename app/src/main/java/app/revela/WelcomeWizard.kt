@@ -90,6 +90,7 @@ fun WelcomeWizard(onFinish: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                // Decorativo: el titulo de la pagina, justo debajo, dice lo mismo.
                 Icon(
                     icon,
                     contentDescription = null,

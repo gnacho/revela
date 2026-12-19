@@ -296,4 +296,13 @@
     <string name="layers_redo">Redo</string>
     <string name="layers_revert">Revert all</string>
     <string name="layer_delete">Delete layer</string>
+
+    <!-- Formatos de exportacion y valores con unidad -->
+    <string name="format_jpeg" translatable="false">JPEG</string>
+    <string name="format_png" translatable="false">PNG</string>
+    <string name="project_url" translatable="false">github.com/gnacho/revela</string>
+    <string name="value_percent">%1$s: %2$d%%</string>
+    <string name="layer_number">Layer %1$d</string>
+    <string name="editing_photo">Photo being edited</string>
+    <string name="no_preview">No preview</string>
 </resources>
