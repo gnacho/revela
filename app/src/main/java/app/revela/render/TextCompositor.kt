@@ -3,13 +3,19 @@ package app.revela.render
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
+import android.graphics.Typeface
 import app.revela.core.Edit
+import app.revela.core.FrameStyle
+import app.revela.core.TextFont
 import kotlin.math.min
 
 /**
  * Composicion de overlays sobre el marco terminado (tras FramePipeline):
- * texto centrado (TextOverlay) y borde recto (Frame). Se aplica en preview y export
- * en el MISMO punto para que preview == export. Nada de android.graphics entra en core.
+ * texto (TextOverlay) y marco (Frame). Se aplica en preview y export en el MISMO
+ * punto para que preview == export. Nada de android.graphics entra en core.
  */
 object TextCompositor {
 
@@ -23,14 +29,37 @@ object TextCompositor {
         }
     }
 
+    /**
+     * Tipografias del sistema: no se empaqueta ninguna fuente.
+     *
+     * Meter ocho ficheros .ttf en el APK por ocho estilos de letra habria costado mas
+     * megas que toda la aplicacion. Android ya trae estas familias y el usuario las
+     * reconoce porque son las de su telefono.
+     */
+    private fun typefaceFor(id: String): Typeface = when (id) {
+        TextFont.SANS_LIGHT -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+        TextFont.SANS_BLACK -> Typeface.create("sans-serif-black", Typeface.BOLD)
+        TextFont.CONDENSED -> Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        TextFont.SERIF -> Typeface.SERIF
+        TextFont.SERIF_BOLD -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        TextFont.MONO -> Typeface.MONOSPACE
+        TextFont.CURSIVE -> Typeface.create("cursive", Typeface.NORMAL)
+        else -> Typeface.DEFAULT
+    }
+
     private fun drawText(bitmap: Bitmap, e: Edit.TextOverlay) {
         if (e.content.isEmpty()) return
         val w = bitmap.width
         val h = bitmap.height
+        val opacity = e.opacity.coerceIn(0f, 1f)
+        if (opacity <= 0f) return
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = e.colorInt.toInt()
             textSize = (h * e.sizePct).coerceAtLeast(4f)
             textAlign = Paint.Align.CENTER
+            typeface = typefaceFor(e.font)
+            alpha = (android.graphics.Color.alpha(e.colorInt.toInt()) * opacity).toInt()
+                .coerceIn(0, 255)
         }
         val fm = paint.fontMetrics
         val x = w / 2f
@@ -39,19 +68,167 @@ object TextCompositor {
             "bottom" -> h - fm.bottom - paint.textSize * 0.15f
             else -> h / 2f - (fm.ascent + fm.descent) / 2f
         }
-        Canvas(bitmap).drawText(e.content, x, baseline, paint)
+        val canvas = Canvas(bitmap)
+        val save = canvas.save()
+        if (e.rotationDeg != 0f) {
+            // El giro es alrededor del propio texto, no del centro de la foto: si no,
+            // inclinar una firma de la esquina la mandaria fuera del encuadre.
+            canvas.rotate(e.rotationDeg, x, baseline - paint.textSize * 0.35f)
+        }
+        if (e.inverted) {
+            drawInverted(canvas, bitmap, e, paint, x, baseline, opacity)
+        } else {
+            if (e.outlinePct > 0f) {
+                val stroke = Paint(paint).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = paint.textSize * e.outlinePct
+                    strokeJoin = Paint.Join.ROUND
+                }
+                canvas.drawText(e.content, x, baseline, stroke)
+            }
+            canvas.drawText(e.content, x, baseline, paint)
+        }
+        canvas.restoreToCount(save)
+    }
+
+    /**
+     * Texto recortado: en vez de pintar las letras se pinta un velo del color elegido
+     * y se BORRAN las letras de ese velo, asi que la foto se ve por dentro de ellas.
+     *
+     * Hace falta una capa aparte porque el borrado tiene que comerse solo el velo. Sin
+     * capa, PorterDuff.CLEAR agujerearia la foto entera y las letras saldrian negras.
+     */
+    private fun drawInverted(
+        canvas: Canvas,
+        bitmap: Bitmap,
+        e: Edit.TextOverlay,
+        paint: Paint,
+        x: Float,
+        baseline: Float,
+        opacity: Float
+    ) {
+        val layer = canvas.saveLayer(
+            0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), null
+        )
+        val veil = Paint().apply {
+            color = e.colorInt.toInt()
+            alpha = (255 * opacity).toInt().coerceIn(0, 255)
+        }
+        canvas.drawRect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), veil)
+        val cut = Paint(paint).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+            alpha = 255
+        }
+        if (e.outlinePct > 0f) {
+            canvas.drawText(e.content, x, baseline, Paint(cut).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = paint.textSize * e.outlinePct
+                strokeJoin = Paint.Join.ROUND
+            })
+        }
+        canvas.drawText(e.content, x, baseline, cut)
+        canvas.restoreToCount(layer)
     }
 
     private fun drawFrame(bitmap: Bitmap, e: Edit.Frame) {
-        val w = bitmap.width
-        val h = bitmap.height
-        val thickness = (min(w, h) * e.widthPct).coerceAtLeast(1f)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val w = bitmap.width.toFloat()
+        val h = bitmap.height.toFloat()
+        val t = (min(w, h) * e.widthPct).coerceAtLeast(1f)
+        val canvas = Canvas(bitmap)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = e.colorInt.toInt()
+            style = Paint.Style.FILL
+        }
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = e.colorInt.toInt()
             style = Paint.Style.STROKE
-            strokeWidth = thickness
+            strokeWidth = t
         }
-        val inset = thickness / 2f
-        Canvas(bitmap).drawRect(inset, inset, w - inset, h - inset, paint)
+        when (e.style) {
+            FrameStyle.INSET -> {
+                canvas.drawRect(RectF(t / 2f, t / 2f, w - t / 2f, h - t / 2f), stroke)
+                val thin = Paint(stroke).apply { strokeWidth = (t * 0.12f).coerceAtLeast(1f) }
+                val d = t * 1.6f
+                canvas.drawRect(RectF(d, d, w - d, h - d), thin)
+            }
+            FrameStyle.DOUBLE -> {
+                val line = Paint(stroke).apply { strokeWidth = (t * 0.35f).coerceAtLeast(1f) }
+                val outer = line.strokeWidth / 2f
+                val inner = t - line.strokeWidth / 2f
+                canvas.drawRect(RectF(outer, outer, w - outer, h - outer), line)
+                canvas.drawRect(RectF(inner, inner, w - inner, h - inner), line)
+            }
+            FrameStyle.ROUNDED -> {
+                val r = t * 2f
+                canvas.drawRoundRect(RectF(t / 2f, t / 2f, w - t / 2f, h - t / 2f), r, r, stroke)
+            }
+            FrameStyle.CORNERS -> {
+                // Solo las esquinas: marca el encuadre sin encerrar la foto.
+                val len = min(w, h) * 0.12f
+                val o = t / 2f
+                val arm = Paint(stroke).apply { strokeCap = Paint.Cap.SQUARE }
+                canvas.drawLine(o, o, o + len, o, arm)
+                canvas.drawLine(o, o, o, o + len, arm)
+                canvas.drawLine(w - o, o, w - o - len, o, arm)
+                canvas.drawLine(w - o, o, w - o, o + len, arm)
+                canvas.drawLine(o, h - o, o + len, h - o, arm)
+                canvas.drawLine(o, h - o, o, h - o - len, arm)
+                canvas.drawLine(w - o, h - o, w - o - len, h - o, arm)
+                canvas.drawLine(w - o, h - o, w - o, h - o - len, arm)
+            }
+            FrameStyle.FILM -> drawFilm(canvas, w, h, t, fill)
+            FrameStyle.POLAROID -> {
+                // La banda de abajo mas ancha, que es donde se escribia la fecha. Se
+                // acota al alto: multiplicar por tres un grosor ya grande se comia la
+                // mitad de la foto.
+                val pie = minOf(t * 3f, h * 0.22f)
+                canvas.drawRect(0f, 0f, w, t, fill)
+                canvas.drawRect(0f, 0f, t, h, fill)
+                canvas.drawRect(w - t, 0f, w, h, fill)
+                canvas.drawRect(0f, h - pie, w, h, fill)
+            }
+            FrameStyle.HAIRLINE -> {
+                val thin = Paint(stroke).apply { strokeWidth = (t * 0.15f).coerceAtLeast(1f) }
+                canvas.drawRect(RectF(t, t, w - t, h - t), thin)
+            }
+            // El de siempre: borde recto pegado al canto.
+            else -> canvas.drawRect(RectF(t / 2f, t / 2f, w - t / 2f, h - t / 2f), stroke)
+        }
+    }
+
+    /**
+     * Pelicula de 35 mm: bandas anchas arriba y abajo con sus perforaciones.
+     *
+     * Las perforaciones se BORRAN de la banda, no se pintan de otro color: un agujero
+     * de una pelicula deja pasar lo que hay detras, y aqui detras esta la foto.
+     */
+    private fun drawFilm(canvas: Canvas, w: Float, h: Float, t: Float, fill: Paint) {
+        // La banda se acota al alto y las perforaciones al ancho: si las dos colgaran
+        // solo del grosor, subirlo dejaba dos franjas enormes con un agujero cada una
+        // en vez de una tira de pelicula.
+        val band = minOf(t * 2.5f, h * 0.14f)
+        val layer = canvas.saveLayer(0f, 0f, w, h, null)
+        canvas.drawRect(0f, 0f, w, band, fill)
+        canvas.drawRect(0f, h - band, w, h, fill)
+        canvas.drawRect(0f, 0f, t, h, fill)
+        canvas.drawRect(w - t, 0f, w, h, fill)
+        val holeW = w / 16f
+        val holeH = minOf(band * 0.45f, holeW * 0.8f)
+        val gap = holeW * 0.6f
+        val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        }
+        var x = gap
+        while (x + holeW < w - gap) {
+            val r = holeH * 0.25f
+            canvas.drawRoundRect(
+                RectF(x, (band - holeH) / 2f, x + holeW, (band + holeH) / 2f), r, r, cut
+            )
+            canvas.drawRoundRect(
+                RectF(x, h - (band + holeH) / 2f, x + holeW, h - (band - holeH) / 2f), r, r, cut
+            )
+            x += holeW + gap
+        }
+        canvas.restoreToCount(layer)
     }
 }

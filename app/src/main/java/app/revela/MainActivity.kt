@@ -28,6 +28,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -554,7 +555,7 @@ fun EditorScreen(
     var perspPitch by remember { mutableFloatStateOf(0f) }
     var perspRoll by remember { mutableFloatStateOf(0f) }
     var expandEdges by remember { mutableStateOf(app.revela.core.ExpandEdges()) }
-    var expandMirror by remember { mutableStateOf(false) }
+    var expandFill by remember { mutableStateOf(app.revela.core.ExpandFill.EDGE) }
     var brushParam by remember { mutableStateOf(app.revela.core.BrushMath.EXPOSURE) }
     var brushAmount by remember { mutableFloatStateOf(0.5f) }
 
@@ -581,8 +582,8 @@ fun EditorScreen(
             EditorTool.EXPAND -> {
                 val existing = stack.edits.filterIsInstance<Edit.Expand>().lastOrNull()
                 expandEdges = existing?.edges ?: app.revela.core.ExpandEdges()
-                expandMirror = existing?.mirror ?: false
-                workingEdit = existing ?: Edit.Expand(expandEdges, expandMirror)
+                expandFill = existing?.fillMode ?: app.revela.core.ExpandFill.EDGE
+                workingEdit = existing ?: Edit.Expand(expandEdges, fill = expandFill)
             }
             EditorTool.HEAD_POSE -> {
                 val existing = stack.edits.filterIsInstance<Edit.HeadPose>().lastOrNull()
@@ -1536,7 +1537,7 @@ fun EditorScreen(
                                                     3 -> expandEdges.copy(left = (expandEdges.left - du).coerceIn(0f, 0.45f))
                                                     else -> expandEdges
                                                 }
-                                                workingEdit = Edit.Expand(expandEdges, expandMirror)
+                                                workingEdit = Edit.Expand(expandEdges, fill = expandFill)
                                             },
                                             onDragEnd = { dragSide = -1 }
                                         )
@@ -2232,24 +2233,25 @@ fun EditorScreen(
                                         color = Ui.text,
                                         fontSize = 13.sp
                                     )
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.padding(vertical = 6.dp)
-                                    ) {
-                                        FilterChip(
-                                            selected = !expandMirror,
-                                            onClick = { expandMirror = false; workingEdit = Edit.Expand(expandEdges, false) },
-                                            label = { Text(stringResource(R.string.edge_fill)) }
-                                        )
-                                        FilterChip(
-                                            selected = expandMirror,
-                                            onClick = { expandMirror = true; workingEdit = Edit.Expand(expandEdges, true) },
-                                            label = { Text(stringResource(R.string.mirror_fill)) }
+                                    StyleChips(
+                                        ids = app.revela.core.ExpandFill.ids,
+                                        selected = expandFill,
+                                        label = { expandFillLabel(it) },
+                                        onSelect = {
+                                            expandFill = it
+                                            workingEdit = Edit.Expand(expandEdges, fill = it)
+                                        }
+                                    )
+                                    if (expandFill == app.revela.core.ExpandFill.SMART) {
+                                        Text(
+                                            stringResource(R.string.smart_fill_hint),
+                                            color = Ui.textDim,
+                                            fontSize = 12.sp
                                         )
                                     }
                                     OutlinedButton(onClick = {
                                         expandEdges = app.revela.core.ExpandEdges()
-                                        workingEdit = Edit.Expand(expandEdges, expandMirror)
+                                        workingEdit = Edit.Expand(expandEdges, fill = expandFill)
                                     }) { Text(stringResource(R.string.reset)) }
                                 }
 
@@ -3042,6 +3044,11 @@ fun EditorScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(Ui.panel)
+                                            // El panel de texto es el que mas controles
+                                            // tiene; con tope y scroll propio la foto no
+                                            // se queda sin sitio (#46).
+                                            .heightIn(max = 470.dp)
+                                            .verticalScroll(rememberScrollState())
                                             .padding(horizontal = 16.dp, vertical = 8.dp)
                                     ) {
                                         OutlinedTextField(
@@ -3050,6 +3057,20 @@ fun EditorScreen(
                                             label = { Text(stringResource(R.string.tool_text)) },
                                             singleLine = true,
                                             modifier = Modifier.fillMaxWidth()
+                                        )
+                                        StyleChips(
+                                            ids = app.revela.core.TextPreset.ids,
+                                            selected = "",
+                                            label = { textPresetLabel(it) },
+                                            onSelect = {
+                                                workingEdit = app.revela.core.TextPreset.applyTo(cur, it)
+                                            }
+                                        )
+                                        StyleChips(
+                                            ids = app.revela.core.TextFont.ids,
+                                            selected = cur.font,
+                                            label = { textFontLabel(it) },
+                                            onSelect = { workingEdit = cur.copy(font = it) }
                                         )
                                         Row(
                                             modifier = Modifier
@@ -3072,6 +3093,39 @@ fun EditorScreen(
                                             onValueChange = { workingEdit = cur.copy(sizePct = it) },
                                             valueRange = 0.02f..0.5f
                                         )
+                                        Text(
+                                            stringResource(
+                                                R.string.text_opacity_percent,
+                                                (cur.opacity * 100).toInt()
+                                            ),
+                                            color = Ui.text, fontSize = 13.sp
+                                        )
+                                        Slider(
+                                            value = cur.opacity,
+                                            onValueChange = { workingEdit = cur.copy(opacity = it) },
+                                            valueRange = 0f..1f
+                                        )
+                                        Text(
+                                            stringResource(R.string.text_rotation_deg, cur.rotationDeg.toInt()),
+                                            color = Ui.text, fontSize = 13.sp
+                                        )
+                                        Slider(
+                                            value = cur.rotationDeg,
+                                            onValueChange = { workingEdit = cur.copy(rotationDeg = it) },
+                                            valueRange = -180f..180f
+                                        )
+                                        Text(
+                                            stringResource(
+                                                R.string.text_outline_percent,
+                                                (cur.outlinePct * 100).toInt()
+                                            ),
+                                            color = Ui.text, fontSize = 13.sp
+                                        )
+                                        Slider(
+                                            value = cur.outlinePct,
+                                            onValueChange = { workingEdit = cur.copy(outlinePct = it) },
+                                            valueRange = 0f..0.15f
+                                        )
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -3087,7 +3141,19 @@ fun EditorScreen(
                                                         modifier = Modifier.padding(horizontal = 4.dp)
                                                     )
                                                 }
+                                            FilterChip(
+                                                selected = cur.inverted,
+                                                onClick = { workingEdit = cur.copy(inverted = !cur.inverted) },
+                                                label = {
+                                                    Text(stringResource(R.string.text_invert), fontSize = 12.sp)
+                                                },
+                                                modifier = Modifier.padding(horizontal = 4.dp)
+                                            )
                                         }
+                                        Text(
+                                            stringResource(R.string.text_invert_hint),
+                                            color = Ui.textDim, fontSize = 12.sp
+                                        )
                                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             OutlinedButton(onClick = { resetTool(Tool.TEXT) }) { Text(stringResource(R.string.reset)) }
                                             Button(onClick = {
@@ -3123,6 +3189,12 @@ fun EditorScreen(
                                                 )
                                             }
                                         }
+                                        StyleChips(
+                                            ids = app.revela.core.FrameStyle.ids,
+                                            selected = cur.style,
+                                            label = { frameStyleLabel(it) },
+                                            onSelect = { workingEdit = cur.copy(style = it) }
+                                        )
                                         Text(stringResource(R.string.thickness_percent, (cur.widthPct * 100).toInt()), color = Ui.text, fontSize = 13.sp)
                                         Slider(
                                             value = cur.widthPct,
