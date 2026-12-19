@@ -331,3 +331,115 @@ object GrainyFilmStyle {
     /** Grano de la receta original a fuerza plena (y valor de fabrica del deslizador). */
     const val BASE_GRAIN = 0.6f
 }
+
+/**
+ * Estilos de Retrolux.
+ *
+ * Un retro no es solo un viraje: es una camara barata. Por eso aqui el estilo decide
+ * ademas cuanta vineta trae de serie y de que color entra la fuga de luz, que es lo
+ * que distingue una Lomo de un carrete velado por el sol.
+ *
+ * Las escalas estan referidas a la receta anterior a #57 (contraste 0,3, temperatura
+ * 0,25, vineta 0,5, grano 0,4).
+ */
+object RetroluxStyle {
+    const val CLASSIC = "classic"
+    const val SUNSET = "sunset"
+    const val LOMO = "lomo"
+    const val FADED = "faded"
+    const val COLD = "cold"
+    const val VIOLET = "violet"
+    const val BLEACH = "bleach"
+    const val TOY = "toy"
+
+    /** El de fabrica reproduce el render de la receta anterior a #57. */
+    const val DEFAULT = CLASSIC
+
+    val ids = listOf(CLASSIC, SUNSET, LOMO, FADED, COLD, VIOLET, BLEACH, TOY)
+
+    /**
+     * @param vignette escala de la vineta de la receta.
+     * @param grain escala del grano.
+     * @param leak color con el que entra la fuga de luz en este estilo.
+     */
+    @Suppress("LongParameterList")
+    data class Spec(
+        val contrast: Float,
+        val temperature: Float,
+        val saturation: Float,
+        val vignette: Float,
+        val grain: Float,
+        val shadows: Cast,
+        val mids: Cast,
+        val highs: Cast,
+        val fade: Float,
+        val leak: Cast
+    )
+
+    /** Fuga naranja de sol, la de toda la vida. */
+    private val WARM_LEAK = Cast(r = 1f, g = 0.62f, b = 0.22f)
+
+    @Suppress("MagicNumber")
+    fun spec(id: String): Spec = when (id) {
+        // Atardecer: todo hacia el naranja, con el negro levantado.
+        SUNSET -> Spec(
+            contrast = 0.8f, temperature = 1.8f, saturation = -0.1f, vignette = 0.9f, grain = 1f,
+            shadows = Cast(r = 0.20f, b = -0.10f), mids = Cast(r = 0.25f, g = 0.05f, b = -0.25f),
+            highs = Cast(r = 0.30f, g = 0.15f, b = -0.20f), fade = 0.35f, leak = WARM_LEAK
+        )
+        // Lomo: contraste duro, colores subidos y la vineta bien marcada.
+        LOMO -> Spec(
+            contrast = 1.8f, temperature = 0.6f, saturation = 0.35f, vignette = 1.8f, grain = 1.2f,
+            shadows = Cast(g = 0.12f, b = 0.10f), mids = Cast(), highs = Cast(r = 0.10f, g = 0.08f),
+            fade = 0.10f, leak = WARM_LEAK
+        )
+        // Velado: el negro no cierra y la foto queda plana, de carrete pasado.
+        FADED -> Spec(
+            contrast = 0.2f, temperature = 0.8f, saturation = -0.3f, vignette = 0.5f, grain = 1.3f,
+            shadows = Cast(r = -0.15f, b = 0.25f), mids = Cast(), highs = Cast(r = 0.15f, g = 0.08f),
+            fade = 0.65f, leak = Cast(r = 1f, g = 0.80f, b = 0.55f)
+        )
+        // Frio: el viraje se va al azul y la fuga entra blanca, de flash.
+        COLD -> Spec(
+            contrast = 1.2f, temperature = -1.2f, saturation = -0.05f, vignette = 0.8f, grain = 0.9f,
+            shadows = Cast(r = -0.20f, b = 0.30f), mids = Cast(b = 0.12f), highs = Cast(b = 0.10f),
+            fade = 0.25f, leak = Cast(r = 0.85f, g = 0.92f, b = 1f)
+        )
+        // Violeta: el clasico velo morado de los carretes caducados.
+        VIOLET -> Spec(
+            contrast = 1f, temperature = 0.4f, saturation = 0.1f, vignette = 1f, grain = 1.1f,
+            shadows = Cast(r = 0.20f, b = 0.30f), mids = Cast(r = 0.15f, g = -0.12f, b = 0.25f),
+            highs = Cast(r = 0.12f, b = 0.15f), fade = 0.40f, leak = Cast(r = 0.95f, g = 0.45f, b = 1f)
+        )
+        // Blanqueado: casi sin color, con mucho contraste, de revelado saltandose el
+        // blanqueo.
+        BLEACH -> Spec(
+            contrast = 2.2f, temperature = 0.3f, saturation = -0.6f, vignette = 1.2f, grain = 1.4f,
+            shadows = Cast(b = 0.10f), mids = Cast(), highs = Cast(r = 0.08f, g = 0.08f),
+            fade = 0.15f, leak = Cast(r = 1f, g = 0.95f, b = 0.85f)
+        )
+        // Camara de juguete: vineta enorme, color subido y grano grueso.
+        TOY -> Spec(
+            contrast = 1.5f, temperature = 1.2f, saturation = 0.3f, vignette = 2.4f, grain = 1.5f,
+            shadows = Cast(g = 0.15f), mids = Cast(r = 0.12f, b = -0.10f), highs = Cast(r = 0.18f),
+            fade = 0.20f, leak = WARM_LEAK
+        )
+        // Clasico: la receta de siempre.
+        else -> Spec(
+            contrast = 1f, temperature = 1f, saturation = 0f, vignette = 1f, grain = 1f,
+            shadows = Cast(), mids = Cast(), highs = Cast(), fade = 0f, leak = WARM_LEAK
+        )
+    }
+
+    /** Contraste de la receta original a fuerza plena. */
+    const val BASE_CONTRAST = 0.3f
+
+    /** Temperatura de la receta original a fuerza plena. */
+    const val BASE_TEMPERATURE = 0.25f
+
+    /** Vineta de la receta original a fuerza plena. */
+    const val BASE_VIGNETTE = 0.5f
+
+    /** Grano de la receta original a fuerza plena. */
+    const val BASE_GRAIN = 0.4f
+}

@@ -425,4 +425,15 @@
     <string name="film_green">Cine green</string>
     <string name="film_amber">Amber</string>
     <string name="film_pushed">Pushed</string>
+    <string name="retro_classic">Classic</string>
+    <string name="retro_sunset">Sunset</string>
+    <string name="retro_lomo">Lomo</string>
+    <string name="retro_faded">Fogged</string>
+    <string name="retro_cold">Cold</string>
+    <string name="retro_violet">Violet</string>
+    <string name="retro_bleach">Bleached</string>
+    <string name="retro_toy">Toy camera</string>
+    <string name="scratches">Scratches</string>
+    <string name="light_leaks">Light leaks</string>
+    <string name="shuffle">Shuffle</string>
 </resources>
