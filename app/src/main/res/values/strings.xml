@@ -469,4 +469,21 @@
     <string name="face_found">Face found</string>
     <string name="face_not_found">No face found: working from the centre</string>
     <string name="raw_no_preview">This raw file carries no preview that can be opened</string>
+    <string name="share">Share</string>
+    <string name="share_style">Share look</string>
+    <string name="share_style_message">%1$s travels as the code below. Scan it from the other phone, or send the text.</string>
+    <string name="look_code">Look code</string>
+    <string name="copy_code">Copy code</string>
+    <string name="code_copied">Code copied</string>
+    <string name="look_too_long_for_qr">This look is too long for a readable code. Send the text instead.</string>
+    <string name="import_style">Import look</string>
+    <string name="import_style_message">Paste the code of a look shared from another phone.</string>
+    <string name="import_action">Import</string>
+    <string name="look_read_ok">Read: %1$s</string>
+    <string name="look_name_taken">You already have a look with that name. Rename that one first.</string>
+    <string name="look_not_a_look">That text is not a revela look.</string>
+    <string name="look_wrong_version">That look comes from a newer version of revela.</string>
+    <string name="look_corrupt">The code is cut or altered. Copy it again, whole.</string>
+    <string name="look_bad_stack">The code is read but carries no edits that can be applied.</string>
+    <string name="look_imported">Look imported: %1$s</string>
 </resources>
