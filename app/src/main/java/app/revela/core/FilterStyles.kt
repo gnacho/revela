@@ -443,3 +443,115 @@ object RetroluxStyle {
     /** Grano de la receta original a fuerza plena. */
     const val BASE_GRAIN = 0.4f
 }
+
+/**
+ * Estilos de Grunge.
+ *
+ * Aqui el estilo decide sobre todo QUE suciedad se pinta encima: una mancha de humedad,
+ * un veteado de superficie rozada, grano de papel o emulsion levantada. El color viene
+ * despues, porque lo que hace que una foto se lea como sucia es la textura, no el tinte.
+ *
+ * Las escalas estan referidas a la receta anterior a #58 (contraste 0,5, saturacion
+ * 0,2, grano 0,5).
+ */
+object GrungeStyle {
+    const val CLASSIC = "classic"
+    const val DAMP = "damp"
+    const val CONCRETE = "concrete"
+    const val PAPER = "paper"
+    const val RUST = "rust"
+    const val BURNT = "burnt"
+    const val ASHEN = "ashen"
+    const val TOXIC = "toxic"
+
+    /** El de fabrica reproduce el render de la receta anterior a #58. */
+    const val DEFAULT = CLASSIC
+
+    val ids = listOf(CLASSIC, DAMP, CONCRETE, PAPER, RUST, BURNT, ASHEN, TOXIC)
+
+    /**
+     * @param contrast escala del contraste de la receta.
+     * @param saturation escala de la saturacion de la receta.
+     * @param grain escala del grano.
+     * @param texture la suciedad que pinta este estilo.
+     */
+    @Suppress("LongParameterList")
+    data class Spec(
+        val contrast: Float,
+        val saturation: Float,
+        val grain: Float,
+        val shadows: Cast,
+        val mids: Cast,
+        val highs: Cast,
+        val fade: Float,
+        val texture: Textures.Spec
+    )
+
+    @Suppress("MagicNumber")
+    fun spec(id: String): Spec = when (id) {
+        // Humedad: manchas grandes y pardas que solo oscurecen.
+        DAMP -> Spec(
+            contrast = 0.8f, saturation = 0.5f, grain = 0.8f,
+            shadows = Cast(r = 0.10f, g = 0.05f, b = -0.10f), mids = Cast(r = 0.12f, b = -0.15f),
+            highs = Cast(r = 0.08f, g = 0.04f), fade = 0.25f,
+            texture = Textures.Spec(Textures.BLOTCHES, scale = 3f, bias = 0.8f, colour = Cast(r = 0.85f, g = 0.72f, b = 0.5f))
+        )
+        // Hormigon: veteado gris en los dos sentidos, sin color.
+        CONCRETE -> Spec(
+            contrast = 1.4f, saturation = -1f, grain = 1.2f,
+            shadows = Cast(b = 0.08f), mids = Cast(), highs = Cast(),
+            fade = 0.15f,
+            texture = Textures.Spec(Textures.SCRATCHED, scale = 8f, bias = 0f, colour = Cast(r = 0.9f, g = 0.9f, b = 0.95f))
+        )
+        // Papel: grano menudo por toda la foto, como una copia sobre papel basto.
+        PAPER -> Spec(
+            contrast = 0.6f, saturation = 0.2f, grain = 0.6f,
+            shadows = Cast(r = 0.06f), mids = Cast(r = 0.08f, g = 0.04f, b = -0.10f),
+            highs = Cast(r = 0.10f, g = 0.06f, b = -0.08f), fade = 0.35f,
+            texture = Textures.Spec(Textures.PAPER, scale = 14f, bias = 0.3f, colour = Cast(r = 0.8f, g = 0.78f, b = 0.72f))
+        )
+        // Oxido: manchas duras y naranjas de emulsion levantada.
+        RUST -> Spec(
+            contrast = 1.2f, saturation = 1.6f, grain = 1f,
+            shadows = Cast(r = 0.18f, b = -0.12f), mids = Cast(r = 0.25f, g = 0.05f, b = -0.28f),
+            highs = Cast(r = 0.20f, g = 0.08f, b = -0.20f), fade = 0.2f,
+            texture = Textures.Spec(Textures.SPOTS, scale = 5f, bias = 0.6f, colour = Cast(r = 1f, g = 0.45f, b = 0.12f))
+        )
+        // Quemado: la suciedad ACLARA, que es lo que hace el calor sobre una copia.
+        BURNT -> Spec(
+            contrast = 2f, saturation = -0.3f, grain = 1.1f,
+            shadows = Cast(r = 0.15f), mids = Cast(r = 0.20f, g = 0.08f, b = -0.25f),
+            highs = Cast(r = 0.15f, g = 0.10f), fade = 0.1f,
+            texture = Textures.Spec(Textures.BLOTCHES, scale = 2.5f, bias = -0.7f, colour = Cast(r = 1f, g = 0.85f, b = 0.6f))
+        )
+        // Ceniza: gris apagado con manchas blandas y frias.
+        ASHEN -> Spec(
+            contrast = 0.9f, saturation = -0.8f, grain = 1.3f,
+            shadows = Cast(r = -0.08f, b = 0.15f), mids = Cast(b = 0.08f), highs = Cast(),
+            fade = 0.45f,
+            texture = Textures.Spec(Textures.BLOTCHES, scale = 4f, bias = 0.4f, colour = Cast(r = 0.8f, g = 0.85f, b = 0.95f))
+        )
+        // Toxico: verde de deposito quimico, con manchas duras.
+        TOXIC -> Spec(
+            contrast = 1.6f, saturation = 1.2f, grain = 1f,
+            shadows = Cast(r = -0.20f, g = 0.22f, b = -0.05f), mids = Cast(g = 0.18f, b = -0.12f),
+            highs = Cast(g = 0.12f, b = -0.10f), fade = 0.2f,
+            texture = Textures.Spec(Textures.SPOTS, scale = 6f, bias = 0.5f, colour = Cast(r = 0.35f, g = 1f, b = 0.3f))
+        )
+        // Clasico: la receta de siempre, con un veteado neutro encima.
+        else -> Spec(
+            contrast = 1f, saturation = 1f, grain = 1f,
+            shadows = Cast(), mids = Cast(), highs = Cast(), fade = 0f,
+            texture = Textures.Spec(Textures.SCRATCHED, scale = 6f, bias = 0.3f, colour = Cast(r = 0.9f, g = 0.9f, b = 0.9f))
+        )
+    }
+
+    /** Contraste de la receta original a fuerza plena. */
+    const val BASE_CONTRAST = 0.5f
+
+    /** Saturacion de la receta original a fuerza plena. */
+    const val BASE_SATURATION = 0.2f
+
+    /** Grano de la receta original a fuerza plena. */
+    const val BASE_GRAIN = 0.5f
+}

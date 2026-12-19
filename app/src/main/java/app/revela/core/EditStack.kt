@@ -37,6 +37,7 @@ object Tool {
     const val VINTAGE = "vintage"
     const val GRAINY_FILM = "grainyFilm"
     const val RETROLUX = "retrolux"
+    const val GRUNGE = "grunge"
 }
 
 /** Punto de control selectivo (coordenadas normalizadas al marco). */
@@ -165,6 +166,26 @@ sealed interface Edit {
     @SerialName("details")
     data class Details(val structure: Float = 0f, val sharpening: Float = 0f) : Edit {
         override val toolId: String get() = Tool.DETAILS
+    }
+
+    /**
+     * Grunge (#58): color sucio + una textura generada a partir de la semilla.
+     *
+     * La textura no viene empaquetada: se genera, asi que barajar es cambiar la semilla
+     * y no hay nada que descargar ni que se repita de una foto a otra.
+     */
+    @Serializable
+    @SerialName("grunge")
+    data class Grunge(
+        val strength: Float = 0f,    // 0..1
+        val brightness: Float = 0f,  // -1..1, en paradas
+        val contrast: Float = 0f,    // -1..1, encima del del estilo
+        val texture: Float = 0f,     // 0..1
+        val blur: Float = 0f,        // 0..1
+        val seed: Int = 1,
+        val style: String = GrungeStyle.DEFAULT
+    ) : Edit {
+        override val toolId: String get() = Tool.GRUNGE
     }
 
     /**

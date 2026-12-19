@@ -556,6 +556,48 @@ object FrameMath {
         FilmDefects.applyLightLeak(pixels, w, h, leaks * t, seed, sp.leak)
     }
 
+    /**
+     * Grunge (#58): color de la receta + desenfoque + suciedad encima.
+     *
+     * El desenfoque va DEBAJO de la textura, no encima: la suciedad esta sobre la copia,
+     * en otro plano, asi que difuminarla junto a la foto la convertiria en una nube y
+     * dejaria de leerse como algo pegado al papel.
+     */
+    @Suppress("LongParameterList")
+    fun applyGrunge(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        strength: Float,
+        brightness: Float,
+        contrast: Float,
+        texture: Float,
+        blur: Float,
+        seed: Int,
+        style: String
+    ) {
+        if (strength <= 0f && brightness == 0f && contrast == 0f && blur <= 0f) return
+        val sp = GrungeStyle.spec(style)
+        val t = strength.coerceIn(0f, 1f)
+        val adj = ColorMath.Adjustments(
+            exposureStops = brightness,
+            contrast = (GrungeStyle.BASE_CONTRAST * sp.contrast * t + contrast).coerceIn(-1f, 1f),
+            saturation = (GrungeStyle.BASE_SATURATION * sp.saturation * t).coerceIn(-1f, 1f)
+        )
+        ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
+        applyToneCast(pixels, sp.shadows, sp.mids, sp.highs, sp.fade, t)
+        // Minimo uno: si el radio se redondease a cero, subir el deslizador en una foto
+        // pequena (o en la vista previa, que va reducida) no haria absolutamente nada.
+        val b = blur.coerceIn(0f, 1f)
+        val radius = if (b > 0f) max(1, (b * min(w, h) / 60f).toInt()) else 0
+        if (radius > 0) {
+            val soft = boxBlur(pixels, w, h, radius)
+            soft.copyInto(pixels)
+        }
+        Textures.apply(pixels, w, h, texture.coerceIn(0f, 1f) * t, seed, sp.texture)
+        applyGrain(pixels, w, h, (GrungeStyle.BASE_GRAIN * sp.grain * t).coerceIn(0f, 1f))
+    }
+
     /** v' = v + amount * (v - blur(v)); conserva el alpha. */
     private fun unsharp(pixels: IntArray, blurred: IntArray, w: Int, h: Int, amount: Float) {
         for (i in pixels.indices) {

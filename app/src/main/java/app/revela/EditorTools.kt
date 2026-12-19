@@ -33,6 +33,7 @@ fun toolLabelRes(toolId: String): Int = when (toolId.substringBefore(':')) {
     Tool.VINTAGE -> R.string.tool_vintage
     Tool.GRAINY_FILM -> R.string.tool_grainy_film
     Tool.RETROLUX -> R.string.tool_retrolux
+    Tool.GRUNGE -> R.string.tool_grunge
     Tool.HDR -> R.string.tool_hdr
     Tool.GRAIN -> R.string.tool_grain
     Tool.GLOW -> R.string.tool_glow
@@ -68,7 +69,7 @@ enum class EditorTool(val id: String) {
     VINTAGE(Tool.VINTAGE),
     GRAINY_FILM(Tool.GRAINY_FILM),
     RETROLUX(Tool.RETROLUX),
-    GRUNGE("grunge"),
+    GRUNGE(Tool.GRUNGE),
     NOIR("noir"),
     PORTRAIT("portrait"),
     DOUBLE_EXPO(Tool.DOUBLE_EXPO),
@@ -84,7 +85,6 @@ enum class EditorTool(val id: String) {
 
 /** Receta de preset asociada a una herramienta (las que siguen siendo un atajo). */
 fun EditorTool.presetKind(): Presets.Kind? = when (this) {
-    EditorTool.GRUNGE -> Presets.Kind.GRUNGE
     EditorTool.NOIR -> Presets.Kind.NOIR
     EditorTool.PORTRAIT -> Presets.Kind.PORTRAIT
     else -> null
@@ -117,6 +117,19 @@ fun hdrStyleLabel(id: String): Int = when (id) {
     app.revela.core.HdrStyle.FINE -> R.string.hdr_fine
     app.revela.core.HdrStyle.STRONG -> R.string.hdr_strong
     else -> R.string.hdr_nature
+}
+
+/** Etiqueta de cada estilo de Grunge (#58). */
+@StringRes
+fun grungeStyleLabel(id: String): Int = when (id) {
+    app.revela.core.GrungeStyle.DAMP -> R.string.grunge_damp
+    app.revela.core.GrungeStyle.CONCRETE -> R.string.grunge_concrete
+    app.revela.core.GrungeStyle.PAPER -> R.string.grunge_paper
+    app.revela.core.GrungeStyle.RUST -> R.string.grunge_rust
+    app.revela.core.GrungeStyle.BURNT -> R.string.grunge_burnt
+    app.revela.core.GrungeStyle.ASHEN -> R.string.grunge_ashen
+    app.revela.core.GrungeStyle.TOXIC -> R.string.grunge_toxic
+    else -> R.string.grunge_classic
 }
 
 /** Etiqueta de cada estilo de Retrolux (#57). */

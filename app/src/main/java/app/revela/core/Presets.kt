@@ -6,7 +6,7 @@ import app.revela.R
 /**
  * Recetas de "panel-preset" estilo Snapseed: combinan edits YA existentes (sin stages nuevos).
  *
- * Van saliendo de aqui segun se implementan de verdad: Drama se fue en #54, Vintage en #55, Pelicula granulada en #56 y Retrolux en #57,
+ * Van saliendo de aqui segun se implementan de verdad: Drama se fue en #54, Vintage en #55, Pelicula granulada en #56, Retrolux en #57 y Grunge en #58,
  * donde pasaron a
  * ser capas con su propio render y sus estilos. Lo que queda aqui sigue siendo un
  * atajo que escribe otros edits.
@@ -16,7 +16,6 @@ import app.revela.R
 object Presets {
 
     enum class Kind(val id: String, @StringRes val labelRes: Int) {
-        GRUNGE("grunge", R.string.tool_grunge),
         NOIR("noir", R.string.tool_noir),
         PORTRAIT("portrait", R.string.tool_portrait);
 
@@ -24,11 +23,6 @@ object Presets {
         fun edits(t: Float): List<Edit> {
             if (t <= 0f) return emptyList()
             return when (this) {
-                GRUNGE -> listOf(
-                    Edit.Contrast(0.5f * t),
-                    Edit.Saturation(0.2f * t),
-                    Edit.Grain(0.5f * t)
-                )
                 NOIR -> listOf(
                     Edit.Bnw("neutral"),
                     Edit.Contrast(0.35f * t)

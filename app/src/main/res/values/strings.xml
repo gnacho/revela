@@ -436,4 +436,14 @@
     <string name="scratches">Scratches</string>
     <string name="light_leaks">Light leaks</string>
     <string name="shuffle">Shuffle</string>
+    <string name="grunge_classic">Classic</string>
+    <string name="grunge_damp">Damp</string>
+    <string name="grunge_concrete">Concrete</string>
+    <string name="grunge_paper">Paper</string>
+    <string name="grunge_rust">Rust</string>
+    <string name="grunge_burnt">Burnt</string>
+    <string name="grunge_ashen">Ashen</string>
+    <string name="grunge_toxic">Toxic</string>
+    <string name="texture_strength">Texture</string>
+    <string name="blur_amount">Blur</string>
 </resources>

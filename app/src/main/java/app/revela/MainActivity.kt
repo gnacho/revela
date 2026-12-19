@@ -3019,7 +3019,23 @@ fun EditorScreen(
                                     }
                                 )
 
-                                EditorTool.GRUNGE, EditorTool.NOIR, EditorTool.PORTRAIT -> {
+                                EditorTool.GRUNGE -> GrungePanel(
+                                    cur = (workingEdit as? Edit.Grunge)
+                                        ?: stack.edits.filterIsInstance<Edit.Grunge>().firstOrNull()
+                                        ?: Edit.Grunge(),
+                                    onEdit = { workingEdit = it },
+                                    onReset = { resetTool(Tool.GRUNGE) },
+                                    onApply = {
+                                        commitWorkingEdit(
+                                            (workingEdit as? Edit.Grunge)
+                                                ?: stack.edits.filterIsInstance<Edit.Grunge>().firstOrNull()
+                                                ?: Edit.Grunge()
+                                        )
+                                        activeTool = null
+                                    }
+                                )
+
+                                EditorTool.NOIR, EditorTool.PORTRAIT -> {
                                     val kind = activeTool?.presetKind()
                                     if (kind != null) {
                                         val current = if (workingPresetIntensity.isNaN()) 0f else workingPresetIntensity
