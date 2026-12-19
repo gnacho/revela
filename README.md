@@ -1,91 +1,161 @@
 # revela
 
-An offline photo editor for Android in the style of Snapseed. Non-destructive, gesture-driven, no accounts, no cloud, no tracking, no ads. It edits the photo you pick and writes the result to your gallery. The only thing it fetches over the network is its own release information from GitHub, to tell you when a newer version is out (see Updates).
+<p align="center">
+  <a href="README.md">English</a> |
+  <a href="README.es.md">Español</a>
+</p>
 
-The workflow is inspired by Snapseed (tap a tool, drag to adjust), but this is a clean-room implementation: no code, assets or names from Google or Nik Software. I wanted an editor in that style that stays fully offline and under my control, so I wrote one.
+<p align="center">
+  <a href="https://github.com/gnacho/revela/releases"><img alt="Release" src="https://img.shields.io/github/v/release/gnacho/revela"></a>
+  <a href="https://github.com/gnacho/revela/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/gnacho/revela/ci.yml?branch=main"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/gnacho/revela"></a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/hero-en-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/hero-en-light.png">
+    <img alt="The revela editor with a sunset photo open and the looks carousel along the bottom" src="assets/hero-en-light.png" width="300">
+  </picture>
+</p>
+
+revela is an offline photo editor for Android in the style of Snapseed: tap a tool, drag to adjust, nothing leaves the phone. No account, no cloud, no tracking, no ads. It is a clean-room implementation, with no code, assets or names from Google or Nik Software.
+
+## Why does this exist?
+
+Snapseed is the editor I kept going back to, and it has been coasting for years: the odd compatibility update from Google and little else. It is also closed, and the photos I edit are of my family, so every edit meant handing them to an app I cannot read. I wanted the same way of working in something I could build myself, keep offline and eventually put on F-Droid. So I wrote it.
+
+## Why this stack?
+
+- **Kotlin and Jetpack Compose, no backend** - the app is the whole thing. There is no server to run, no account to create and nothing to keep paying for.
+- **The image pipeline is plain Kotlin on the CPU** - no GPU shaders and no native libraries, so the maths runs in JVM unit tests on a laptop. 593 of them do, on every push.
+- **One pipeline for preview and export** - the preview at screen size and the export at full size run the same code, so what you approve is what gets written.
+- **Sessions in a file, not a database** - each edited photo keeps a small JSON stack next to its thumbnail. An edit is a list of operations, which is also why undo, the layers sheet and sharing a look as text all fall out of the same model.
 
 ## Features
 
-**28 tools, ordered like Snapseed's grid:**
+**29 tools in the grid**, laid out the way Snapseed lays them out:
 
-- **Biblioteca (home)**: every edited photo stays as a session card with a live thumbnail; tap to reopen exactly where you left it, trash to forget the edits (the original photo is never touched)
-- **Favoritos**: a customizable favorites bar always visible under the top bar; star any tool from the grid to pin it there
-- **Ajustar imagen** (Tune image): exposure, contrast, saturation, temperature and tint via the signature gesture — drag vertically to pick the parameter, horizontally to set the value, with a fine top ruler and live preview
-- **Auto**: one-tap auto levels (histogram percentiles → exposure/contrast/micro-saturation) with an undo snackbar
-- **Live histogram** of the current render
-- **Detalles** (structure + sharpening via separable box blur unsharp), **HDR-scape** (local contrast), **Grain** (deterministic noise)
-- **Curvas**: interactive tone curve, tap to add points, drag to move, long-press to delete (monotonic cubic, no overshoot)
-- **Balance de blancos** (temperature/tint), **Contraste tonal** (shadows/midtones/highlights zone LUTs)
-- **Recortar**: box or free draw, ratios (free, 1:1, 4:3, 3:4, 16:9, 9:16), straighten -45..45 with thirds grid
-- **Girar**: 90° rotations
-- **Perspectiva**: corner warping with 4 modes — free (4 corners), scale and tilt (move whole edges), rotate (yaw/pitch/roll plane projection). Inverse bilinear mesh warp, border-replicated fill
-- **Expandir**: grow the canvas on any side dragging the edge handles, fill with replicated border or mirror
-- **Selectivo**: up to 8 U-point-style control points with local brightness/contrast/saturation (color-similarity falloff)
-- **Pincel** (brush): paint exposure, saturation, temperature or dodge/burn with soft-edged strokes; each parameter stacks its own layer
-- **Quitamanchas** (healing): paint over a spot, diffusion inpainting fills it (pure Kotlin, no OpenCV)
-- **Pose** (head pose): place the two eyes and the mouth, then warp the face region to simulate head rotation (horizontal/vertical). Manual landmarks instead of ML — fully offline, no model downloads
-- **Presets con intensidad**: Drama, Vintage, Película granulada, Retrolux, Grunge, Noir, Retrato, Brillo glamuroso
-- **Blanco y negro** with channel filters (neutral/red/yellow/green/blue)
-- **Desenfoque** (radial lens blur), **Viñeta**
-- **Doble exposición**: pick a second photo, blend with 8 modes (normal, suma, superponer, resta, pantalla, multiplicar, aclarar, oscurecer), adjust opacity, scale, rotate and drag the layer directly on the photo
-- **Texto** and **Marcos** (frames)
-- **Estilos** (looks): live-filtered carousel with an animated selected state (scale + border transition, like Snapseed's look_thumbnail_state); **custom styles**: save your current adjustments as a named style with a live thumbnail, reapply with one tap
-- **Welcome wizard** (first launch, skippable), pinch to zoom up to 6x, before/after hold-to-compare
-- Non-destructive edit stack with undo/redo; sessions persist per photo and reappear in the library
-- Export to JPEG or PNG with quality setting, saved to Pictures/revela via MediaStore, EXIF carried over, orientation baked in
-- Offline editor: no accounts, no cloud, no tracking, no ads, and your photos never leave the device. The app's only network use is checking its own releases on GitHub (on start, at most once a day, or when you tap "Check for updates") and downloading its own update APK if you choose to install it
+- **Tune image** with the gesture it is known for: drag vertically to choose the parameter, horizontally to set it. Exposure, contrast, saturation, ambiance, highlights, shadows, temperature and tint, with a live histogram and a one-tap Auto.
+- **Details, Curves, White balance, Tonal contrast, HDR scape, Glamour glow, Drama, Vintage, Grainy film, Film grain, Retrolux, Grunge, Noir, Lens blur, Vignette** for everything that is not geometry.
+- **Crop, Rotate, Perspective, Expand** for everything that is. Perspective warps the corners in four modes and Expand grows the canvas with replicated, mirrored or flat fill.
+- **Selective** places up to eight control points that only touch colours like the one under them, and **Brush** paints exposure, saturation, temperature or dodge and burn, each on its own layer.
+- **Healing** paints over a blemish and fills it by diffusion inpainting, written in Kotlin rather than wrapped around OpenCV.
+- **Portrait** and **Head pose** work from landmarks you place yourself, so there is no model to download and nothing to send anywhere.
+- **Black and white** with six colour filters and five developing presets, **Double exposure** with eight blend modes, plus **Text** and **Frames** on top.
+
+**Around the tools:**
+
+- **Looks**: a carousel of presets rendered from your own photo, and any set of adjustments can be saved as a named look with its own thumbnail.
+- **Share a look as text or as a QR code**, generated on the device. The person on the other side pastes it and gets your edit, not your photo.
+- **A layers sheet** over the edit stack: hide, tweak or remove any tool, and mask any layer so it only applies where you brush it.
+- **Non-destructive by construction**: the original file is never written to. Each photo keeps its session, so reopening it a week later lands exactly where you left off.
+- **Opens DNG** by reading the embedded preview, which is what makes a 50 MB raw file open in the time a JPEG does.
+- **Exports** to JPEG or PNG into `Pictures/revela`, carrying the EXIF over and baking the orientation in.
+- **English and Spanish**, light and dark and follow-the-system, all switchable in Settings.
 
 ## Screenshots
 
-| Welcome | Biblioteca (home) | Editor (Looks) | Tools (28) | Tune + Auto |
-|---|---|---|---|---|
-| ![welcome](docs/screenshots/01_welcome.jpg) | ![home](docs/screenshots/05_home.jpg) | ![editor](docs/screenshots/02_editor.jpg) | ![tools](docs/screenshots/03_tools.jpg) | ![tune](docs/screenshots/04_tune_auto.jpg) |
+**Library** - every photo you have edited stays as a session card with a live thumbnail.
 
-(The UI is currently Spanish-only. The screenshots show a synthetic test image.)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/library-en-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/library-en-light.png">
+  <img alt="Library grid with seven edited photos, each as a card with its thumbnail and when it was opened" src="assets/library-en-light.png" width="280">
+</picture>
 
-## Performance
+**Tools** - the full grid, with a star on the ones pinned to the favourites bar.
 
-Measured on an x86_64 emulator with a 24 MP (6000x4500) source, so real phones should be faster:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/tools-en-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/tools-en-light.png">
+  <img alt="Grid of 29 editing tools over the photo being edited" src="assets/tools-en-light.png" width="280">
+</picture>
 
-- Decode to preview (1500 px): ~170 ms
-- Live re-render per adjustment: ~60 ms full pipeline, 9-12 ms color-only
-- Full-resolution export of the 24 MP photo: ~580 ms
+**Tune image** - the parameter and its value on a fine ruler, the photo untouched behind it.
 
-The whole pipeline runs on CPU in plain Kotlin. No GPU, no native libraries.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/tune-en-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/tune-en-light.png">
+  <img alt="Tune image open, showing Exposure at 0.0 EV on a fine ruler and the parameter row below the photo" src="assets/tune-en-light.png" width="280">
+</picture>
 
-## Tech notes
+**Black and white** - an orange filter and the film developing preset, previewed before you commit them.
 
-- Color engine: per-channel lookup tables combining exposure, white balance, contrast, tonal zones and curve, plus a saturation pass on Rec.709 luma. One implementation shared by preview (1440 px) and export (full resolution), so what you see is what you get.
-- Frame pipeline shared by preview and export, in frame space: heal, then global color, then B&W, then selective points and brush strokes, then vignette. Spatial effects (details, glow, HDR, lens blur, grain) run as pipeline stages. Geometric tools (perspective warp, expand, head pose) run as a geometry pass after the frame pipeline; text and frames composite on top.
-- Healing: diffusion inpainting (BFS layering + Jacobi relaxation), pure Kotlin, JVM-testable.
-- Stack: Kotlin 2.4, Jetpack Compose (BOM 2026.09), AGP 9.4, Gradle 9.8, compileSdk 37, minSdk 29. Release build is minified with R8 (about 2 MB APK).
-- 106 JVM unit tests cover the math core (curves, color, tonal zones, geometry, heal masks, edit stack, auto levels, B&W filters, blend modes, perspective warp, expand, brush density, head pose field, custom style codec, session index, favorites).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/bnw-en-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/bnw-en-light.png">
+  <img alt="Black and white panel with the orange filter selected, the film preset applied, and brightness, contrast and grain sliders" src="assets/bnw-en-light.png" width="280">
+</picture>
 
-## Build
+**White balance** - Auto reads the cast from the photo and leaves the sliders where it put them, so you can argue with it.
 
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/wb-en-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/wb-en-light.png">
+  <img alt="White balance panel after tapping Auto, with temperature at -0.4 and tint at +0.1" src="assets/wb-en-light.png" width="280">
+</picture>
+
+## Install
+
+Download the APK from [Releases](https://github.com/gnacho/revela/releases/latest) and open it. Android will ask before installing anything from outside a store, which is the prompt you are meant to read rather than click through.
+
+Requirements: Android 10 (API 29) or newer.
+
+From then on the app tells you when a newer release is out and can install it for you (see [Privacy and updates](#privacy-and-updates)).
+
+<details>
+<summary><strong>Build it yourself</strong></summary>
+
+Requires JDK 17 and an Android SDK with the android-37 platform. Point `sdk.dir` in `local.properties` at it, or set `ANDROID_HOME`.
+
+```sh
+git clone https://github.com/gnacho/revela.git
+cd revela
 ./gradlew assembleDebug
 ```
 
-You need an Android SDK (android-37 platform, build-tools 36). Point `sdk.dir` in `local.properties` to it, or set `ANDROID_HOME`.
+The APK lands in `app/build/outputs/apk/debug/`. Release builds read their signing config from `keystore.properties` in the repo root, which is gitignored; without it, debug builds work out of the box.
 
-Release builds read signing config from `keystore.properties` in the repo root (gitignored); without it, debug builds work out of the box:
+</details>
 
+## Performance
+
+Measured on an x86_64 emulator with a 6000x4500 JPEG, so a real phone should do better:
+
+| | |
+| --- | --- |
+| Open the photo until the first preview is on screen | 224 ms |
+| Re-render while dragging an adjustment | 3 to 7 ms per frame |
+| Export the edited photo | 290 ms |
+
+The whole pipeline is CPU-side Kotlin. The preview renders at viewport size while you drag, and the export decodes at the largest sample that stays under the 4096 px cap, which for that photo means writing 3000x2250.
+
+## Privacy and updates
+
+Your photos never leave the device. The app has no analytics and no crash reporting, and it never writes to the original file. The only third-party library in it is OkHttp, used for the one network call described below.
+
+It does use the network for exactly one thing: asking GitHub whether a newer release of itself exists, once a day at most on start, or when you tap "Check for updates". If you accept, it downloads that release and hands it to Android to install. That is why it declares `INTERNET` and `REQUEST_INSTALL_PACKAGES`, and it is the only reason either is there. Android still asks for your confirmation, and refuses a build signed with a different key.
+
+## Development
+
+Stack: Kotlin 2.4, Jetpack Compose, AGP 9.4, Gradle 9.8, compileSdk 37, minSdk 29.
+
+```sh
+./gradlew testDebugUnitTest          # 593 JVM unit tests, no device needed
+./gradlew lintDebug
+./gradlew connectedDebugAndroidTest  # 25 instrumented tests, needs a device or emulator
+./gradlew assembleDebug
 ```
-storeFile=/path/to/your.keystore
-storePassword=...
-keyAlias=...
-keyPassword=...
-```
 
-## Updates
-
-revela checks its own releases on GitHub: once on start (at most once a day) and whenever you tap "Check for updates" in the home menu. When a newer release exists it shows the release notes and offers to download and install the update; Android still asks before this app may install anything, and refuses a build signed with a different key. This is the app's only network use, and the reason it declares the `INTERNET` and `REQUEST_INSTALL_PACKAGES` permissions. No accounts, no cloud, no tracking, no ads, and your photos never leave the device.
+The unit tests cover the maths rather than the screens: colour and curves, tonal zones, geometry and perspective, heal masks, the edit stack, auto levels, the QR encoder against reference vectors from `qrencode`, the look codec, white balance, and the layout arithmetic that decides how much room the preview gets. Both suites run in CI on every push.
 
 ## Roadmap
 
-A layer view for the edit stack (per-tool hide/tweak/remove), export settings (sizing/format), tutorials per tool, and an English UI.
+Publishing on F-Droid is the next thing worth doing. Everything else is driven by [issues](https://github.com/gnacho/revela/issues); the audit against Snapseed that shaped the current feature set is closed.
 
 ## License
 
-[AGPL-3.0](LICENSE). Copyright 2026 Nacho (github.com/gnacho).
+[AGPL-3.0](LICENSE). Copyright 2026 Nacho ([github.com/gnacho](https://github.com/gnacho)).
+
+Issues and pull requests are welcome.
