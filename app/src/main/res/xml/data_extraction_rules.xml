@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copia de seguridad acotada a las preferencias del usuario.
+
+    Las sesiones (revela_index.json, sessions/, thumbs/) guardan URI de contenido del
+    dispositivo de origen, que no son validos en otro, asi que viajan solo en la
+    transferencia directa entre dispositivos y no a la nube. Cache y temporales de
+    exportacion quedan fuera en ambos casos.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="revela_settings.json" />
+        <include domain="file" path="revela_favoritos.json" />
+        <include domain="file" path="revela_estilos.json" />
+        <exclude domain="file" path="revela_index.json" />
+        <exclude domain="file" path="sessions" />
+        <exclude domain="file" path="thumbs" />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="revela_settings.json" />
+        <include domain="file" path="revela_favoritos.json" />
+        <include domain="file" path="revela_estilos.json" />
+        <include domain="file" path="revela_ocultas.json" />
+        <include domain="file" path="revela_index.json" />
+        <include domain="file" path="sessions" />
+        <include domain="file" path="thumbs" />
+        <exclude domain="external" path="." />
+    </device-transfer>
+</data-extraction-rules>

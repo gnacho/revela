@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        DayNight para que el fondo de ventana siga al sistema. Cuando el usuario fuerza
+        claro u oscuro desde los ajustes de la app, MainActivity reescribe el fondo de
+        la ventana en onCreate, antes de componer.
+    -->
+    <style name="Theme.Revela" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

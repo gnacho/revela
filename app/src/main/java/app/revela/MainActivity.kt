@@ -482,8 +482,41 @@ class MainActivity : ComponentActivity() {
         if (lang != "system") app.revela.core.LocaleHelper.apply(this, lang)
     }
 
+    /** URI que nos manda otra app ("Editar con", "Compartir"); null en arranque normal. */
+    private val incomingUri = mutableStateOf<Uri?>(null)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        imageUriFrom(intent)?.let { incomingUri.value = it }
+    }
+
+    /** Extrae la imagen del intent segun la accion, o null si no trae ninguna. */
+    private fun imageUriFrom(intent: android.content.Intent?): Uri? {
+        if (intent == null) return null
+        return when (app.revela.core.IncomingImage.sourceOf(intent.action, intent.type)) {
+            app.revela.core.ImageSource.DATA -> intent.data
+            app.revela.core.ImageSource.STREAM -> @Suppress("DEPRECATION")
+            (intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM) as? Uri)
+            app.revela.core.ImageSource.NONE -> null
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // El fondo de la ventana se pinta antes que Compose. El tema es DayNight, pero si
+        // el usuario forzo claro u oscuro en los ajustes manda su preferencia.
+        val prefTheme = runCatching {
+            app.revela.core.SettingsStore.load(filesDir).theme
+        }.getOrDefault(app.revela.core.ThemeMode.SYSTEM)
+        val systemDark = (resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val startDark = app.revela.core.ThemeMode.isDark(prefTheme, systemDark)
+        window.setBackgroundDrawable(
+            android.graphics.drawable.ColorDrawable(if (startDark) 0xFF1B1B1B.toInt() else 0xFFE3E3E3.toInt())
+        )
+        incomingUri.value = imageUriFrom(intent)
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.light(
                 android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT
@@ -495,7 +528,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             // El tema se aplica ANTES de componer: la paleta Ui es global y reactiva al recomponer
             val initialTheme = remember { app.revela.core.SettingsStore.load(filesDir).theme }
-            Ui.setDark(initialTheme == "dark")
+            val systemInDark = androidx.compose.foundation.isSystemInDarkTheme()
+            Ui.setDark(app.revela.core.ThemeMode.isDark(initialTheme, systemInDark))
             val scheme = if (Ui.dark) {
                 androidx.compose.material3.darkColorScheme(
                     primary = Ui.accent,
@@ -526,9 +560,20 @@ class MainActivity : ComponentActivity() {
             ) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val context = LocalContext.current
-                    var screen by remember { mutableStateOf("home") }
-                    var startUri by remember { mutableStateOf<Uri?>(null) }
+                    val incoming by incomingUri
+                    var screen by remember { mutableStateOf(if (incoming != null) "editor" else "home") }
+                    var startUri by remember { mutableStateOf(incoming) }
                     var startSessionId by remember { mutableStateOf<String?>(null) }
+                    // Si llega otra imagen con la app ya abierta (onNewIntent), se cambia de foto.
+                    LaunchedEffect(incoming) {
+                        incoming?.let {
+                            if (it != startUri) {
+                                startUri = it
+                                startSessionId = null
+                            }
+                            screen = "editor"
+                        }
+                    }
                     var homeTick by remember { mutableIntStateOf(0) }
                     var appSettings by remember {
                         mutableStateOf(app.revela.core.SettingsStore.load(context.filesDir))
@@ -3327,6 +3372,7 @@ fun EditorScreen(
         var cfgPng by remember { mutableStateOf(appSettings.exportPng) }
         var cfgQuality by remember { mutableIntStateOf(appSettings.exportQuality) }
         var cfgLang by remember { mutableStateOf(appSettings.language) }
+        val sysDarkNow = androidx.compose.foundation.isSystemInDarkTheme()
         var cfgTheme by remember { mutableStateOf(appSettings.theme) }
         AlertDialog(
             onDismissRequest = { showSettings = false },
@@ -3355,7 +3401,12 @@ fun EditorScreen(
                     Text(stringResource(R.string.theme), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
-                            selected = cfgTheme != "dark",
+                            selected = cfgTheme == "system",
+                            onClick = { cfgTheme = "system" },
+                            label = { Text(stringResource(R.string.system)) }
+                        )
+                        FilterChip(
+                            selected = cfgTheme == "light",
                             onClick = { cfgTheme = "light" },
                             label = { Text(stringResource(R.string.theme_light)) }
                         )
@@ -3395,7 +3446,7 @@ fun EditorScreen(
                         language = cfgLang, theme = cfgTheme
                     )
                     app.revela.core.SettingsStore.save(context.filesDir, appSettings)
-                    Ui.setDark(cfgTheme == "dark")
+                    Ui.setDark(app.revela.core.ThemeMode.isDark(cfgTheme, sysDarkNow))
                     showSettings = false
                     if (langChanged || themeChanged) (context as? android.app.Activity)?.recreate()
                 }) { Text(stringResource(R.string.save)) }
