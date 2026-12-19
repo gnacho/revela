@@ -272,8 +272,8 @@
     <!-- Welcome wizard -->
     <string name="welcome_title">Welcome to revela</string>
     <string name="welcome_body1">Fast photo editing in the Snapseed style: real adjustments, no gimmick filters.</string>
-    <string name="welcome_title2">100% offline</string>
-    <string name="welcome_body2">No accounts and no cloud. Your photos never leave the device.</string>
+    <string name="welcome_title2">Your photos stay offline</string>
+    <string name="welcome_body2">No accounts and no cloud. Your photos never leave the device. The only thing that reaches the network is a check for this app\'s own updates.</string>
     <string name="welcome_title3">The key gesture</string>
     <string name="welcome_body3">In Tune image: drag vertically to choose a parameter and horizontally for the value. The wand improves your photo instantly.</string>
     <string name="skip">Skip</string>
@@ -328,4 +328,25 @@
     <string name="layer_number">Layer %1$d</string>
     <string name="editing_photo">Photo being edited</string>
     <string name="no_preview">No preview</string>
+
+    <!-- In-app updates -->
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_available_row">Version %1$s available</string>
+    <string name="update_available_title">Version %1$s available</string>
+    <string name="update_download_install">Download and install</string>
+    <string name="update_install">Install</string>
+    <string name="update_release_page">Release page</string>
+    <string name="update_later">Later</string>
+    <string name="update_skip">Skip this version</string>
+    <string name="update_cancel">Cancel download</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_ready">Version %1$s ready to install</string>
+    <string name="update_up_to_date">This is the newest version</string>
+    <string name="update_check_failed">Could not reach GitHub</string>
+    <string name="update_rate_limited">GitHub is not accepting checks right now; try again later</string>
+    <string name="update_download_failed">The download failed</string>
+    <string name="update_permission_title">Allow installs</string>
+    <string name="update_permission_message">Android needs your permission for this app to install the update. Allow it in the system setting that opens next.</string>
+    <string name="update_permission_open">Open setting</string>
 </resources>
