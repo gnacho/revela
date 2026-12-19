@@ -5,11 +5,80 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CurvePoint(val x: Float, val y: Float)
 
+/**
+ * Ajustes de curva de fabrica (#39).
+ *
+ * Son puntos de control, no tablas: al cargarlos quedan en el editor como puntos
+ * que se pueden mover, que es la gracia frente a un filtro cerrado.
+ */
+object CurvePresets {
+    val NEUTRAL = listOf(CurvePoint(0f, 0f), CurvePoint(1f, 1f))
+
+    /** S suave: sube luces y baja sombras sin despegar los extremos. */
+    val SOFT_CONTRAST = listOf(
+        CurvePoint(0f, 0f), CurvePoint(0.25f, 0.21f), CurvePoint(0.75f, 0.79f), CurvePoint(1f, 1f)
+    )
+
+    /** S marcada: el mismo gesto llevado mas lejos. */
+    val HARD_CONTRAST = listOf(
+        CurvePoint(0f, 0f), CurvePoint(0.25f, 0.14f), CurvePoint(0.75f, 0.86f), CurvePoint(1f, 1f)
+    )
+
+    /** Levanta los medios dejando los extremos donde estaban. */
+    val BRIGHTEN = listOf(
+        CurvePoint(0f, 0f), CurvePoint(0.5f, 0.62f), CurvePoint(1f, 1f)
+    )
+
+    /** Hunde los medios. */
+    val DIM = listOf(
+        CurvePoint(0f, 0f), CurvePoint(0.5f, 0.38f), CurvePoint(1f, 1f)
+    )
+
+    /** Negro levantado y blanco recortado: el desvaido de las copias viejas. */
+    val FADE = listOf(
+        CurvePoint(0f, 0.12f), CurvePoint(0.5f, 0.52f), CurvePoint(1f, 0.92f)
+    )
+
+    /** Contraste de pelicula: hombro largo arriba y pie corto abajo. */
+    val FILM = listOf(
+        CurvePoint(0f, 0.04f), CurvePoint(0.2f, 0.15f), CurvePoint(0.6f, 0.68f), CurvePoint(1f, 0.97f)
+    )
+
+    /** Aplana el rango entero, util como punto de partida para pintar encima. */
+    val FLAT = listOf(
+        CurvePoint(0f, 0.18f), CurvePoint(0.5f, 0.5f), CurvePoint(1f, 0.82f)
+    )
+
+    /** Identificadores estables, en el orden en que se muestran. */
+    val ids = listOf("neutral", "soft", "hard", "brighten", "dim", "fade", "film", "flat")
+
+    fun byId(id: String): List<CurvePoint> = when (id) {
+        "soft" -> SOFT_CONTRAST
+        "hard" -> HARD_CONTRAST
+        "brighten" -> BRIGHTEN
+        "dim" -> DIM
+        "fade" -> FADE
+        "film" -> FILM
+        "flat" -> FLAT
+        else -> NEUTRAL
+    }
+}
+
 /** Interpolacion cubica monota (Fritsch-Carlson) sobre puntos de control normalizados 0..1. */
 object CurveMath {
     const val LUT_SIZE = 256
 
     val identity: FloatArray = FloatArray(LUT_SIZE) { it / 255f }
+
+    /** Una curva no hace nada si es la identidad o si no llega a dos puntos. */
+    fun isIdentity(points: List<CurvePoint>?): Boolean {
+        if (points == null || points.size < 2) return true
+        return points.all { kotlin.math.abs(it.x - it.y) < 1e-4f }
+    }
+
+    /** LUT de una curva opcional, o null si no cambia nada (ahorra la pasada entera). */
+    fun lutOrNull(points: List<CurvePoint>?): FloatArray? =
+        if (isIdentity(points)) null else lut(points!!)
 
     /**
      * Genera una LUT de 256 entradas a partir de los puntos de control.

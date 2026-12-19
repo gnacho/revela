@@ -152,6 +152,15 @@
     <string name="coloured_grain">Grano de color</string>
     <string name="grain">Grano</string>
     <string name="vignette_center_hint">Toca la foto para mover el centro de la viñeta.</string>
+    <string name="luminance">Luminancia</string>
+    <string name="curve_soft">Contraste suave</string>
+    <string name="curve_hard">Contraste fuerte</string>
+    <string name="curve_brighten">Aclarar</string>
+    <string name="curve_dim">Oscurecer</string>
+    <string name="curve_fade">Desvaído</string>
+    <string name="curve_film">Película</string>
+    <string name="curve_flat">Plano</string>
+    <string name="curves_hint">Elige un canal, toca para añadir un punto y mantén pulsado para borrarlo.</string>
     <string name="bnw_hint">Cada filtro pondera los canales al pasar a blanco y negro.</string>
 
     <!-- Double exposure -->
@@ -311,6 +320,7 @@
     <string name="mask_clear">Borrar mascara</string>
 
     <!-- Formatos de exportacion y valores con unidad -->
+    <string name="curve_rgb" translatable="false">RGB</string>
     <string name="format_jpeg" translatable="false">JPEG</string>
     <string name="format_png" translatable="false">PNG</string>
     <string name="project_url" translatable="false">github.com/gnacho/revela</string>

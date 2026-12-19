@@ -27,7 +27,11 @@ object ColorMath {
         val highlights: Float = 0f,      // -1..1 (recuperar / abrir luces)
         val shadows: Float = 0f,         // -1..1 (hundir / levantar sombras)
         val ambiance: Float = 0f,        // -1..1 (relleno de luz + color en zonas apagadas)
-        val curve: List<CurvePoint>? = null
+        val curve: List<CurvePoint>? = null,
+        val curveR: List<CurvePoint>? = null,
+        val curveG: List<CurvePoint>? = null,
+        val curveB: List<CurvePoint>? = null,
+        val curveLuma: List<CurvePoint>? = null
     )
 
     /** Construye 3 LUTs (R, G, B) de 256 entradas para todos los ajustes por canal. */
@@ -39,12 +43,17 @@ object ColorMath {
         val mulB = exposureMul * (1f - a.temperature * 0.25f)
         val contrastMul = 1f + a.contrast
         val curveLut = a.curve?.let { CurveMath.lut(it) }
+        // Las de canal se multiplican encima de la compartida: la RGB da la forma y
+        // cada canal corrige su dominante sin tener que repetir el gesto tres veces.
+        val lutCR = CurveMath.lutOrNull(a.curveR)
+        val lutCG = CurveMath.lutOrNull(a.curveG)
+        val lutCB = CurveMath.lutOrNull(a.curveB)
         val tonal = tonalDelta(a.tonalShadows, a.tonalMidtones, a.tonalHighlights)
         val ends = endsDelta(a.shadows, a.highlights)
         return listOf(
-            lutFor(mulR, contrastMul, curveLut, tonal, ends),
-            lutFor(mulG, contrastMul, curveLut, tonal, ends),
-            lutFor(mulB, contrastMul, curveLut, tonal, ends)
+            lutFor(mulR, contrastMul, curveLut, tonal, ends, lutCR),
+            lutFor(mulG, contrastMul, curveLut, tonal, ends, lutCG),
+            lutFor(mulB, contrastMul, curveLut, tonal, ends, lutCB)
         )
     }
 
@@ -53,7 +62,8 @@ object ColorMath {
         contrastMul: Float,
         curveLut: FloatArray?,
         tonal: TonalDelta?,
-        ends: FloatArray?
+        ends: FloatArray?,
+        channelLut: FloatArray? = null
     ): FloatArray {
         val out = FloatArray(LUT_SIZE)
         for (i in 0 until LUT_SIZE) {
@@ -73,9 +83,20 @@ object ColorMath {
                 // consigo que es luz y que es sombra, en vez de fijarlo en la entrada
                 v = (v + endsAt(ends, v)).coerceIn(0f, 1f)
             }
+            if (channelLut != null) {
+                v = channelLut[levelOf(v)]
+            }
             out[i] = v.coerceIn(0f, 1f)
         }
         return out
+    }
+
+    /** Nivel 0..255 de un valor normalizado, recortado a la tabla. */
+    private fun levelOf(v: Float): Int {
+        var idx = (v * 255f).toInt()
+        if (idx < 0) idx = 0
+        if (idx > 255) idx = 255
+        return idx
     }
 
     /**
@@ -146,7 +167,8 @@ object ColorMath {
         pixels: IntArray,
         luts: List<FloatArray>,
         saturation: Float,
-        ambiance: Float = 0f
+        ambiance: Float = 0f,
+        lumaCurve: FloatArray? = null
     ) {
         val lutR = luts[0]
         val lutG = luts[1]
@@ -181,6 +203,19 @@ object ColorMath {
                 r += lift
                 g += lift
                 b += lift
+            }
+            if (lumaCurve != null) {
+                // La curva de luminancia no cabe en la tabla por canal: mira el pixel
+                // entero. El desplazamiento se suma igual a los tres canales, que es
+                // mover Y dejando Cb y Cr quietos, asi que el tono no se va.
+                val luma = 0.2126f * r + 0.7152f * g + 0.0722f * b
+                var idx = (luma * 255f).toInt()
+                if (idx < 0) idx = 0
+                if (idx > 255) idx = 255
+                val shift = lumaCurve[idx] - luma
+                r += shift
+                g += shift
+                b += shift
             }
             var ri = (r * 255f + 0.5f).toInt()
             var gi = (g * 255f + 0.5f).toInt()

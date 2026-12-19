@@ -58,7 +58,10 @@ object FramePipeline {
         fun flushColour() {
             if (colourRun.isEmpty()) return
             val adj = EffectiveAdjustments.fromEdits(colourRun)
-            ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation, adj.ambiance)
+            ColorMath.applyInPlace(
+                pixels, ColorMath.buildLuts(adj), adj.saturation, adj.ambiance,
+                CurveMath.lutOrNull(adj.curveLuma)
+            )
             colourRun.clear()
         }
 
@@ -78,7 +81,10 @@ object FramePipeline {
 
             if (isGlobalColour(e)) {
                 val adj = EffectiveAdjustments.fromEdits(listOf(e))
-                ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation, adj.ambiance)
+                ColorMath.applyInPlace(
+                pixels, ColorMath.buildLuts(adj), adj.saturation, adj.ambiance,
+                CurveMath.lutOrNull(adj.curveLuma)
+            )
                 if (before != null && density != null) MaskMath.blendInPlace(pixels, before, density)
                 continue
             }
