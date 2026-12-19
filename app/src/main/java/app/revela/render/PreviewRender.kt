@@ -113,7 +113,7 @@ object PreviewRender {
         } else null
         FramePipeline.apply(frame, fw, fh, stack, edits, overlay = overlayFrame, masks = masks)
         val (gFrame, gW, gH) = app.revela.core.GeometryPass.apply(frame, fw, fh, edits)
-        val bmp = Bitmap.createBitmap(gFrame, gW, gH, Bitmap.Config.ARGB_8888)
+        val bmp = mutableBitmap(gFrame, gW, gH)
         TextCompositor.apply(bmp, edits)
         android.util.Log.i(
             "revela",

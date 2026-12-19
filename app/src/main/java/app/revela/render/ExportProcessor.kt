@@ -120,7 +120,7 @@ object ExportProcessor {
             // Pase geometrico (Expand/Perspective/HeadPose) sobre el frame compuesto;
             // puede cambiar el tamano del lienzo
             val (gFrame, gW, gH) = app.revela.core.GeometryPass.apply(framePixels, frameW, frameH, stack.edits)
-            current = Bitmap.createBitmap(gFrame, gW, gH, Bitmap.Config.ARGB_8888)
+            current = mutableBitmap(gFrame, gW, gH)
             TextCompositor.apply(current, stack.edits)
 
             val cropW = (geometry.cropWidthNorm * current.width).roundToInt()
