@@ -232,6 +232,7 @@ fun ManageStyleDialog(
     styles: List<CustomStyle>,
     onMove: (Int) -> Unit,
     onRename: (String) -> Unit,
+    onShare: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var name by remember(style.id) { mutableStateOf(style.name) }
@@ -260,6 +261,11 @@ fun ManageStyleDialog(
                         enabled = idx in 0 until styles.lastIndex
                     ) { Text(stringResource(R.string.move_right)) }
                 }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onShare,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(stringResource(R.string.share_style)) }
             }
         },
         confirmButton = {

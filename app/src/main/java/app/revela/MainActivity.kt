@@ -214,6 +214,9 @@ class MainActivity : ComponentActivity() {
     /** URI que nos manda otra app ("Editar con", "Compartir"); null en arranque normal. */
     private val incomingUri = mutableStateOf<Uri?>(null)
 
+    /** Estilo que nos comparte otra app como texto (#68); null si no llega ninguno. */
+    private val incomingLook = mutableStateOf<String?>(null)
+
     /** Actualizador in-app: comprueba releases de GitHub y ofrece instalar la versión nueva. */
     private val updateViewModel: UpdateViewModel by viewModels {
         val app = application as RevelaApp
@@ -228,6 +231,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         imageUriFrom(intent)?.let { incomingUri.value = it }
+        lookFrom(intent)?.let { incomingLook.value = it }
     }
 
     /** Extrae la imagen del intent segun la accion, o null si no trae ninguna. */
@@ -240,6 +244,14 @@ class MainActivity : ComponentActivity() {
             app.revela.core.ImageSource.NONE -> null
         }
     }
+
+    /** Extrae el estilo compartido del intent, o null si no trae ninguno. */
+    private fun lookFrom(intent: android.content.Intent?): String? =
+        app.revela.core.IncomingLook.textOf(
+            intent?.action,
+            intent?.type,
+            intent?.getStringExtra(android.content.Intent.EXTRA_TEXT)
+        )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -256,6 +268,7 @@ class MainActivity : ComponentActivity() {
             android.graphics.drawable.ColorDrawable(if (startDark) 0xFF1B1B1B.toInt() else 0xFFE3E3E3.toInt())
         )
         incomingUri.value = imageUriFrom(intent)
+        incomingLook.value = lookFrom(intent)
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.light(
                 android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT
@@ -314,6 +327,10 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     var homeTick by remember { mutableIntStateOf(0) }
+                    // Un estilo importado desde fuera tiene que aparecer en la fila de
+                    // estilos aunque el editor ya este abierto, asi que se avisa con esto.
+                    var stylesTick by remember { mutableIntStateOf(0) }
+                    val sharedLook by incomingLook
                     var appSettings by remember {
                         mutableStateOf(app.revela.core.SettingsStore.load(context.filesDir))
                     }
@@ -365,6 +382,7 @@ class MainActivity : ComponentActivity() {
                             EditorScreen(
                                 initialUri = startUri,
                                 initialSessionId = startSessionId,
+                                stylesTick = stylesTick,
                                 onHome = {
                                     homeTick++
                                     screen = "home"
@@ -372,6 +390,30 @@ class MainActivity : ComponentActivity() {
                                 onChanged = { homeTick++ }
                             )
                             }
+                        }
+                        // Estilo compartido por otra app: se pregunta antes de meterlo, y
+                        // se pregunta encima de la pantalla que haya, que puede ser la de
+                        // inicio si la app estaba cerrada.
+                        sharedLook?.let { texto ->
+                            val stored = app.revela.render.CustomStylesStore.load(context)
+                            val res = androidx.compose.ui.platform.LocalResources.current
+                            ImportLookDialog(
+                                initial = texto,
+                                nameTaken = { name ->
+                                    app.revela.core.CustomStylesCodec.nameTaken(stored, name, null)
+                                },
+                                onImport = { cs ->
+                                    app.revela.render.CustomStylesStore.save(context, stored + cs)
+                                    stylesTick++
+                                    incomingLook.value = null
+                                    Toast.makeText(
+                                        context,
+                                        res.getString(R.string.look_imported, cs.name),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                onDismiss = { incomingLook.value = null }
+                            )
                         }
                         if (showWelcome) {
                             WelcomeWizard(
@@ -422,6 +464,7 @@ class MainActivity : ComponentActivity() {
 fun EditorScreen(
     initialUri: Uri? = null,
     initialSessionId: String? = null,
+    stylesTick: Int = 0,
     onHome: () -> Unit = {},
     onChanged: () -> Unit = {}
 ) {
@@ -518,6 +561,12 @@ fun EditorScreen(
     var showStyleNameDialog by remember { mutableStateOf(false) }
     var deleteStyle by remember { mutableStateOf<CustomStyle?>(null) }
     var manageStyle by remember { mutableStateOf<CustomStyle?>(null) }
+    var shareStyle by remember { mutableStateOf<CustomStyle?>(null) }
+    var showImportLook by remember { mutableStateOf(false) }
+    // Alguien importo un estilo desde fuera mientras esto estaba abierto.
+    LaunchedEffect(stylesTick) {
+        if (stylesTick > 0) customStyles = app.revela.render.CustomStylesStore.load(context)
+    }
     var selectedCustomId by remember { mutableStateOf<String?>(null) }
 
     // Barra de favoritos (ids de herramienta, persistidos)
@@ -3641,6 +3690,13 @@ fun EditorScreen(
                         enabled = stack.edits.isNotEmpty() || geometry != GeometryModel()
                     )
                     DropdownMenuItem(
+                        text = { Text(stringResource(R.string.import_style)) },
+                        onClick = {
+                            showMenu = false
+                            showImportLook = true
+                        }
+                    )
+                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.settings)) },
                         onClick = {
                             showMenu = false
@@ -3956,7 +4012,71 @@ fun EditorScreen(
                 }
                 manageStyle = null
             },
+            onShare = {
+                manageStyle = null
+                shareStyle = cs
+            },
             onDismiss = { manageStyle = null }
+        )
+    }
+
+    shareStyle?.let { cs ->
+        ShareLookDialog(
+            style = cs,
+            onShareText = { texto ->
+                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_TEXT, texto)
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, cs.name)
+                }
+                context.startActivity(
+                    android.content.Intent.createChooser(
+                        intent,
+                        resources.getString(R.string.share_style)
+                    )
+                )
+            },
+            onCopy = { texto ->
+                val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                cm?.setPrimaryClip(
+                    android.content.ClipData.newPlainText(cs.name, texto)
+                )
+                Toast.makeText(
+                    context,
+                    resources.getString(R.string.code_copied),
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            onDismiss = { shareStyle = null }
+        )
+    }
+
+    if (showImportLook) {
+        ImportLookDialog(
+            // El portapapeles se mira solo al abrir: lo normal es venir de copiar el
+            // codigo de un chat, y asi no hay que pegarlo a mano.
+            initial = run {
+                val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                val pegado = cm?.primaryClip?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                if (app.revela.core.LookCodec.decode(pegado) is app.revela.core.LookCodec.Result.Ok) {
+                    pegado
+                } else {
+                    ""
+                }
+            },
+            nameTaken = { name -> CustomStylesCodec.nameTaken(customStyles, name, null) },
+            onImport = { cs ->
+                customStyles = customStyles + cs
+                app.revela.render.CustomStylesStore.save(context, customStyles)
+                showImportLook = false
+                Toast.makeText(
+                    context,
+                    resources.getString(R.string.look_imported, cs.name),
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            onDismiss = { showImportLook = false }
         )
     }
 
