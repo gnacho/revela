@@ -468,4 +468,5 @@
     <string name="face_spotlight">Foco de cara</string>
     <string name="face_found">Cara encontrada</string>
     <string name="face_not_found">No se encontró ninguna cara: se trabaja desde el centro</string>
+    <string name="raw_no_preview">Este archivo raw no lleva ninguna previa que se pueda abrir</string>
 </resources>

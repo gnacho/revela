@@ -893,7 +893,13 @@ fun EditorScreen(
         val loaded = PreviewRender.decode(context.contentResolver, target)
         if (loaded == null) {
             android.util.Log.w("revela", "no se pudo abrir $target")
-            Toast.makeText(context, resources.getString(R.string.cannot_open_photo), Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                resources.getString(
+                    PreviewRender.cannotOpenMessage(context.contentResolver, target)
+                ),
+                Toast.LENGTH_LONG
+            ).show()
             onHome()
             return@LaunchedEffect
         }

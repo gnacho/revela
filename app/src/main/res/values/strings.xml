@@ -468,4 +468,5 @@
     <string name="face_spotlight">Face spotlight</string>
     <string name="face_found">Face found</string>
     <string name="face_not_found">No face found: working from the centre</string>
+    <string name="raw_no_preview">This raw file carries no preview that can be opened</string>
 </resources>
