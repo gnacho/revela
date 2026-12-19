@@ -1124,7 +1124,7 @@ fun EditorScreen(
         // resta media franja al centro de la zona. NO se mide con boundsInWindow: esa
         // caja lleva aplicado el propio desplazamiento del cajon y realimentaria el
         // calculo (convergia a la mitad del desplazamiento).
-        val franjaHpx = with(layoutDensity) { 104.dp.toPx() }
+        val franjaHpx = with(layoutDensity) { app.revela.core.LooksStrip.BAND_DP.dp.toPx() }
         val viewportCenterYpx =
             (editorBoxTopWinPx + editorBoxBottomWinPx - franjaHpx) / 2f + viewOffset.y
         val photoTopPx = viewportCenterYpx - photoDrawnHpx / 2f
@@ -1250,7 +1250,7 @@ fun EditorScreen(
                     start = 16.dp,
                     top = 14.dp,
                     end = 16.dp,
-                    bottom = 14.dp + if (base != null) 104.dp else 0.dp
+                    bottom = 14.dp + if (base != null) app.revela.core.LooksStrip.BAND_DP.dp else 0.dp
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -3756,7 +3756,7 @@ fun EditorScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(104.dp)
+                    .height(app.revela.core.LooksStrip.BAND_DP.dp)
                     .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                     .background(Ui.sheet),
                 verticalArrangement = Arrangement.Bottom
@@ -3804,14 +3804,14 @@ fun EditorScreen(
             exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(150, easing = FastOutSlowInEasing)) + fadeOut(tween(150)),
             enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(140))
         ) {
-            // Altura fija igual que el carrusel (104.dp) y fondo solido: ocupa exactamente
+            // Altura fija igual que el carrusel (LooksStrip.BAND_DP) y fondo solido: ocupa exactamente
             // la banda que cede al carrusel, sin reubicar la foto.
             // El contenido va pegado ABAJO: el aire interior arriba es indistinguible del
             // fondo y la fila de iconos queda tocando el menu de pestanas (sin hueco visible).
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(104.dp)
+                    .height(app.revela.core.LooksStrip.BAND_DP.dp)
                     .background(Ui.bg),
                 verticalArrangement = Arrangement.Bottom
             ) {
