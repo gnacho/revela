@@ -14,7 +14,8 @@ import app.revela.core.Presets
 /** Nombre legible de la herramienta que genero una capa (0 si no tiene mapeo). */
 @StringRes
 fun toolLabelRes(toolId: String): Int = when (toolId.substringBefore(':')) {
-    Tool.EXPOSURE, Tool.CONTRAST, Tool.SATURATION -> R.string.tool_tune
+    Tool.EXPOSURE, Tool.CONTRAST, Tool.SATURATION,
+    Tool.AMBIANCE, Tool.HIGHLIGHTS, Tool.SHADOWS -> R.string.tool_tune
     Tool.CURVES -> R.string.tool_curves
     Tool.TONAL -> R.string.tool_tone
     Tool.VIGNETTE -> R.string.tool_vignette
@@ -97,10 +98,14 @@ enum class TuneParam(val toolId: String, val wbParam: WbParam, @StringRes val la
     EXPOSURE(Tool.EXPOSURE, WbParam.TEMPERATURE, R.string.exposure),
     CONTRAST(Tool.CONTRAST, WbParam.TEMPERATURE, R.string.contrast),
     SATURATION(Tool.SATURATION, WbParam.TEMPERATURE, R.string.saturation),
+    AMBIANCE(Tool.AMBIANCE, WbParam.TEMPERATURE, R.string.ambiance),
+    HIGHLIGHTS(Tool.HIGHLIGHTS, WbParam.TEMPERATURE, R.string.highlights),
+    SHADOWS(Tool.SHADOWS, WbParam.TEMPERATURE, R.string.shadows),
     TEMPERATURE(Tool.WHITE_BALANCE, WbParam.TEMPERATURE, R.string.temperature),
     TINT(Tool.WHITE_BALANCE, WbParam.TINT, R.string.tint)
 }
 
 enum class SelParam(@StringRes val labelRes: Int) {
-    BRIGHTNESS(R.string.brightness), CONTRAST(R.string.contrast), SATURATION(R.string.saturation)
+    BRIGHTNESS(R.string.brightness), CONTRAST(R.string.contrast),
+    SATURATION(R.string.saturation), STRUCTURE(R.string.structure)
 }

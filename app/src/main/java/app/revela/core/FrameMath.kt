@@ -85,6 +85,15 @@ object FrameMath {
         val y1 = min(h - 1, (cy + rPix).toInt())
         if (x1 < x0 || y1 < y0) return
 
+        // Estructura = contraste local, asi que necesita saber contra que comparar: una
+        // luminancia desenfocada del recuadro del punto. Solo se calcula si se usa.
+        val blur = if (abs(pt.structure) > 1e-4f) {
+            blurredLuma(pixels, w, x0, y0, x1, y1, max(2, (rPix / 6f).toInt()))
+        } else {
+            null
+        }
+        val bw = x1 - x0 + 1
+
         // color de referencia: pixel del centro (redondeado, dentro de rango)
         val refX = cx.toInt().coerceIn(0, w - 1)
         val refY = cy.toInt().coerceIn(0, h - 1)
@@ -129,6 +138,16 @@ object FrameMath {
                     ag = luma + (ag - luma) * sat
                     ab = luma + (ab - luma) * sat
                 }
+                if (blur != null) {
+                    // La diferencia con el desenfoque es el detalle: amplificarla marca
+                    // la textura sin tocar el tono medio de la zona.
+                    val luma = 0.2126f * ar + 0.7152f * ag + 0.0722f * ab
+                    val detail = luma - blur[(y - y0) * bw + (x - x0)]
+                    val lift = pt.structure * detail * STRUCTURE_GAIN
+                    ar += lift
+                    ag += lift
+                    ab += lift
+                }
 
                 pixels[i] = blendPixel(p, pr, pg, pb, ar, ag, ab, weight)
             }
@@ -136,6 +155,62 @@ object FrameMath {
     }
 
     const val COLOR_SIGMA = 0.6f
+
+    /** Cuanto se amplifica el detalle local con estructura al maximo. */
+    const val STRUCTURE_GAIN = 3.5f
+
+    /**
+     * Luminancia desenfocada del recuadro [x0,y0]-[x1,y1] con una caja separable.
+     *
+     * Dos pasadas de una dimension en vez de una ventana cuadrada: el coste deja de
+     * depender del radio, que en un punto grande son miles de muestras por pixel.
+     */
+    fun blurredLuma(
+        pixels: IntArray,
+        w: Int,
+        x0: Int,
+        y0: Int,
+        x1: Int,
+        y1: Int,
+        radius: Int
+    ): FloatArray {
+        val bw = x1 - x0 + 1
+        val bh = y1 - y0 + 1
+        val luma = FloatArray(bw * bh)
+        for (y in 0 until bh) {
+            for (x in 0 until bw) {
+                val p = pixels[(y0 + y) * w + (x0 + x)]
+                luma[y * bw + x] = (
+                    0.2126f * ((p ushr 16) and 0xFF) +
+                        0.7152f * ((p ushr 8) and 0xFF) +
+                        0.0722f * (p and 0xFF)
+                    ) / 255f
+            }
+        }
+        val tmp = FloatArray(bw * bh)
+        boxPass(luma, tmp, bw, bh, radius, horizontal = true)
+        boxPass(tmp, luma, bw, bh, radius, horizontal = false)
+        return luma
+    }
+
+    private fun boxPass(src: FloatArray, dst: FloatArray, w: Int, h: Int, radius: Int, horizontal: Boolean) {
+        val outer = if (horizontal) h else w
+        val inner = if (horizontal) w else h
+        for (o in 0 until outer) {
+            for (i in 0 until inner) {
+                var sum = 0f
+                var n = 0
+                for (k in -radius..radius) {
+                    val j = i + k
+                    if (j < 0 || j >= inner) continue
+                    sum += if (horizontal) src[o * w + j] else src[j * w + o]
+                    n++
+                }
+                val v = sum / n
+                if (horizontal) dst[o * w + i] = v else dst[i * w + o] = v
+            }
+        }
+    }
 
     private fun blendPixel(
         orig: Int,

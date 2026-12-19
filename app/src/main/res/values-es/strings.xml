@@ -87,6 +87,7 @@
     <string name="shadows">Sombras</string>
     <string name="midtones">Medios</string>
     <string name="highlights">Luces</string>
+    <string name="ambiance">Ambiente</string>
     <string name="structure">Estructura</string>
     <string name="sharpening">Enfoque</string>
     <string name="intensity">Intensidad</string>

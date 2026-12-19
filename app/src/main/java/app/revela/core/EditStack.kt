@@ -9,6 +9,9 @@ object Tool {
     const val EXPOSURE = "exposure"
     const val CONTRAST = "contrast"
     const val SATURATION = "saturation"
+    const val HIGHLIGHTS = "highlights"
+    const val SHADOWS = "shadows"
+    const val AMBIANCE = "ambiance"
     const val WHITE_BALANCE = "whiteBalance"
     const val CURVES = "curves"
     const val CROP = "crop"
@@ -40,6 +43,7 @@ data class ControlPoint(
     val brightness: Float = 0f,   // -1..1
     val contrast: Float = 0f,     // -1..1
     val saturation: Float = 0f,   // -1..1
+    val structure: Float = 0f,    // -1..1 (contraste local dentro del radio)
     val radius: Float = 0.25f     // fraccion del lado menor del marco
 )
 
@@ -63,6 +67,24 @@ sealed interface Edit {
     @SerialName("saturation")
     data class Saturation(val amount: Float = 0f) : Edit {
         override val toolId: String get() = Tool.SATURATION
+    }
+
+    @Serializable
+    @SerialName("highlights")
+    data class Highlights(val amount: Float = 0f) : Edit {
+        override val toolId: String get() = Tool.HIGHLIGHTS
+    }
+
+    @Serializable
+    @SerialName("shadows")
+    data class Shadows(val amount: Float = 0f) : Edit {
+        override val toolId: String get() = Tool.SHADOWS
+    }
+
+    @Serializable
+    @SerialName("ambiance")
+    data class Ambiance(val amount: Float = 0f) : Edit {
+        override val toolId: String get() = Tool.AMBIANCE
     }
 
     @Serializable

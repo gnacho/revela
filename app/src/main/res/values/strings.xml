@@ -87,6 +87,7 @@
     <string name="shadows">Shadows</string>
     <string name="midtones">Midtones</string>
     <string name="highlights">Highlights</string>
+    <string name="ambiance">Ambiance</string>
     <string name="structure">Structure</string>
     <string name="sharpening">Sharpening</string>
     <string name="intensity">Intensity</string>
