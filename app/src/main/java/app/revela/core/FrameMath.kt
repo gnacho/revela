@@ -598,6 +598,99 @@ object FrameMath {
         applyGrain(pixels, w, h, (GrungeStyle.BASE_GRAIN * sp.grain * t).coerceIn(0f, 1f))
     }
 
+    /**
+     * Noir (#59): pelicula en blanco y negro, con su mezcla de canales y su curva.
+     */
+    @Suppress("LongParameterList")
+    fun applyNoir(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        strength: Float,
+        brightness: Float,
+        wash: Float,
+        grain: Float,
+        style: String
+    ) {
+        if (strength <= 0f) return
+        val sp = NoirStyle.spec(style)
+        val t = strength.coerceIn(0f, 1f)
+        val wr = sp.weights[0]
+        val wg = sp.weights[1]
+        val wb = sp.weights[2]
+        // La curva del estilo entra con la fuerza: a media fuerza, media curva.
+        val toe = sp.toe * t
+        val shoulder = sp.shoulder * t
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val r = (p ushr 16) and 0xFF
+            val g = (p ushr 8) and 0xFF
+            val b = p and 0xFF
+            val v = filmCurve((r * wr + g * wg + b * wb) / 255f, toe, shoulder)
+            val grey = (v * 255f).toInt().coerceIn(0, 255)
+            pixels[i] = (p and 0xFF000000.toInt()) or (grey shl 16) or (grey shl 8) or grey
+        }
+        val adj = ColorMath.Adjustments(
+            exposureStops = brightness,
+            contrast = (NoirStyle.BASE_CONTRAST * sp.contrast * t).coerceIn(-1f, 1f)
+        )
+        ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
+        applyWash(pixels, wash.coerceIn(0f, 1f) * t, sp.wash)
+        applyGrain(pixels, w, h, grain.coerceIn(0f, 1f) * t)
+    }
+
+    /**
+     * Curva de la pelicula: pie y hombro.
+     *
+     * El pie hunde las sombras sin tocar el blanco y el hombro frena las luces antes de
+     * llegar a el. Es lo que separa una pelicula de otra cuando las dos ven el mismo
+     * gris: el contraste a secas estira los dos extremos por igual.
+     */
+    fun filmCurve(v: Float, toe: Float, shoulder: Float): Float {
+        var x = v.coerceIn(0f, 1f)
+        if (toe > 0f) x = x.pow(1f + toe)
+        if (shoulder > 0f) {
+            // Acotado a un tercio: por encima la curva deja de ser monotona y dos grises
+            // distintos acabarian en el mismo nivel.
+            val s = shoulder.coerceIn(0f, 0.33f)
+            x -= s * x * x * x
+        }
+        return x.coerceIn(0f, 1f)
+    }
+
+    /** Cuanto levanta el lavado a tope, en niveles. */
+    private const val WASH_LIFT = 60f
+
+    /** Cuanto vira el lavado a tope, en niveles. */
+    private const val WASH_TINT = 45f
+
+    /**
+     * Lavado: un tinte PLANO sobre todo el fotograma.
+     *
+     * El mismo desplazamiento en cada pixel, que es lo que separa lavar una copia de
+     * virar las sombras: al sumar igual en todas partes, el negro sube mucho en
+     * proporcion y el blanco no puede subir, asi que el contraste baja solo.
+     */
+    fun applyWash(pixels: IntArray, amount: Float, tint: Cast) {
+        val a = amount.coerceIn(0f, 1f)
+        if (a <= 0f) return
+        val mean = (tint.r + tint.g + tint.b) / 3f
+        fun delta(c: Float): Int {
+            val rel = if (mean <= 0.0001f) 1f else c / mean
+            return (a * (WASH_LIFT + WASH_TINT * (rel - 1f))).toInt()
+        }
+        val dr = delta(tint.r)
+        val dg = delta(tint.g)
+        val db = delta(tint.b)
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val r = (((p ushr 16) and 0xFF) + dr).coerceIn(0, 255)
+            val g = (((p ushr 8) and 0xFF) + dg).coerceIn(0, 255)
+            val b = ((p and 0xFF) + db).coerceIn(0, 255)
+            pixels[i] = (p and 0xFF000000.toInt()) or (r shl 16) or (g shl 8) or b
+        }
+    }
+
     /** v' = v + amount * (v - blur(v)); conserva el alpha. */
     private fun unsharp(pixels: IntArray, blurred: IntArray, w: Int, h: Int, amount: Float) {
         for (i in pixels.indices) {

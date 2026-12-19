@@ -3035,7 +3035,23 @@ fun EditorScreen(
                                     }
                                 )
 
-                                EditorTool.NOIR, EditorTool.PORTRAIT -> {
+                                EditorTool.NOIR -> NoirPanel(
+                                    cur = (workingEdit as? Edit.Noir)
+                                        ?: stack.edits.filterIsInstance<Edit.Noir>().firstOrNull()
+                                        ?: Edit.Noir(),
+                                    onEdit = { workingEdit = it },
+                                    onReset = { resetTool(Tool.NOIR) },
+                                    onApply = {
+                                        commitWorkingEdit(
+                                            (workingEdit as? Edit.Noir)
+                                                ?: stack.edits.filterIsInstance<Edit.Noir>().firstOrNull()
+                                                ?: Edit.Noir()
+                                        )
+                                        activeTool = null
+                                    }
+                                )
+
+                                EditorTool.PORTRAIT -> {
                                     val kind = activeTool?.presetKind()
                                     if (kind != null) {
                                         val current = if (workingPresetIntensity.isNaN()) 0f else workingPresetIntensity

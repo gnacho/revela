@@ -446,4 +446,13 @@
     <string name="grunge_toxic">Toxic</string>
     <string name="texture_strength">Texture</string>
     <string name="blur_amount">Blur</string>
+    <string name="noir_classic">Classic</string>
+    <string name="noir_hard">Hard</string>
+    <string name="noir_red">Red filter</string>
+    <string name="noir_orange">Orange filter</string>
+    <string name="noir_green">Green filter</string>
+    <string name="noir_blue">Blue filter</string>
+    <string name="noir_flat">Flat</string>
+    <string name="noir_silver">Silver</string>
+    <string name="wash">Wash</string>
 </resources>

@@ -21,6 +21,7 @@ import app.revela.core.DramaStyle
 import app.revela.core.Edit
 import app.revela.core.GrainyFilmStyle
 import app.revela.core.GrungeStyle
+import app.revela.core.NoirStyle
 import app.revela.core.RetroluxStyle
 import app.revela.core.VintageStyle
 
@@ -141,6 +142,30 @@ fun GrainyFilmPanel(
         ParamSlider(stringResource(R.string.tool_grain), cur.grain) {
             onEdit(cur.copy(grain = it))
         }
+        FilterActions(onReset, onApply)
+    }
+}
+
+/** Noir (#59): peliculas en blanco y negro, lavado y grano. */
+@Composable
+fun NoirPanel(
+    cur: Edit.Noir,
+    onEdit: (Edit.Noir) -> Unit,
+    onReset: () -> Unit,
+    onApply: () -> Unit
+) {
+    FilterPanel(scrollable = true) {
+        StyleChips(ids = NoirStyle.ids, selected = cur.style, label = { noirStyleLabel(it) }) {
+            onEdit(cur.copy(style = it))
+        }
+        ParamSlider(stringResource(R.string.intensity), cur.strength) {
+            onEdit(cur.copy(strength = it))
+        }
+        ParamSlider(stringResource(R.string.brightness), cur.brightness, range = -1f..1f) {
+            onEdit(cur.copy(brightness = it))
+        }
+        ParamSlider(stringResource(R.string.wash), cur.wash) { onEdit(cur.copy(wash = it)) }
+        ParamSlider(stringResource(R.string.tool_grain), cur.grain) { onEdit(cur.copy(grain = it)) }
         FilterActions(onReset, onApply)
     }
 }
