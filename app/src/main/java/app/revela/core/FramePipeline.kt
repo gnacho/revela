@@ -7,10 +7,24 @@ data class OverlayFrame(val pixels: IntArray, val w: Int, val h: Int)
  * Pipeline de render del marco (espacio de imagen girada, ANTES del recorte),
  * compartido por preview y export para que el resultado sea identico.
  *
- * Orden: sanar (inpaint) -> color global (LUTs + saturacion) -> puntos selectivos -> vineta.
- * El recorte y el enderezado fino se aplican fuera (transformacion final).
+ * Las capas se aplican EN EL ORDEN DE LA PILA: cada una lee la salida de la anterior.
+ * Por eso subir la saturacion despues de pasar a blanco y negro no hace nada, y hacerlo
+ * antes si: es el mismo comportamiento que tendria revelando por capas a mano.
+ *
+ * Los ajustes de color global CONSECUTIVOS se pliegan en una sola pasada de LUT (son
+ * conmutativos entre si y asi se evita acumular redondeo de 8 bits en cada paso). Una
+ * pila que solo lleve color produce exactamente el mismo resultado que antes de #8.
+ *
+ * El recorte, el enderezado fino, el texto y el marco se aplican fuera.
  */
 object FramePipeline {
+
+    /** Herramientas que solo mueven los valores de color y se pueden plegar entre si. */
+    fun isGlobalColour(e: Edit): Boolean = when (e) {
+        is Edit.Exposure, is Edit.Contrast, is Edit.Saturation, is Edit.WhiteBalance,
+        is Edit.Curves, is Edit.TonalContrast, is Edit.Look -> true
+        else -> false
+    }
 
     fun apply(
         pixels: IntArray,
@@ -19,75 +33,64 @@ object FramePipeline {
         stack: EditStack,
         edits: List<Edit> = stack.edits,
         identity: Boolean = false,
-        adjOverride: ColorMath.Adjustments? = null,
         overlay: OverlayFrame? = null
     ) {
         if (identity) return
 
-        // 1) sanar: cada edit Heal rellena sus trazos sobre el marco
-        for (e in edits) {
-            if (e is Edit.Heal && e.strokes.isNotEmpty()) {
-                val mask = HealMath.buildMask(e.strokes, w, h)
-                HealMath.inpaint(pixels, mask, w, h)
-            }
+        val colourRun = ArrayList<Edit>(4)
+
+        fun flushColour() {
+            if (colourRun.isEmpty()) return
+            val adj = EffectiveAdjustments.fromEdits(colourRun)
+            ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
+            colourRun.clear()
         }
 
-        // 1b) doble exposicion: mezcla la 2a capa (con transformacion) sobre la base
         for (e in edits) {
-            if (e is Edit.DoubleExpo && overlay != null) {
-                FrameMath.applyDoubleExpo(
-                    pixels, overlay.pixels, overlay.w, overlay.h, w, h,
-                    e.blend, e.opacity, e.scale, e.rotationDeg, e.offsetX, e.offsetY
-                )
-                break
+            if (isGlobalColour(e)) {
+                colourRun.add(e)
+                continue
             }
-        }
-
-        // 2) color global (desde la lista de edits pasada, o del override en vivo)
-        val adj = adjOverride ?: EffectiveAdjustments.fromEdits(edits)
-        ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
-
-        // 2b) blanco y negro: pesos de filtro por canal (tramo final de color)
-        for (e in edits) {
-            if (e is Edit.Bnw) {
-                applyBnw(pixels, e.filter)
-                break
-            }
-        }
-
-        // 2c) efectos tonales espaciales (detalles, HDR, brillo glamuroso, desenfoque)
-        for (e in edits) {
+            // Lo que viene no es color: hay que materializar el color pendiente antes.
+            flushColour()
             when (e) {
+                is Edit.Heal ->
+                    if (e.strokes.isNotEmpty()) {
+                        HealMath.inpaint(pixels, HealMath.buildMask(e.strokes, w, h), w, h)
+                    }
+
+                is Edit.DoubleExpo ->
+                    if (overlay != null) {
+                        FrameMath.applyDoubleExpo(
+                            pixels, overlay.pixels, overlay.w, overlay.h, w, h,
+                            e.blend, e.opacity, e.scale, e.rotationDeg, e.offsetX, e.offsetY
+                        )
+                    }
+
+                is Edit.Bnw -> applyBnw(pixels, e.filter)
                 is Edit.Details -> FrameMath.applyDetails(pixels, w, h, e.structure, e.sharpening)
                 is Edit.Hdr -> FrameMath.applyHdr(pixels, w, h, e.strength)
                 is Edit.Glow -> FrameMath.applyGlow(pixels, w, h, e.strength)
                 is Edit.LensBlur -> FrameMath.applyLensBlur(pixels, w, h, e.strength)
-                else -> {}
-            }
-        }
-
-        // 3) selectivo + 3b) pincel + 4) vineta
-        for (e in edits) {
-            when (e) {
                 is Edit.Selective -> FrameMath.applySelective(pixels, w, h, e.points)
                 is Edit.Vignette -> FrameMath.applyVignette(pixels, w, h, e.strength)
+                is Edit.Grain -> FrameMath.applyGrain(pixels, w, h, e.strength)
+
+                // Hay un edit de pincel por parametro (toolId = "brush:$param"), asi que la
+                // pila puede tener varios a la vez y todos cuentan.
+                is Edit.Brush ->
+                    if (e.strokes.isNotEmpty()) {
+                        BrushMath.apply(
+                            pixels, w, h, e.param, e.amount,
+                            BrushMath.buildDensity(e.strokes, w, h)
+                        )
+                    }
+
+                // Geometria, texto y marco no son del pase de marco: los aplican
+                // GeometryPass y TextCompositor despues.
                 else -> {}
             }
         }
-        // Hay un edit de pincel por parametro (toolId = "brush:$param"), asi que la pila
-        // puede tener varios a la vez: se aplican TODOS, en orden.
-        for (e in edits) {
-            if (e is Edit.Brush && e.strokes.isNotEmpty()) {
-                BrushMath.apply(pixels, w, h, e.param, e.amount, BrushMath.buildDensity(e.strokes, w, h))
-            }
-        }
-
-        // 5) grano (encima de todo, para simular pelicula)
-        for (e in edits) {
-            if (e is Edit.Grain) {
-                FrameMath.applyGrain(pixels, w, h, e.strength)
-                break
-            }
-        }
+        flushColour()
     }
 }

@@ -58,6 +58,39 @@ object EffectiveAdjustments {
         }
     }
 
+    /**
+     * Edits que representan el valor EN CURSO de la herramienta de color activa.
+     *
+     * El preview en vivo no puede pasar un Adjustments por fuera de la pila: desde #8 el
+     * orden de las capas importa, asi que el valor que se esta arrastrando tiene que
+     * entrar en la lista en la posicion que ocupa su capa.
+     */
+    fun workingEditsFor(toolId: String, a: ColorMath.Adjustments): List<Edit> = when (toolId) {
+        Tool.EXPOSURE -> listOf(Edit.Exposure(a.exposureStops))
+        Tool.CONTRAST -> listOf(Edit.Contrast(a.contrast))
+        Tool.SATURATION -> listOf(Edit.Saturation(a.saturation))
+        Tool.WHITE_BALANCE -> listOf(Edit.WhiteBalance(a.temperature, a.tint))
+        Tool.CURVES -> listOf(Edit.Curves(a.curve ?: defaultCurvePoints()))
+        Tool.TONAL -> listOf(
+            Edit.TonalContrast(a.tonalShadows, a.tonalMidtones, a.tonalHighlights)
+        )
+        else -> emptyList()
+    }
+
+    /**
+     * Mete [working] en [list] respetando el sitio: si esa capa ya existe se sustituye en
+     * su posicion (para que la foto no cambie de orden a mitad del gesto); si no, va al final.
+     */
+    fun mergeWorking(list: List<Edit>, working: List<Edit>): List<Edit> {
+        if (working.isEmpty()) return list
+        var out = list
+        for (w in working) {
+            val index = out.indexOfFirst { it.toolId == w.toolId }
+            out = if (index >= 0) out.toMutableList().apply { set(index, w) } else out + w
+        }
+        return out
+    }
+
     /** Valor actual del parametro de la herramienta para inicializar el gesto. */
     fun valueOf(a: ColorMath.Adjustments, toolId: String, wbParam: WbParam): Float = when (toolId) {
         Tool.EXPOSURE -> a.exposureStops

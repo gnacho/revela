@@ -102,7 +102,6 @@ object PreviewRender {
         quarterTurns: Int,
         identity: Boolean,
         edits: List<Edit> = stack.edits,
-        adjOverride: app.revela.core.ColorMath.Adjustments? = null,
         overlay: BaseImage? = null
     ): Bitmap = withContext(Dispatchers.Default) {
         if (identity) return@withContext base.toBitmap()
@@ -111,7 +110,7 @@ object PreviewRender {
         val overlayFrame = if (edits.any { it is Edit.DoubleExpo }) {
             overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
         } else null
-        FramePipeline.apply(frame, fw, fh, stack, edits, adjOverride = adjOverride, overlay = overlayFrame)
+        FramePipeline.apply(frame, fw, fh, stack, edits, overlay = overlayFrame)
         val (gFrame, gW, gH) = app.revela.core.GeometryPass.apply(frame, fw, fh, edits)
         val bmp = Bitmap.createBitmap(gFrame, gW, gH, Bitmap.Config.ARGB_8888)
         TextCompositor.apply(bmp, edits)
