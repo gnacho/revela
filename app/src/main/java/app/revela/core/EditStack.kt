@@ -34,6 +34,7 @@ object Tool {
     const val TEXT = "textOverlay"
     const val FRAME = "frame"
     const val DRAMA = "drama"
+    const val VINTAGE = "vintage"
 }
 
 /** Punto de control selectivo (coordenadas normalizadas al marco). */
@@ -162,6 +163,27 @@ sealed interface Edit {
     @SerialName("details")
     data class Details(val structure: Float = 0f, val sharpening: Float = 0f) : Edit {
         override val toolId: String get() = Tool.DETAILS
+    }
+
+    /**
+     * Vintage (#55): viraje de emulsion vieja, con su propia vineta.
+     *
+     * La vineta va DENTRO del filtro y no como capa aparte porque en una foto vieja el
+     * oscurecimiento de las esquinas es parte del mismo defecto que el viraje, y
+     * separarlos obligaba a reajustar dos capas para mover una sola cosa.
+     */
+    @Serializable
+    @SerialName("vintage")
+    data class Vintage(
+        val strength: Float = 0f,       // 0..1
+        val brightness: Float = 0f,     // -1..1, en paradas
+        val saturation: Float = 0f,     // -1..1, ENCIMA de la que ya baja el filtro
+        val vignette: Float = VintageStyle.BASE_VIGNETTE, // 0..1, escalado por la fuerza
+        val centerX: Float = 0.5f,
+        val centerY: Float = 0.5f,
+        val style: String = VintageStyle.DEFAULT
+    ) : Edit {
+        override val toolId: String get() = Tool.VINTAGE
     }
 
     /**

@@ -161,11 +161,12 @@ class NewToolsTest {
     }
 
     @Test
-    fun `preset vintage escala con la intensidad`() {
-        // Drama dejo de ser receta en #54: ahora es Edit.Drama, con DramaTest aparte.
-        val half = Presets.Kind.VINTAGE.edits(0.5f)
-        val wb = half.filterIsInstance<Edit.WhiteBalance>().first()
-        assertEquals(0.4f * 0.5f, wb.temperature, 1e-4f)
+    fun `preset retrolux escala con la intensidad`() {
+        // Drama (#54) y Vintage (#55) dejaron de ser recetas: ahora son capas propias,
+        // con DramaTest y VintageTest aparte.
+        val half = Presets.Kind.RETROLUX.edits(0.5f)
+        val c = half.filterIsInstance<Edit.Contrast>().first()
+        assertEquals(0.3f * 0.5f, c.amount, 1e-4f)
         assertTrue(half.any { it is Edit.Vignette && it.strength > 0f })
     }
 
