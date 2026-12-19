@@ -1,6 +1,6 @@
 # revela
 
-An offline photo editor for Android in the style of Snapseed. Non-destructive, gesture-driven, no accounts, no cloud, no tracking, no ads. It edits the photo you pick and writes the result to your gallery. That is all it does.
+An offline photo editor for Android in the style of Snapseed. Non-destructive, gesture-driven, no accounts, no cloud, no tracking, no ads. It edits the photo you pick and writes the result to your gallery. The only thing it fetches over the network is its own release information from GitHub, to tell you when a newer version is out (see Updates).
 
 The workflow is inspired by Snapseed (tap a tool, drag to adjust), but this is a clean-room implementation: no code, assets or names from Google or Nik Software. I wanted an editor in that style that stays fully offline and under my control, so I wrote one.
 
@@ -33,7 +33,7 @@ The workflow is inspired by Snapseed (tap a tool, drag to adjust), but this is a
 - **Welcome wizard** (first launch, skippable), pinch to zoom up to 6x, before/after hold-to-compare
 - Non-destructive edit stack with undo/redo; sessions persist per photo and reappear in the library
 - Export to JPEG or PNG with quality setting, saved to Pictures/revela via MediaStore, EXIF carried over, orientation baked in
-- 100% offline. The only thing the app touches is the photo you explicitly pick with the system Photo Picker
+- Offline editor: no accounts, no cloud, no tracking, no ads, and your photos never leave the device. The app's only network use is checking its own releases on GitHub (on start, at most once a day, or when you tap "Check for updates") and downloading its own update APK if you choose to install it
 
 ## Screenshots
 
@@ -77,6 +77,10 @@ storePassword=...
 keyAlias=...
 keyPassword=...
 ```
+
+## Updates
+
+revela checks its own releases on GitHub: once on start (at most once a day) and whenever you tap "Check for updates" in the home menu. When a newer release exists it shows the release notes and offers to download and install the update; Android still asks before this app may install anything, and refuses a build signed with a different key. This is the app's only network use, and the reason it declares the `INTERNET` and `REQUEST_INSTALL_PACKAGES` permissions. No accounts, no cloud, no tracking, no ads, and your photos never leave the device.
 
 ## Roadmap
 
