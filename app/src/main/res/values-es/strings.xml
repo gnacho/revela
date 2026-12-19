@@ -234,6 +234,7 @@
     <string name="export_save_hint">Se guarda en Imágenes/revela (máx 4096 px de lado).</string>
     <string name="export">Exportar</string>
     <string name="customize_toolbar">Personalizar barra de herramientas</string>
+    <string name="customize_toolbar_short">Personalizar</string>
     <string name="remove_from_favorites">Quitar de favoritos</string>
     <string name="add_to_favorites">Añadir a favoritos</string>
 

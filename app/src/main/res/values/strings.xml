@@ -234,6 +234,7 @@
     <string name="export_save_hint">Saved to Pictures/revela (max 4096 px per side).</string>
     <string name="export">Export</string>
     <string name="customize_toolbar">Customize tool bar</string>
+    <string name="customize_toolbar_short">Customize</string>
     <string name="remove_from_favorites">Remove from favorites</string>
     <string name="add_to_favorites">Add to favorites</string>
 
