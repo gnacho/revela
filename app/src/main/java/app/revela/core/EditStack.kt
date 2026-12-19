@@ -230,14 +230,32 @@ sealed interface Edit {
         val content: String = "",
         val colorInt: Long = 0xFFFFFFFFL,
         val sizePct: Float = 0.08f,
-        val gravity: String = "center"
+        val gravity: String = "center",
+        /** Tipografia; la de fabrica es la del sistema, con la que se dibujaba antes. */
+        val font: String = TextFont.DEFAULT,
+        /** 0 = transparente, 1 = opaco. */
+        val opacity: Float = 1f,
+        /** Giro en grados alrededor del propio texto. */
+        val rotationDeg: Float = 0f,
+        /** Grosor del contorno como fraccion del tamano de letra; 0 = sin contorno. */
+        val outlinePct: Float = 0f,
+        /**
+         * Recorta el texto sobre un velo del color elegido, en vez de pintarlo: la foto
+         * se ve POR DENTRO de las letras.
+         */
+        val inverted: Boolean = false
     ) : Edit {
         override val toolId: String get() = Tool.TEXT
     }
 
     @Serializable
     @SerialName("frame")
-    data class Frame(val colorInt: Long = 0xFFFFFFFFL, val widthPct: Float = 0.02f) : Edit {
+    data class Frame(
+        val colorInt: Long = 0xFFFFFFFFL,
+        val widthPct: Float = 0.02f,
+        /** Como se reparte ese grosor; el de fabrica es el borde recto de siempre. */
+        val style: String = FrameStyle.DEFAULT
+    ) : Edit {
         override val toolId: String get() = Tool.FRAME
     }
 
@@ -254,9 +272,22 @@ sealed interface Edit {
     @SerialName("expand")
     data class Expand(
         val edges: ExpandEdges = ExpandEdges(),
-        val mirror: Boolean = false
+        val mirror: Boolean = false,
+        /**
+         * Relleno del lienzo nuevo. Vacio = lo que diga [mirror], que es el unico campo
+         * que existia: asi una sesion guardada antes de #41 se sigue leyendo entera sin
+         * tener que migrar nada.
+         */
+        val fill: String = ""
     ) : Edit {
         override val toolId: String get() = Tool.EXPAND
+
+        val fillMode: String
+            get() = when {
+                fill.isNotEmpty() -> fill
+                mirror -> ExpandFill.MIRROR
+                else -> ExpandFill.EDGE
+            }
     }
 
     @Serializable

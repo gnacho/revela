@@ -11,7 +11,7 @@ object GeometryPass {
 
         edits.filterIsInstance<Edit.Expand>().lastOrNull()?.let { e ->
             if (!e.edges.isEmpty()) {
-                val r = ExpandMath.expand(f, fw, fh, e.edges, e.mirror)
+                val r = ExpandMath.expand(f, fw, fh, e.edges, e.fillMode)
                 f = r.first; fw = r.second; fh = r.third
             }
         }

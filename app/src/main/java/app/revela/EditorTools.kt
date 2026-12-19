@@ -136,3 +136,50 @@ fun blurShapeLabel(id: String): Int = when (id) {
     app.revela.core.BlurShape.LINEAR -> R.string.blur_linear
     else -> R.string.blur_circular
 }
+
+/** Etiqueta de cada tipografia del texto. */
+@StringRes
+fun textFontLabel(id: String): Int = when (id) {
+    app.revela.core.TextFont.SANS_LIGHT -> R.string.font_sans_light
+    app.revela.core.TextFont.SANS_BLACK -> R.string.font_sans_black
+    app.revela.core.TextFont.CONDENSED -> R.string.font_condensed
+    app.revela.core.TextFont.SERIF -> R.string.font_serif
+    app.revela.core.TextFont.SERIF_BOLD -> R.string.font_serif_bold
+    app.revela.core.TextFont.MONO -> R.string.font_mono
+    app.revela.core.TextFont.CURSIVE -> R.string.font_cursive
+    else -> R.string.font_sans
+}
+
+/** Etiqueta de cada preajuste de texto. */
+@StringRes
+fun textPresetLabel(id: String): Int = when (id) {
+    app.revela.core.TextPreset.BOLD_WHITE -> R.string.text_preset_bold
+    app.revela.core.TextPreset.HEADLINE -> R.string.text_preset_headline
+    app.revela.core.TextPreset.QUOTE -> R.string.text_preset_quote
+    app.revela.core.TextPreset.TYPEWRITER -> R.string.text_preset_typewriter
+    app.revela.core.TextPreset.OUTLINE -> R.string.text_preset_outline
+    app.revela.core.TextPreset.STAMP -> R.string.text_preset_stamp
+    app.revela.core.TextPreset.SUBTITLE -> R.string.text_preset_subtitle
+    else -> R.string.text_preset_plain
+}
+
+/** Etiqueta de cada estilo de marco. */
+@StringRes
+fun frameStyleLabel(id: String): Int = when (id) {
+    app.revela.core.FrameStyle.INSET -> R.string.frame_inset
+    app.revela.core.FrameStyle.DOUBLE -> R.string.frame_double
+    app.revela.core.FrameStyle.ROUNDED -> R.string.frame_rounded
+    app.revela.core.FrameStyle.CORNERS -> R.string.frame_corners
+    app.revela.core.FrameStyle.FILM -> R.string.frame_film
+    app.revela.core.FrameStyle.POLAROID -> R.string.frame_polaroid
+    app.revela.core.FrameStyle.HAIRLINE -> R.string.frame_hairline
+    else -> R.string.frame_solid
+}
+
+/** Etiqueta de cada relleno de la ampliacion de lienzo. */
+@StringRes
+fun expandFillLabel(id: String): Int = when (id) {
+    app.revela.core.ExpandFill.MIRROR -> R.string.mirror_fill
+    app.revela.core.ExpandFill.SMART -> R.string.smart_fill
+    else -> R.string.edge_fill
+}

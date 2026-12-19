@@ -95,6 +95,43 @@ class ExportInstrumentedTest {
     }
 
     @Test
+    fun exporta_texto_marco_y_lienzo_ampliado_a_la_vez() = runBlocking {
+        // Las tres herramientas que trabajan fuera del pipeline de color, juntas y a
+        // resolucion completa: el relleno ensancha el lienzo, el marco se dibuja sobre
+        // el lienzo ya ensanchado y el texto encima del todo.
+        val src = sourceJpeg(900, 600, ExifInterface.ORIENTATION_NORMAL, "src-overlays.jpg")
+        val stack = EditStack().apply {
+            apply(Edit.Expand(app.revela.core.ExpandEdges(right = 0.2f), fill = app.revela.core.ExpandFill.SMART))
+            apply(Edit.Frame(widthPct = 0.04f, style = app.revela.core.FrameStyle.POLAROID))
+            apply(Edit.TextOverlay(content = "Revela", sizePct = 0.12f, font = app.revela.core.TextFont.SERIF))
+        }
+        val uri = ExportProcessor.export(
+            context, src, stack, GeometryModel(), ExportOptions(png = true)
+        ).getOrThrow()
+        exported += uri
+
+        val (w, h) = boundsOf(uri)
+        assertEquals(1080, w, "900 px mas un 20% por la derecha")
+        assertEquals(600, h, "el alto no se toca")
+
+        val bmp = context.contentResolver.openInputStream(uri)!!.use {
+            android.graphics.BitmapFactory.decodeStream(it)
+        }!!
+        assertEquals(
+            Color.WHITE, bmp.getPixel(5, 5),
+            "la esquina tiene que llevar marco, y el marco va despues de ampliar"
+        )
+        // La banda nueva no puede haberse quedado en negro ni en blanco: sale de copiar
+        // trozos de una foto que es roja arriba y azul abajo.
+        val banda = bmp.getPixel(1000, 120)
+        assertTrue(
+            Color.red(banda) > 40 || Color.blue(banda) > 40,
+            "el relleno dejo la banda apagada: ${Color.red(banda)},${Color.green(banda)},${Color.blue(banda)}"
+        )
+        bmp.recycle()
+    }
+
+    @Test
     fun una_foto_de_48_megapixeles_se_exporta_sin_agotar_la_memoria() = runBlocking {
         val src = sourceJpeg(8000, 6000, ExifInterface.ORIENTATION_NORMAL, "src-48mp.jpg")
         val result = ExportProcessor.export(
