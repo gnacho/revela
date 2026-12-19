@@ -839,19 +839,20 @@ fun EditorScreen(
 
     val cropWorking = if (activeTool == EditorTool.CROP) (workingGeometry ?: geometry) else null
 
-    fun effective(): app.revela.core.ColorMath.Adjustments {
-        val toolId = when (val t = activeTool) {
-            EditorTool.TUNE -> tuneParam.toolId
-            EditorTool.TONE -> Tool.TONAL
-            null -> ""
-            else -> t.id
-        }
-        return EffectiveAdjustments.withWorking(
+    /** Herramienta de color que esta tocando el gesto ahora mismo. */
+    fun activeColourToolId(): String = when (val t = activeTool) {
+        EditorTool.TUNE -> tuneParam.toolId
+        EditorTool.TONE -> Tool.TONAL
+        null -> ""
+        else -> t.id
+    }
+
+    fun effective(): app.revela.core.ColorMath.Adjustments =
+        EffectiveAdjustments.withWorking(
             EffectiveAdjustments.from(stack),
-            toolId,
+            activeColourToolId(),
             workingAdj
         )
-    }
 
     var thumbJob by remember { mutableStateOf<Job?>(null) }
 
@@ -958,6 +959,14 @@ fun EditorScreen(
         if (workingEdit != null) {
             val we = workingEdit!!
             list = list.filterNot { it.toolId == we.toolId } + we
+        }
+        // Color en curso: entra como edit en la posicion de su capa, no por fuera del
+        // pipeline, porque desde #8 el orden de la pila decide el resultado.
+        workingAdj?.let { adj ->
+            list = EffectiveAdjustments.mergeWorking(
+                list,
+                EffectiveAdjustments.workingEditsFor(activeColourToolId(), adj)
+            )
         }
         val pk = activeTool?.presetKind()
         if (pk != null && !workingPresetIntensity.isNaN()) {
@@ -1112,7 +1121,7 @@ fun EditorScreen(
         val snapshotEdits = effectiveEdits()
         val quarter = geometry.quarterTurns
         renderJob = scope.launch(Dispatchers.Default) {
-            val bmp = PreviewRender.render(b, stack, quarter, showOriginal, snapshotEdits, effective(), overlayImage)
+            val bmp = PreviewRender.render(b, stack, quarter, showOriginal, snapshotEdits, overlayImage)
             preview = bmp
         }
     }
