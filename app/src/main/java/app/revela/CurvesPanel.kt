@@ -1,7 +1,10 @@
 package app.revela
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +39,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.revela.core.CurvePoint
+import app.revela.core.CurvePresets
+import app.revela.core.Edit
 import app.revela.core.EffectiveAdjustments
 import kotlin.math.abs
 import kotlin.math.max
@@ -44,18 +51,47 @@ import kotlin.math.min
 /** Curvas tonales: panel de canales y editor de puntos arrastrables (#17). */
 private var draggingIndex by mutableStateOf(-1)
 
+/** Canal que se esta editando; la luminancia no es un canal pero se edita igual. */
+enum class CurveChannel(@StringRes val labelRes: Int, val tint: Long) {
+    RGB(R.string.curve_rgb, 0xFFFFFFFF),
+    RED(R.string.red, 0xFFFF6B6B),
+    GREEN(R.string.green, 0xFF6BD66B),
+    BLUE(R.string.blue, 0xFF6B9BFF),
+    LUMA(R.string.luminance, 0xFFFFD166)
+}
+
 @Composable
 fun CurvesPanel(
-    current: List<CurvePoint>,
-    onChange: (List<CurvePoint>) -> Unit,
-    onCommit: (List<CurvePoint>) -> Unit,
+    current: Edit.Curves,
+    onChange: (Edit.Curves) -> Unit,
+    onCommit: (Edit.Curves) -> Unit,
     onReset: () -> Unit
 ) {
-    var points by remember { mutableStateOf(current) }
+    var curves by remember { mutableStateOf(current) }
+    var channel by remember { mutableStateOf(CurveChannel.RGB) }
     val currentRef = rememberUpdatedState(current)
 
     LaunchedEffect(currentRef.value) {
-        points = currentRef.value
+        curves = currentRef.value
+    }
+
+    val identity = EffectiveAdjustments.defaultCurvePoints()
+    // Un canal sin tocar no se guarda como null en el editor: se muestra la identidad
+    // para que haya puntos que arrastrar, y solo se vuelve a null al limpiarlo.
+    val shown: List<CurvePoint> = when (channel) {
+        CurveChannel.RGB -> curves.points
+        CurveChannel.RED -> curves.red ?: identity
+        CurveChannel.GREEN -> curves.green ?: identity
+        CurveChannel.BLUE -> curves.blue ?: identity
+        CurveChannel.LUMA -> curves.luma ?: identity
+    }
+
+    fun withChannel(points: List<CurvePoint>): Edit.Curves = when (channel) {
+        CurveChannel.RGB -> curves.copy(points = points)
+        CurveChannel.RED -> curves.copy(red = points)
+        CurveChannel.GREEN -> curves.copy(green = points)
+        CurveChannel.BLUE -> curves.copy(blue = points)
+        CurveChannel.LUMA -> curves.copy(luma = points)
     }
 
     Column(
@@ -66,30 +102,91 @@ fun CurvesPanel(
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            CurveChannel.entries.forEach { c ->
+                FilterChip(
+                    selected = channel == c,
+                    onClick = { channel = c },
+                    label = { Text(stringResource(c.labelRes), fontSize = 12.sp) },
+                    modifier = Modifier.padding(horizontal = 3.dp)
+                )
+            }
+        }
         CurveEditor(
-            points = points,
+            points = shown,
+            tint = Color(channel.tint),
             onChange = {
-                points = it
-                onChange(it)
+                val next = withChannel(it)
+                curves = next
+                onChange(next)
             }
         )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            CurvePresets.ids.forEach { id ->
+                val pts = CurvePresets.byId(id)
+                FilterChip(
+                    selected = shown == pts,
+                    onClick = {
+                        val next = withChannel(pts)
+                        curves = next
+                        onChange(next)
+                    },
+                    label = { Text(stringResource(curvePresetLabel(id)), fontSize = 12.sp) },
+                    modifier = Modifier.padding(horizontal = 3.dp)
+                )
+            }
+        }
+        Text(stringResource(R.string.curves_hint), color = Ui.textDim, fontSize = 11.sp)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = {
-                val identity = EffectiveAdjustments.defaultCurvePoints()
-                points = identity
-                onChange(identity)
+                // Reiniciar limpia SOLO el canal activo: si limpiara todo, corregir una
+                // dominante obligaria a rehacer la curva compartida.
+                val next = when (channel) {
+                    CurveChannel.RGB -> curves.copy(points = identity)
+                    CurveChannel.RED -> curves.copy(red = null)
+                    CurveChannel.GREEN -> curves.copy(green = null)
+                    CurveChannel.BLUE -> curves.copy(blue = null)
+                    CurveChannel.LUMA -> curves.copy(luma = null)
+                }
+                curves = next
+                onChange(next)
+                if (next == Edit.Curves(points = identity)) onReset()
             }) { Text(stringResource(R.string.reset)) }
-            Button(onClick = { onCommit(points) }) { Text(stringResource(R.string.apply)) }
+            Button(onClick = { onCommit(curves) }) { Text(stringResource(R.string.apply)) }
         }
     }
 }
 
+/** Etiqueta de cada ajuste de fabrica; el id es estable y vive en el nucleo. */
+@StringRes
+fun curvePresetLabel(id: String): Int = when (id) {
+    "soft" -> R.string.curve_soft
+    "hard" -> R.string.curve_hard
+    "brighten" -> R.string.curve_brighten
+    "dim" -> R.string.curve_dim
+    "fade" -> R.string.curve_fade
+    "film" -> R.string.curve_film
+    "flat" -> R.string.curve_flat
+    else -> R.string.neutral
+}
+
 @Composable
-fun CurveEditor(points: List<CurvePoint>, onChange: (List<CurvePoint>) -> Unit) {
+fun CurveEditor(points: List<CurvePoint>, tint: Color = Color.White, onChange: (List<CurvePoint>) -> Unit) {
     val side = 280.dp
     val pointsRef = rememberUpdatedState(points)
     val onChangeRef = rememberUpdatedState(onChange)
+    val tintRef = rememberUpdatedState(tint)
 
     Box(
         modifier = Modifier
@@ -176,11 +273,11 @@ fun CurveEditor(points: List<CurvePoint>, onChange: (List<CurvePoint>) -> Unit) 
                 val y = (1f - lut[i]) * s
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-            drawPath(path, Color.White, style = Stroke(width = 3f, cap = StrokeCap.Round))
+            drawPath(path, tintRef.value, style = Stroke(width = 3f, cap = StrokeCap.Round))
             pointsRef.value.forEach { p ->
                 val center = Offset(p.x * s, (1f - p.y) * s)
-                drawCircle(Color.White, radius = 7f, center = center)
-                drawCircle(Color(0xFF7AA2FF), radius = 4f, center = center)
+                drawCircle(tintRef.value, radius = 7f, center = center)
+                drawCircle(Color(0xFF22222A), radius = 4f, center = center)
             }
         }
     }

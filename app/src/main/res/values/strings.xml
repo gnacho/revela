@@ -152,6 +152,15 @@
     <string name="coloured_grain">Coloured grain</string>
     <string name="grain">Grain</string>
     <string name="vignette_center_hint">Tap the photo to move the centre of the vignette.</string>
+    <string name="luminance">Luminance</string>
+    <string name="curve_soft">Soft contrast</string>
+    <string name="curve_hard">Hard contrast</string>
+    <string name="curve_brighten">Brighten</string>
+    <string name="curve_dim">Dim</string>
+    <string name="curve_fade">Fade</string>
+    <string name="curve_film">Film</string>
+    <string name="curve_flat">Flat</string>
+    <string name="curves_hint">Pick a channel, tap to add a point, long press to delete it.</string>
     <string name="bnw_hint">Each filter weights the channels when converting to black and white.</string>
 
     <!-- Double exposure -->
@@ -311,6 +320,7 @@
     <string name="mask_clear">Clear mask</string>
 
     <!-- Formatos de exportacion y valores con unidad -->
+    <string name="curve_rgb" translatable="false">RGB</string>
     <string name="format_jpeg" translatable="false">JPEG</string>
     <string name="format_png" translatable="false">PNG</string>
     <string name="project_url" translatable="false">github.com/gnacho/revela</string>

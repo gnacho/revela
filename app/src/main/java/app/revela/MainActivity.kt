@@ -1793,13 +1793,19 @@ fun EditorScreen(
                 ) {
                     when (activeTool) {
                                 EditorTool.CURVES -> CurvesPanel(
-                                    current = EffectiveAdjustments.from(stack).curve
-                                        ?: EffectiveAdjustments.defaultCurvePoints(),
-                                    onChange = { points ->
-                                        workingAdj = app.revela.core.ColorMath.Adjustments(curve = points)
+                                    current = stack.edits.filterIsInstance<Edit.Curves>().lastOrNull()
+                                        ?: Edit.Curves(EffectiveAdjustments.defaultCurvePoints()),
+                                    onChange = { c ->
+                                        workingAdj = app.revela.core.ColorMath.Adjustments(
+                                            curve = c.points,
+                                            curveR = c.red,
+                                            curveG = c.green,
+                                            curveB = c.blue,
+                                            curveLuma = c.luma
+                                        )
                                     },
-                                    onCommit = { points ->
-                                        stack.apply(Edit.Curves(points))
+                                    onCommit = { c ->
+                                        stack.apply(c)
                                         stackVersion++
                                         workingAdj = null
                                         persistSession()

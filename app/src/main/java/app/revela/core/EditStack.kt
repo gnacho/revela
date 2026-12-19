@@ -95,7 +95,13 @@ sealed interface Edit {
 
     @Serializable
     @SerialName("curves")
-    data class Curves(val points: List<CurvePoint> = listOf(CurvePoint(0f, 0f), CurvePoint(1f, 1f))) : Edit {
+    data class Curves(
+        val points: List<CurvePoint> = listOf(CurvePoint(0f, 0f), CurvePoint(1f, 1f)),
+        val red: List<CurvePoint>? = null,
+        val green: List<CurvePoint>? = null,
+        val blue: List<CurvePoint>? = null,
+        val luma: List<CurvePoint>? = null
+    ) : Edit {
         override val toolId: String get() = Tool.CURVES
     }
 

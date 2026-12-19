@@ -18,7 +18,13 @@ object EffectiveAdjustments {
                 is Edit.Shadows -> a.copy(shadows = edit.amount)
                 is Edit.Ambiance -> a.copy(ambiance = edit.amount)
                 is Edit.WhiteBalance -> a.copy(temperature = edit.temperature, tint = edit.tint)
-                is Edit.Curves -> a.copy(curve = edit.points)
+                is Edit.Curves -> a.copy(
+                    curve = edit.points,
+                    curveR = edit.red,
+                    curveG = edit.green,
+                    curveB = edit.blue,
+                    curveLuma = edit.luma
+                )
                 is Edit.Look -> {
                     val look = Look.byId(edit.id)
                     a.copy(
@@ -54,7 +60,13 @@ object EffectiveAdjustments {
             Tool.SHADOWS -> base.copy(shadows = working.shadows)
             Tool.AMBIANCE -> base.copy(ambiance = working.ambiance)
             Tool.WHITE_BALANCE -> base.copy(temperature = working.temperature, tint = working.tint)
-            Tool.CURVES -> base.copy(curve = working.curve)
+            Tool.CURVES -> base.copy(
+                curve = working.curve,
+                curveR = working.curveR,
+                curveG = working.curveG,
+                curveB = working.curveB,
+                curveLuma = working.curveLuma
+            )
             Tool.TONAL -> base.copy(
                 tonalShadows = working.tonalShadows,
                 tonalMidtones = working.tonalMidtones,
@@ -79,7 +91,9 @@ object EffectiveAdjustments {
         Tool.SHADOWS -> listOf(Edit.Shadows(a.shadows))
         Tool.AMBIANCE -> listOf(Edit.Ambiance(a.ambiance))
         Tool.WHITE_BALANCE -> listOf(Edit.WhiteBalance(a.temperature, a.tint))
-        Tool.CURVES -> listOf(Edit.Curves(a.curve ?: defaultCurvePoints()))
+        Tool.CURVES -> listOf(
+            Edit.Curves(a.curve ?: defaultCurvePoints(), a.curveR, a.curveG, a.curveB, a.curveLuma)
+        )
         Tool.TONAL -> listOf(
             Edit.TonalContrast(a.tonalShadows, a.tonalMidtones, a.tonalHighlights)
         )
