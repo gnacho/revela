@@ -236,6 +236,9 @@ class EditStack(initialEdits: List<Edit> = emptyList()) {
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
 
+    /** Instantaneas guardadas ahora mismo. Expuesto para poder comprobar el tope. */
+    val undoDepth: Int get() = undoStack.size
+
     fun apply(edit: Edit) {
         pushUndo()
         current = current.filterNot { it.toolId == edit.toolId } + edit
@@ -333,10 +336,20 @@ class EditStack(initialEdits: List<Edit> = emptyList()) {
 
     private fun pushUndo() {
         undoStack.addLast(current)
+        // Cada trazo de sanado o punto selectivo guarda una instantanea con la lista
+        // ACUMULADA, asi que sin tope la memoria crece con el cuadrado del numero de
+        // trazos. Al pasar del tope se descarta la instantanea mas antigua.
+        while (undoStack.size > MAX_UNDO) undoStack.removeFirst()
         redoStack.clear()
     }
 
     companion object {
+        /**
+         * Profundidad maxima de deshacer. 50 pasos cubren de sobra una sesion de retoque
+         * y acotan la memoria: mas alla, el coste no lo paga nadie.
+         */
+        const val MAX_UNDO = 50
+
         private val json = Json { ignoreUnknownKeys = true; classDiscriminator = "type" }
 
         fun fromJson(text: String): EditStack {

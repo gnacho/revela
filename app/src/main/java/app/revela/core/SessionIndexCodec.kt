@@ -34,4 +34,33 @@ object SessionIndexCodec {
         val name = decoded.substringAfterLast(':').ifBlank { decoded }
         return if (name.length > 42) name.take(39) + "..." else name
     }
+
+    /**
+     * Un URI de MediaStore acaba en el id numerico de la fila
+     * (`content://media/external/images/media/267`), asi que el ultimo segmento NO es
+     * el nombre de la foto. Lo mismo con los ids opacos de los documentos de Drive.
+     */
+    fun isOpaqueId(name: String): Boolean {
+        if (name.isBlank()) return true
+        if (name.all { it.isDigit() }) return true
+        // Ids de Documents UI tipo "msf:1000000033" o "image:42": todo digitos tras los dos puntos.
+        val tail = name.substringAfterLast(':')
+        return tail.isNotEmpty() && tail.all { it.isDigit() } && tail != name
+    }
+
+    /**
+     * Nombre que se ensena en la biblioteca, por orden de preferencia:
+     * el que devuelve el proveedor, el ultimo segmento del URI si es legible, y si no
+     * la fecha de la edicion.
+     */
+    fun displayName(resolved: String?, uri: String, fallbackDate: String): String {
+        val provider = resolved?.trim().orEmpty()
+        if (provider.isNotEmpty() && !isOpaqueId(provider)) return clamp(provider)
+        val fromUri = displayNameFromUri(uri)
+        if (!isOpaqueId(fromUri)) return clamp(fromUri)
+        return clamp(fallbackDate.ifBlank { fromUri })
+    }
+
+    private fun clamp(name: String): String =
+        if (name.length > 42) name.take(39) + "..." else name
 }

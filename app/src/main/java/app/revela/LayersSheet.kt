@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.revela.core.LayerRow
@@ -84,11 +86,16 @@ fun LayersSheet(
                                 .padding(start = 12.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            // El numeral se lee igual en cualquier idioma, pero TalkBack
+                            // anunciaria un "1" suelto: la semantica dice de que es ese 1.
+                            val position = stringResource(R.string.layer_number, index + 1)
                             Text(
                                 text = "${index + 1}",
                                 color = Ui.textDim,
                                 fontSize = 12.sp,
-                                modifier = Modifier.padding(end = 10.dp)
+                                modifier = Modifier
+                                    .padding(end = 10.dp)
+                                    .semantics { contentDescription = position }
                             )
                             Text(
                                 text = row.label,

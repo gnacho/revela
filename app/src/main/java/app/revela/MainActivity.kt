@@ -54,6 +54,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -247,6 +248,22 @@ import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.outlined.FilterBAndW
 import androidx.compose.ui.graphics.asAndroidBitmap
 import java.io.ByteArrayOutputStream
+
+/**
+ * Nombre de fichero que publica el proveedor de contenido, o null si no lo da.
+ *
+ * Hace falta porque un URI de MediaStore termina en el id numerico de la fila: sin esta
+ * consulta la biblioteca acaba llena de entradas tituladas "267".
+ */
+fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
+    context.contentResolver.query(
+        uri,
+        arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+        null, null, null
+    )?.use { c ->
+        if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null
+    }
+}.getOrNull()
 
 /** Nombre legible de la herramienta que genero una capa (0 si no tiene mapeo). */
 @StringRes
@@ -854,7 +871,10 @@ fun EditorScreen(
         val u = sourceUri ?: return
         // Un fallo guardando la sesion no debe impedir el indice (ni la nota)
         runCatching { SessionStore.save(context, u, stack, geometry) }
-        SessionIndexStore.upsert(context.filesDir, u.toString(), stack, geometry)
+        SessionIndexStore.upsert(
+            context.filesDir, u.toString(), stack, geometry,
+            resolvedName = queryDisplayName(context, u)
+        )
         thumbJob?.cancel()
         thumbJob = scope.launch {
             delay(400)
@@ -1350,7 +1370,7 @@ fun EditorScreen(
                         // a la caja del encuadre (ver graphicsLayer de arriba).
                         Image(
                             bitmap = bmp.asImageBitmap(),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.editing_photo),
                             contentScale = ContentScale.FillBounds,
                             modifier = Modifier
                                 .requiredSize(imgWdp, imgHdp)
@@ -2439,6 +2459,9 @@ fun EditorScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.Center
                                     ) {
+                                        // Los iconos de estos dos botones van sin descripcion a
+                                        // proposito: el texto de al lado ya dice que hacen, y
+                                        // describirlos haria que TalkBack lo leyera dos veces.
                                         OutlinedButton(onClick = { rotateBy(-1) }) {
                                             Icon(Icons.Filled.RotateLeft, contentDescription = null, tint = Ui.icon)
                                             Spacer(Modifier.width(6.dp))
@@ -3392,8 +3415,8 @@ fun EditorScreen(
                 Column {
                     Text(stringResource(R.string.default_export), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !cfgPng, onClick = { cfgPng = false }, label = { Text("JPEG") })
-                        FilterChip(selected = cfgPng, onClick = { cfgPng = true }, label = { Text("PNG") })
+                        FilterChip(selected = !cfgPng, onClick = { cfgPng = false }, label = { Text(stringResource(R.string.format_jpeg)) })
+                        FilterChip(selected = cfgPng, onClick = { cfgPng = true }, label = { Text(stringResource(R.string.format_png)) })
                     }
                     if (!cfgPng) {
                         Text(stringResource(R.string.quality, cfgQuality), fontSize = 13.sp)
@@ -3659,7 +3682,7 @@ fun EditorScreen(
                     Spacer(Modifier.height(10.dp))
                     Text(stringResource(R.string.version_label, app.revela.BuildConfig.VERSION_NAME), fontSize = 13.sp, color = Ui.textDim)
                     Text(stringResource(R.string.license_label), fontSize = 13.sp, color = Ui.textDim)
-                    Text("github.com/gnacho/revela", fontSize = 13.sp, color = Ui.textDim)
+                    Text(stringResource(R.string.project_url), fontSize = 13.sp, color = Ui.textDim)
                 }
             },
             confirmButton = {
@@ -4298,8 +4321,8 @@ fun ExportDialog(
         text = {
             Column {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !png, onClick = { png = false }, label = { Text("JPEG") })
-                    FilterChip(selected = png, onClick = { png = true }, label = { Text("PNG") })
+                    FilterChip(selected = !png, onClick = { png = false }, label = { Text(stringResource(R.string.format_jpeg)) })
+                    FilterChip(selected = png, onClick = { png = true }, label = { Text(stringResource(R.string.format_png)) })
                 }
                 if (!png) {
                     Text(stringResource(R.string.quality, quality), fontSize = 13.sp)
@@ -4633,7 +4656,12 @@ fun LooksCarousel(
                             .clickable { onDeleteCustom(cs) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("x", color = Ui.text, fontSize = 11.sp)
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.delete_style),
+                            tint = Ui.text,
+                            modifier = Modifier.size(12.dp)
+                        )
                     }
                 }
                 Text(
@@ -4660,7 +4688,12 @@ fun LooksCarousel(
                     .border(1.dp, Ui.line, RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Text("+", color = Ui.text, fontSize = 26.sp)
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.save_style),
+                    tint = Ui.text,
+                    modifier = Modifier.size(26.dp)
+                )
             }
             Text(
                 stringResource(R.string.save),
@@ -4737,7 +4770,7 @@ fun StrengthPanel(
             .background(Ui.panel)
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Text("$label: ${(value * 100).toInt()}%", color = Ui.text, fontSize = 13.sp)
+        Text(stringResource(R.string.value_percent, label, (value * 100).toInt()), color = Ui.text, fontSize = 13.sp)
         Slider(
             value = value,
             onValueChange = onValueChange,
