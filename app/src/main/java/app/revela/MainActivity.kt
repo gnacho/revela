@@ -601,6 +601,11 @@ fun EditorScreen(
 
     // Herramientas nuevas: estado de trabajo generico (un solo edit) + intensidad de preset
     var workingEdit by remember { mutableStateOf<Edit?>(null) }
+    // Borrado EN CURSO de una herramienta: el preview ya la ensena quitada, pero la
+    // pila no se toca hasta Aplicar. Es la pareja de workingEdit para el caso
+    // contrario, quitar en vez de poner, y existe porque "Color" en Blanco y negro
+    // es justo eso: quitar la conversion (#81).
+    var workingRemoval by remember { mutableStateOf<String?>(null) }
     // Retrato (#66): donde cae la cara. Se busca UNA vez por foto, no en cada render: el
     // detector cuesta y, sobre todo, puede dar un resultado distinto sobre la vista previa
     // y sobre la foto entera, con lo que lo exportado tendria el foco en otro sitio.
@@ -806,10 +811,7 @@ fun EditorScreen(
         if (activeTool == EditorTool.VIGNETTE && wv != null) {
             list = list.filterNot { it is Edit.Vignette } + wv
         }
-        if (workingEdit != null) {
-            val we = workingEdit!!
-            list = list.filterNot { it.toolId == we.toolId } + we
-        }
+        list = app.revela.core.PendingEdits.resolve(list, workingRemoval, workingEdit)
         // Color en curso: entra como edit en la posicion de su capa, no por fuera del
         // pipeline, porque desde #8 el orden de la pila decide el resultado.
         workingAdj?.let { adj ->
@@ -885,6 +887,16 @@ fun EditorScreen(
         stack.apply(edit)
         stackVersion++
         workingEdit = null
+        workingRemoval = null
+        persistSession()
+    }
+
+    /** Confirma el borrado en curso: lo que el preview ya ensenaba pasa a la pila. */
+    fun commitWorkingRemoval(toolId: String) {
+        stack.removeTool(toolId)
+        stackVersion++
+        workingEdit = null
+        workingRemoval = null
         persistSession()
     }
 
@@ -893,6 +905,7 @@ fun EditorScreen(
         stack.removeTool(toolId)
         stackVersion++
         workingEdit = null
+        workingRemoval = null
         persistSession()
     }
 
@@ -926,6 +939,7 @@ fun EditorScreen(
                 strokeX.clear()
                 strokeY.clear()
                 workingEdit = null
+                workingRemoval = null
                 overlayImage = null
                 val restored = loaded?.let { SessionStore.load(context, uri) }
                 stack = restored?.first ?: EditStack()
@@ -998,7 +1012,7 @@ fun EditorScreen(
         (workingEdit as? Edit.Portrait)?.let { if (!it.faceFound) workingEdit = it.withFace(found) }
     }
 
-    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, overlayImage, maskTarget, maskInverted, maskStrokes) {
+    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImage, maskTarget, maskInverted, maskStrokes) {
         val b = base ?: return@LaunchedEffect
         renderJob?.cancel()
         val snapshotEdits = effectiveEdits()
@@ -2825,6 +2839,17 @@ fun EditorScreen(
                                     val curB = (workingEdit as? Edit.Bnw)
                                         ?: stack.edits.filterIsInstance<Edit.Bnw>().lastOrNull()
                                         ?: Edit.Bnw()
+                                    // Filtro que se ve AHORA en pantalla, que es el que
+                                    // tiene que salir marcado: el del edit en curso si lo
+                                    // hay, ninguno si se esta quitando la conversion, y el
+                                    // de la pila en reposo.
+                                    val shownFilter = when {
+                                        workingRemoval == Tool.BNW -> null
+                                        workingEdit is Edit.Bnw -> curB.filter
+                                        else -> current
+                                    }
+                                    val bnwPending =
+                                        workingEdit is Edit.Bnw || workingRemoval == Tool.BNW
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -2846,27 +2871,33 @@ fun EditorScreen(
                                                 "blue" to R.string.blue
                                             ).forEach { (id, label) ->
                                                 FilterChip(
-                                                    selected = current == id,
+                                                    selected = shownFilter == id,
                                                     onClick = {
-                                                        // El filtro se confirma al tocarlo, pero
-                                                        // arrastra lo que ya hubiera en los
+                                                        // El filtro se PREVISUALIZA, como los tres
+                                                        // deslizadores de abajo: confirmarlo al
+                                                        // tocarlo dejaba la foto en blanco y negro
+                                                        // aunque luego cerraras la herramienta
+                                                        // (#81). Arrastra lo que ya hubiera en los
                                                         // deslizadores en vez de descartarlo.
-                                                        stack.apply(curB.copy(filter = id))
-                                                        stackVersion++
-                                                        workingEdit = null
-                                                        persistSession()
+                                                        workingEdit = curB.copy(filter = id)
+                                                        workingRemoval = null
                                                     },
                                                     label = { Text(stringResource(label), fontSize = 12.sp) },
                                                     modifier = Modifier.padding(horizontal = 4.dp)
                                                 )
                                             }
                                             FilterChip(
-                                                selected = current == null,
+                                                selected = shownFilter == null,
                                                 onClick = {
-                                                    stack.removeTool(Tool.BNW)
-                                                    stackVersion++
+                                                    // Volver a color es un borrado, y tambien
+                                                    // espera a Aplicar: si no, cerrar la
+                                                    // herramienta se tragaba el blanco y negro
+                                                    // que ya estuviera guardado (#81).
                                                     workingEdit = null
-                                                    persistSession()
+                                                    // Sin nada guardado no hay nada que quitar:
+                                                    // marcarlo sacaria un Aplicar que no aplica.
+                                                    workingRemoval =
+                                                        if (current != null) Tool.BNW else null
                                                 },
                                                 label = { Text(stringResource(R.string.color), fontSize = 12.sp) },
                                                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -2898,13 +2929,20 @@ fun EditorScreen(
                                             ParamSlider(stringResource(R.string.grain), curB.grain) {
                                                 workingEdit = curB.copy(grain = it)
                                             }
-                                            if (workingEdit is Edit.Bnw) {
+                                            if (bnwPending) {
                                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                                    OutlinedButton(onClick = { workingEdit = null }) {
+                                                    OutlinedButton(onClick = {
+                                                        workingEdit = null
+                                                        workingRemoval = null
+                                                    }) {
                                                         Text(stringResource(R.string.reset))
                                                     }
                                                     Button(onClick = {
-                                                        commitWorkingEdit(curB)
+                                                        if (workingRemoval == Tool.BNW) {
+                                                            commitWorkingRemoval(Tool.BNW)
+                                                        } else {
+                                                            commitWorkingEdit(curB)
+                                                        }
                                                     }) { Text(stringResource(R.string.apply)) }
                                                 }
                                             }
@@ -3981,6 +4019,7 @@ fun EditorScreen(
                 strokeX.clear()
                 strokeY.clear()
                 workingEdit = null
+                workingRemoval = null
                 // La mascara en curso se descarta; la que ya estaba guardada no se toca.
                 maskTarget = null
                 maskStrokes = emptyList()
