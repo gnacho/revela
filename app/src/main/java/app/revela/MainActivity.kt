@@ -609,6 +609,9 @@ fun EditorScreen(
             TuneParam.EXPOSURE -> cur.copy(exposureStops = v)
             TuneParam.CONTRAST -> cur.copy(contrast = v)
             TuneParam.SATURATION -> cur.copy(saturation = v)
+            TuneParam.AMBIANCE -> cur.copy(ambiance = v)
+            TuneParam.HIGHLIGHTS -> cur.copy(highlights = v)
+            TuneParam.SHADOWS -> cur.copy(shadows = v)
             TuneParam.TEMPERATURE -> cur.copy(temperature = v)
             TuneParam.TINT -> cur.copy(tint = v)
         }
@@ -1187,6 +1190,7 @@ fun EditorScreen(
                                                         SelParam.BRIGHTNESS -> p.brightness
                                                         SelParam.CONTRAST -> p.contrast
                                                         SelParam.SATURATION -> p.saturation
+                                                        SelParam.STRUCTURE -> p.structure
                                                     }
                                                     workingPoint = p
                                                 }
@@ -1210,6 +1214,7 @@ fun EditorScreen(
                                                         SelParam.BRIGHTNESS -> p.copy(brightness = dragValue)
                                                         SelParam.CONTRAST -> p.copy(contrast = dragValue)
                                                         SelParam.SATURATION -> p.copy(saturation = dragValue)
+                                                        SelParam.STRUCTURE -> p.copy(structure = dragValue)
                                                     }
                                                 }
                                             },
@@ -1697,6 +1702,7 @@ fun EditorScreen(
                                 SelParam.BRIGHTNESS -> p?.brightness ?: 0f
                                 SelParam.CONTRAST -> p?.contrast ?: 0f
                                 SelParam.SATURATION -> p?.saturation ?: 0f
+                                SelParam.STRUCTURE -> p?.structure ?: 0f
                             }
                         } else dragValue
                     }

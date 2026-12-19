@@ -1,12 +1,15 @@
 package app.revela.core
 
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 
 /**
  * Matematica de color compartida por preview y export (UNA sola implementacion).
- * Orden de operaciones: exposicion -> balance de blancos -> contraste -> curva (LUT por canal),
- * y despues saturacion (pase cruzado por luminancia Rec.709).
+ * Orden de operaciones: exposicion -> balance de blancos -> contraste -> curva -> contraste
+ * tonal -> sombras/luces (todo eso cabe en una LUT por canal), y despues saturacion y
+ * ambiente, que miran el pixel entero y no caben en una tabla por canal.
  */
 object ColorMath {
     const val LUT_SIZE = 256
@@ -21,6 +24,9 @@ object ColorMath {
         val tonalShadows: Float = 0f,    // -1..1 (contraste tonal por zonas)
         val tonalMidtones: Float = 0f,   // -1..1
         val tonalHighlights: Float = 0f, // -1..1
+        val highlights: Float = 0f,      // -1..1 (recuperar / abrir luces)
+        val shadows: Float = 0f,         // -1..1 (hundir / levantar sombras)
+        val ambiance: Float = 0f,        // -1..1 (relleno de luz + color en zonas apagadas)
         val curve: List<CurvePoint>? = null
     )
 
@@ -34,14 +40,21 @@ object ColorMath {
         val contrastMul = 1f + a.contrast
         val curveLut = a.curve?.let { CurveMath.lut(it) }
         val tonal = tonalDelta(a.tonalShadows, a.tonalMidtones, a.tonalHighlights)
+        val ends = endsDelta(a.shadows, a.highlights)
         return listOf(
-            lutFor(mulR, contrastMul, curveLut, tonal),
-            lutFor(mulG, contrastMul, curveLut, tonal),
-            lutFor(mulB, contrastMul, curveLut, tonal)
+            lutFor(mulR, contrastMul, curveLut, tonal, ends),
+            lutFor(mulG, contrastMul, curveLut, tonal, ends),
+            lutFor(mulB, contrastMul, curveLut, tonal, ends)
         )
     }
 
-    private fun lutFor(mul: Float, contrastMul: Float, curveLut: FloatArray?, tonal: TonalDelta?): FloatArray {
+    private fun lutFor(
+        mul: Float,
+        contrastMul: Float,
+        curveLut: FloatArray?,
+        tonal: TonalDelta?,
+        ends: FloatArray?
+    ): FloatArray {
         val out = FloatArray(LUT_SIZE)
         for (i in 0 until LUT_SIZE) {
             var v = (i / 255f) * mul
@@ -55,10 +68,50 @@ object ColorMath {
             if (tonal != null) {
                 v = (v + tonal.delta[i] / 255f).coerceIn(0f, 1f)
             }
+            if (ends != null) {
+                // el peso se toma del nivel YA corregido: mover la exposicion arrastra
+                // consigo que es luz y que es sombra, en vez de fijarlo en la entrada
+                v = (v + endsAt(ends, v)).coerceIn(0f, 1f)
+            }
             out[i] = v.coerceIn(0f, 1f)
         }
         return out
     }
+
+    /**
+     * Deltas de sombras y luces: cada extremo tira solo de su lado.
+     *
+     * El peso es cuadratico contra el extremo contrario, asi que subir las sombras no
+     * toca el blanco y recuperar las luces no ensucia el negro. Separado del contraste
+     * tonal, que reparte en tres zonas y si se solapa consigo mismo.
+     */
+    fun endsDelta(shadows: Float, highlights: Float): FloatArray? {
+        if (shadows == 0f && highlights == 0f) return null
+        val d = FloatArray(LUT_SIZE)
+        for (i in 0 until LUT_SIZE) {
+            val v = i / 255f
+            val wS = (1f - v) * (1f - v)
+            val wH = v * v
+            d[i] = (shadows * wS + highlights * wH) * END_RANGE
+        }
+        return d
+    }
+
+    private fun endsAt(d: FloatArray, v: Float): Float {
+        var idx = (v * 255f).toInt()
+        if (idx < 0) idx = 0
+        if (idx > 255) idx = 255
+        return d[idx]
+    }
+
+    /** Cuanto puede desplazar un extremo al maximo, en unidades de 0..1. */
+    const val END_RANGE = 0.30f
+
+    /** Cuanto sube el ambiente la saturacion de un pixel totalmente plano. */
+    const val AMB_SAT = 0.80f
+
+    /** Cuanto relleno de luz mete el ambiente en negro puro. */
+    const val AMB_LIFT = 0.18f
 
     /** Deltas de nivel (0..255) por zona tonal; 0 = sin cambio. */
     data class TonalDelta(val delta: FloatArray)
@@ -89,12 +142,18 @@ object ColorMath {
      * Aplica LUTs + saturacion EN SITU sobre pixeles ARGB (alpha preservada).
      * Devuelve el mismo IntArray por rendimiento; el llamador decide si clona.
      */
-    fun applyInPlace(pixels: IntArray, luts: List<FloatArray>, saturation: Float) {
+    fun applyInPlace(
+        pixels: IntArray,
+        luts: List<FloatArray>,
+        saturation: Float,
+        ambiance: Float = 0f
+    ) {
         val lutR = luts[0]
         val lutG = luts[1]
         val lutB = luts[2]
         val sat = saturationFactor(saturation)
         val useSat = abs(sat - 1f) > 1e-4f
+        val useAmb = abs(ambiance) > 1e-4f
         for (i in pixels.indices) {
             val p = pixels[i]
             var r = lutR[(p ushr 16) and 0xFF]
@@ -105,6 +164,23 @@ object ColorMath {
                 r = luma + (r - luma) * sat
                 g = luma + (g - luma) * sat
                 b = luma + (b - luma) * sat
+            }
+            if (useAmb) {
+                val luma = 0.2126f * r + 0.7152f * g + 0.0722f * b
+                val mx = max(r, max(g, b))
+                val mn = min(r, min(g, b))
+                // Lo que distingue a ambiente de saturacion: pesa por lo apagado que ya
+                // esta el pixel, asi que levanta el color plano y deja en paz lo que ya
+                // va cargado, que es justo donde saturar revienta.
+                val ampSat = 1f + ambiance * (1f - (mx - mn)) * AMB_SAT
+                r = luma + (r - luma) * ampSat
+                g = luma + (g - luma) * ampSat
+                b = luma + (b - luma) * ampSat
+                // y un relleno de luz que se concentra en las sombras
+                val lift = ambiance * (1f - luma) * (1f - luma) * AMB_LIFT
+                r += lift
+                g += lift
+                b += lift
             }
             var ri = (r * 255f + 0.5f).toInt()
             var gi = (g * 255f + 0.5f).toInt()

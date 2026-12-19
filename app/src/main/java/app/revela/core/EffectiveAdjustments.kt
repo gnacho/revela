@@ -14,6 +14,9 @@ object EffectiveAdjustments {
                 is Edit.Exposure -> a.copy(exposureStops = edit.stops)
                 is Edit.Contrast -> a.copy(contrast = edit.amount)
                 is Edit.Saturation -> a.copy(saturation = edit.amount)
+                is Edit.Highlights -> a.copy(highlights = edit.amount)
+                is Edit.Shadows -> a.copy(shadows = edit.amount)
+                is Edit.Ambiance -> a.copy(ambiance = edit.amount)
                 is Edit.WhiteBalance -> a.copy(temperature = edit.temperature, tint = edit.tint)
                 is Edit.Curves -> a.copy(curve = edit.points)
                 is Edit.Look -> {
@@ -47,6 +50,9 @@ object EffectiveAdjustments {
             Tool.EXPOSURE -> base.copy(exposureStops = working.exposureStops)
             Tool.CONTRAST -> base.copy(contrast = working.contrast)
             Tool.SATURATION -> base.copy(saturation = working.saturation)
+            Tool.HIGHLIGHTS -> base.copy(highlights = working.highlights)
+            Tool.SHADOWS -> base.copy(shadows = working.shadows)
+            Tool.AMBIANCE -> base.copy(ambiance = working.ambiance)
             Tool.WHITE_BALANCE -> base.copy(temperature = working.temperature, tint = working.tint)
             Tool.CURVES -> base.copy(curve = working.curve)
             Tool.TONAL -> base.copy(
@@ -69,6 +75,9 @@ object EffectiveAdjustments {
         Tool.EXPOSURE -> listOf(Edit.Exposure(a.exposureStops))
         Tool.CONTRAST -> listOf(Edit.Contrast(a.contrast))
         Tool.SATURATION -> listOf(Edit.Saturation(a.saturation))
+        Tool.HIGHLIGHTS -> listOf(Edit.Highlights(a.highlights))
+        Tool.SHADOWS -> listOf(Edit.Shadows(a.shadows))
+        Tool.AMBIANCE -> listOf(Edit.Ambiance(a.ambiance))
         Tool.WHITE_BALANCE -> listOf(Edit.WhiteBalance(a.temperature, a.tint))
         Tool.CURVES -> listOf(Edit.Curves(a.curve ?: defaultCurvePoints()))
         Tool.TONAL -> listOf(
@@ -96,6 +105,9 @@ object EffectiveAdjustments {
         Tool.EXPOSURE -> a.exposureStops
         Tool.CONTRAST -> a.contrast
         Tool.SATURATION -> a.saturation
+        Tool.HIGHLIGHTS -> a.highlights
+        Tool.SHADOWS -> a.shadows
+        Tool.AMBIANCE -> a.ambiance
         Tool.WHITE_BALANCE -> if (wbParam == WbParam.TEMPERATURE) a.temperature else a.tint
         else -> 0f
     }
@@ -106,6 +118,9 @@ object EffectiveAdjustments {
             Tool.EXPOSURE -> Edit.Exposure(value)
             Tool.CONTRAST -> Edit.Contrast(value)
             Tool.SATURATION -> Edit.Saturation(value)
+            Tool.HIGHLIGHTS -> Edit.Highlights(value)
+            Tool.SHADOWS -> Edit.Shadows(value)
+            Tool.AMBIANCE -> Edit.Ambiance(value)
             Tool.WHITE_BALANCE ->
                 if (wbParam == WbParam.TEMPERATURE) {
                     Edit.WhiteBalance(temperature = value, tint = base.tint)

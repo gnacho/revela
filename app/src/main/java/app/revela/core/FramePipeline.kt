@@ -26,6 +26,7 @@ object FramePipeline {
     /** Herramientas que solo mueven los valores de color y se pueden plegar entre si. */
     fun isGlobalColour(e: Edit): Boolean = when (e) {
         is Edit.Exposure, is Edit.Contrast, is Edit.Saturation, is Edit.WhiteBalance,
+        is Edit.Highlights, is Edit.Shadows, is Edit.Ambiance,
         is Edit.Curves, is Edit.TonalContrast, is Edit.Look -> true
         else -> false
     }
@@ -57,7 +58,7 @@ object FramePipeline {
         fun flushColour() {
             if (colourRun.isEmpty()) return
             val adj = EffectiveAdjustments.fromEdits(colourRun)
-            ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
+            ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation, adj.ambiance)
             colourRun.clear()
         }
 
@@ -77,7 +78,7 @@ object FramePipeline {
 
             if (isGlobalColour(e)) {
                 val adj = EffectiveAdjustments.fromEdits(listOf(e))
-                ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
+                ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation, adj.ambiance)
                 if (before != null && density != null) MaskMath.blendInPlace(pixels, before, density)
                 continue
             }
