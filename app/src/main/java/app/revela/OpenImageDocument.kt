@@ -29,9 +29,13 @@ object DeleteOriginal {
      * Lanza el dialogo del sistema que concede permiso de escritura sobre la URI.
      * Devuelve el IntentSender o null si el proveedor no lo admite (Photo Picker, por ejemplo).
      */
-    fun requestWrite(context: Context, uri: Uri): android.content.IntentSender? = runCatching {
-        MediaStore.createWriteRequest(context.contentResolver, listOf(uri)).intentSender
-    }.getOrNull()
+    fun requestWrite(context: Context, uri: Uri): android.content.IntentSender? {
+        // createWriteRequest llego en API 30 y minSdk es 29.
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return null
+        return runCatching {
+            MediaStore.createWriteRequest(context.contentResolver, listOf(uri)).intentSender
+        }.getOrNull()
+    }
 
     /** True si el proveedor dice que podemos escribir en la URI ahora mismo. */
     fun canWrite(resolver: ContentResolver, uri: Uri): Boolean = runCatching {

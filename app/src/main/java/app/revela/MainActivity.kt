@@ -149,7 +149,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalDensity
@@ -657,6 +659,9 @@ fun EditorScreen(
     onChanged: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    // Las cadenas se piden a LocalResources, no a context.getString: el Context de Compose
+    // no se recompone al cambiar la configuracion y devolveria textos del idioma anterior.
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     var sourceUri by remember { mutableStateOf<Uri?>(null) }
@@ -694,7 +699,7 @@ fun EditorScreen(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
-            Toast.makeText(context, context.getString(R.string.delete_original_done), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, resources.getString(R.string.delete_original_done), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -704,7 +709,8 @@ fun EditorScreen(
         // Con GetContent no llega permiso de escritura, asi que el camino fiable es el dialogo
         // del sistema (createDeleteRequest), que funciona tambien con URIs de documentos.
         if (!esPicker) {
-            val launch = runCatching {
+            // createDeleteRequest es de API 30; en 29 se cae al intento directo de abajo.
+            val launch = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && runCatching {
                 val pi = android.provider.MediaStore.createDeleteRequest(context.contentResolver, listOf(u))
                 deleteRequestLauncher.launch(
                     androidx.activity.result.IntentSenderRequest.Builder(pi.intentSender).build()
@@ -722,13 +728,13 @@ fun EditorScreen(
             }
         }.getOrDefault(false)
         if (deleted) {
-            Toast.makeText(context, context.getString(R.string.delete_original_done), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, resources.getString(R.string.delete_original_done), Toast.LENGTH_SHORT).show()
             return
         }
         if (esPicker) {
-            Toast.makeText(context, context.getString(R.string.delete_original_repick), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, resources.getString(R.string.delete_original_repick), Toast.LENGTH_LONG).show()
         } else {
-            Toast.makeText(context, context.getString(R.string.delete_original_error), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, resources.getString(R.string.delete_original_error), Toast.LENGTH_SHORT).show()
         }
     }
     var showRevertConfirm by remember { mutableStateOf(false) }
@@ -965,7 +971,7 @@ fun EditorScreen(
     /** Etiqueta legible de una capa (nombre de la herramienta que la genero). */
     fun layerLabel(edit: Edit): String {
         val res = toolLabelRes(edit.toolId)
-        return if (res != 0) context.getString(res) else edit.toolId
+        return if (res != 0) resources.getString(res) else edit.toolId
     }
 
     /** Herramienta que reabre una capa ("brush:temperature" -> BRUSH). */
@@ -1085,7 +1091,7 @@ fun EditorScreen(
         val loaded = PreviewRender.decode(context.contentResolver, target)
         if (loaded == null) {
             android.util.Log.w("revela", "no se pudo abrir $target")
-            Toast.makeText(context, context.getString(R.string.cannot_open_photo), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, resources.getString(R.string.cannot_open_photo), Toast.LENGTH_SHORT).show()
             onHome()
             return@LaunchedEffect
         }
@@ -3220,7 +3226,7 @@ fun EditorScreen(
         } else {
             // Consejo de la herramienta activa (patron Snapseed: la ayuda vive en la barra)
             // Idioma efectivo (no el ajuste "system"): el consejo debe seguir al que se ve en pantalla
-            val tipLang = context.resources.configuration.locales[0].language
+            val tipLang = LocalConfiguration.current.locales[0].language
             val activeTip = activeTool?.let { Tutorials.tipFor(it.id, tipLang) }
             if (activeTip != null) {
                 IconButton(onClick = { showTip = activeTip }) {
@@ -3358,11 +3364,11 @@ fun EditorScreen(
 
     // Detalles de la imagen: dimensiones + EXIF basico de la foto original
     if (showImageDetails) {
-        var details by remember { mutableStateOf(context.getString(R.string.reading)) }
+        var details by remember { mutableStateOf(resources.getString(R.string.reading)) }
         LaunchedEffect(sourceUri) {
             val u = sourceUri
             details = if (u == null) {
-                context.getString(R.string.no_image_open)
+                resources.getString(R.string.no_image_open)
             } else {
                 withContext(Dispatchers.IO) {
                     runCatching {
@@ -3371,23 +3377,23 @@ fun EditorScreen(
                         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         resolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
                         if (bounds.outWidth > 0) {
-                            sb.append(context.getString(R.string.dimensions, bounds.outWidth, bounds.outHeight))
+                            sb.append(resources.getString(R.string.dimensions, bounds.outWidth, bounds.outHeight))
                         }
                         resolver.openInputStream(u)?.use { input ->
                             val exif = androidx.exifinterface.media.ExifInterface(input)
                             fun tag(label: String, t: String) {
                                 exif.getAttribute(t)?.let { sb.append("$label: $it\n") }
                             }
-                            tag(context.getString(R.string.exif_capture_date), androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL)
-                            tag(context.getString(R.string.exif_camera), androidx.exifinterface.media.ExifInterface.TAG_MAKE)
-                            tag(context.getString(R.string.exif_model), androidx.exifinterface.media.ExifInterface.TAG_MODEL)
-                            tag(context.getString(R.string.exif_aperture), androidx.exifinterface.media.ExifInterface.TAG_F_NUMBER)
-                            tag(context.getString(R.string.exif_exposure), androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_TIME)
-                            tag(context.getString(R.string.exif_iso), androidx.exifinterface.media.ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY)
-                            tag(context.getString(R.string.exif_focal), androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH)
+                            tag(resources.getString(R.string.exif_capture_date), androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL)
+                            tag(resources.getString(R.string.exif_camera), androidx.exifinterface.media.ExifInterface.TAG_MAKE)
+                            tag(resources.getString(R.string.exif_model), androidx.exifinterface.media.ExifInterface.TAG_MODEL)
+                            tag(resources.getString(R.string.exif_aperture), androidx.exifinterface.media.ExifInterface.TAG_F_NUMBER)
+                            tag(resources.getString(R.string.exif_exposure), androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_TIME)
+                            tag(resources.getString(R.string.exif_iso), androidx.exifinterface.media.ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY)
+                            tag(resources.getString(R.string.exif_focal), androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH)
                         }
-                        if (sb.isEmpty()) context.getString(R.string.no_metadata) else sb.toString().trim()
-                    }.getOrDefault(context.getString(R.string.metadata_error))
+                        if (sb.isEmpty()) resources.getString(R.string.no_metadata) else sb.toString().trim()
+                    }.getOrDefault(resources.getString(R.string.metadata_error))
                 }
             }
         }
@@ -3573,7 +3579,7 @@ fun EditorScreen(
                     }
                     Toast.makeText(
                         context,
-                        context.getString(if (ok) R.string.note_saved else R.string.note_error),
+                        resources.getString(if (ok) R.string.note_saved else R.string.note_error),
                         Toast.LENGTH_SHORT
                     ).show()
                     // La nota se escribe en el indice fuera del estado de Compose: avisar a la
@@ -3780,8 +3786,8 @@ fun EditorScreen(
                     val uri = result.getOrNull()
                     Toast.makeText(
                         context,
-                        if (result.isSuccess) context.getString(R.string.export_saved)
-                        else context.getString(R.string.export_error, result.exceptionOrNull()?.message),
+                        if (result.isSuccess) resources.getString(R.string.export_saved)
+                        else resources.getString(R.string.export_error, result.exceptionOrNull()?.message),
                         Toast.LENGTH_LONG
                     ).show()
                     if (share && uri != null) {
@@ -3792,7 +3798,7 @@ fun EditorScreen(
                                 addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                             context.startActivity(
-                                android.content.Intent.createChooser(intent, context.getString(R.string.share_image))
+                                android.content.Intent.createChooser(intent, resources.getString(R.string.share_image))
                             )
                         }
                     }
