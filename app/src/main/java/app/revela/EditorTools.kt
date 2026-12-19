@@ -109,3 +109,30 @@ enum class SelParam(@StringRes val labelRes: Int) {
     BRIGHTNESS(R.string.brightness), CONTRAST(R.string.contrast),
     SATURATION(R.string.saturation), STRUCTURE(R.string.structure)
 }
+
+/** Etiqueta de cada estilo de HDR; el id vive en el nucleo y es estable (#40). */
+@StringRes
+fun hdrStyleLabel(id: String): Int = when (id) {
+    app.revela.core.HdrStyle.PEOPLE -> R.string.hdr_people
+    app.revela.core.HdrStyle.FINE -> R.string.hdr_fine
+    app.revela.core.HdrStyle.STRONG -> R.string.hdr_strong
+    else -> R.string.hdr_nature
+}
+
+/** Etiqueta de cada estilo de brillo glamuroso. */
+@StringRes
+fun glowStyleLabel(id: String): Int = when (id) {
+    app.revela.core.GlowStyle.WIDE -> R.string.glow_wide
+    app.revela.core.GlowStyle.FINE -> R.string.glow_fine
+    app.revela.core.GlowStyle.WARM -> R.string.glow_warm
+    app.revela.core.GlowStyle.COOL -> R.string.glow_cool
+    else -> R.string.glow_soft
+}
+
+/** Etiqueta de cada forma de la zona nitida del desenfoque de lente. */
+@StringRes
+fun blurShapeLabel(id: String): Int = when (id) {
+    app.revela.core.BlurShape.ELLIPTICAL -> R.string.blur_elliptical
+    app.revela.core.BlurShape.LINEAR -> R.string.blur_linear
+    else -> R.string.blur_circular
+}

@@ -320,6 +320,28 @@
     <string name="mask_clear">Clear mask</string>
 
     <!-- Formatos de exportacion y valores con unidad -->
+    <string name="smoothing">Smoothing</string>
+    <string name="warmth">Warmth</string>
+    <string name="shadow_protect">Shadow protection</string>
+    <string name="highlight_protect">Highlight protection</string>
+    <string name="tonal_protect_hint">Protection holds the ends in place so contrast does not clip them.</string>
+    <string name="hdr_nature">Nature</string>
+    <string name="hdr_people">People</string>
+    <string name="hdr_fine">Fine</string>
+    <string name="hdr_strong">Strong</string>
+    <string name="glow_soft">Soft</string>
+    <string name="glow_wide">Wide</string>
+    <string name="glow_fine">Fine</string>
+    <string name="glow_warm">Warm</string>
+    <string name="glow_cool">Cool</string>
+    <string name="blur_circular">Circle</string>
+    <string name="blur_elliptical">Ellipse</string>
+    <string name="blur_linear">Linear</string>
+    <string name="blur_radius">Sharp area</string>
+    <string name="blur_transition">Transition</string>
+    <string name="blur_vignette">Edge darkening</string>
+    <string name="blur_angle">Angle</string>
+    <string name="blur_center_hint">Tap the photo to move the sharp area.</string>
     <string name="curve_rgb" translatable="false">RGB</string>
     <string name="format_jpeg" translatable="false">JPEG</string>
     <string name="format_png" translatable="false">PNG</string>

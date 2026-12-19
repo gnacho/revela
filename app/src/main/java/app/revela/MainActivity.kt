@@ -1593,6 +1593,34 @@ fun EditorScreen(
                             }
                         }
 
+                        // Desenfoque de lente: el toque mueve la zona nitida, que es lo que
+                        // hace util la herramienta cuando el sujeto no esta centrado.
+                        EditorTool.LENS_BLUR -> {
+                            val curL = (workingEdit as? Edit.LensBlur)
+                                ?: stack.edits.filterIsInstance<Edit.LensBlur>().firstOrNull()
+                                ?: Edit.LensBlur(radius = 0.35f, transition = 0.35f)
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .pointerInput(g) {
+                                        detectTapGestures { pos ->
+                                            val fx = g.cropLeft + pos.x / viewportWpx * g.cropWidthNorm
+                                            val fy = g.cropTop + pos.y / viewportHpx * g.cropHeightNorm
+                                            workingEdit = curL.copy(
+                                                centerX = fx.coerceIn(0f, 1f),
+                                                centerY = fy.coerceIn(0f, 1f)
+                                            )
+                                        }
+                                    }
+                            )
+                            Canvas(modifier = Modifier.matchParentSize()) {
+                                val cx = ((curL.centerX - g.cropLeft) / g.cropWidthNorm) * size.width
+                                val cy = ((curL.centerY - g.cropTop) / g.cropHeightNorm) * size.height
+                                drawCircle(Color.White, radius = 22f, center = Offset(cx, cy), style = Stroke(3f))
+                                drawCircle(Color.White, radius = 5f, center = Offset(cx, cy))
+                            }
+                        }
+
                         EditorTool.CROP -> {
                             if (inCrop && cropWorking != null) {
                                 CropOverlay(
@@ -2461,6 +2489,19 @@ fun EditorScreen(
                                     TonalSlider(stringResource(R.string.highlights), effective().tonalHighlights) { v ->
                                         workingAdj = effective().copy(tonalHighlights = v)
                                     }
+                                    ParamSlider(
+                                        stringResource(R.string.shadow_protect),
+                                        effective().tonalShadowProtect
+                                    ) { v -> workingAdj = effective().copy(tonalShadowProtect = v) }
+                                    ParamSlider(
+                                        stringResource(R.string.highlight_protect),
+                                        effective().tonalHighlightProtect
+                                    ) { v -> workingAdj = effective().copy(tonalHighlightProtect = v) }
+                                    Text(
+                                        stringResource(R.string.tonal_protect_hint),
+                                        color = Ui.textDim,
+                                        fontSize = 11.sp
+                                    )
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.Center
@@ -2541,15 +2582,46 @@ fun EditorScreen(
                                 }
 
                                 EditorTool.HDR -> {
-                                    val cur = (workingEdit as? Edit.Hdr)?.strength
-                                        ?: stack.edits.filterIsInstance<Edit.Hdr>().firstOrNull()?.strength ?: 0f
-                                    StrengthPanel(
-                                        label = stringResource(R.string.intensity),
-                                        value = cur,
-                                        onValueChange = { workingEdit = Edit.Hdr(it) },
-                                        onReset = { resetTool(Tool.HDR) },
-                                        onApply = { commitWorkingEdit(Edit.Hdr(cur)); activeTool = null }
-                                    )
+                                    val cur = (workingEdit as? Edit.Hdr)
+                                        ?: stack.edits.filterIsInstance<Edit.Hdr>().firstOrNull()
+                                        ?: Edit.Hdr()
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Ui.panel)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        StyleChips(
+                                            ids = app.revela.core.HdrStyle.ids,
+                                            selected = cur.style,
+                                            label = { hdrStyleLabel(it) }
+                                        ) { workingEdit = cur.copy(style = it) }
+                                        ParamSlider(stringResource(R.string.intensity), cur.strength) {
+                                            workingEdit = cur.copy(strength = it)
+                                        }
+                                        ParamSlider(
+                                            stringResource(R.string.brightness),
+                                            cur.brightness,
+                                            range = -1f..1f
+                                        ) { workingEdit = cur.copy(brightness = it) }
+                                        ParamSlider(
+                                            stringResource(R.string.saturation),
+                                            cur.saturation,
+                                            range = -1f..1f
+                                        ) { workingEdit = cur.copy(saturation = it) }
+                                        ParamSlider(stringResource(R.string.smoothing), cur.smoothing) {
+                                            workingEdit = cur.copy(smoothing = it)
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            OutlinedButton(onClick = { resetTool(Tool.HDR) }) {
+                                                Text(stringResource(R.string.reset))
+                                            }
+                                            Button(onClick = {
+                                                commitWorkingEdit(cur)
+                                                activeTool = null
+                                            }) { Text(stringResource(R.string.apply)) }
+                                        }
+                                    }
                                 }
 
                                 EditorTool.GRAIN -> {
@@ -2593,27 +2665,95 @@ fun EditorScreen(
                                 }
 
                                 EditorTool.GLOW -> {
-                                    val cur = (workingEdit as? Edit.Glow)?.strength
-                                        ?: stack.edits.filterIsInstance<Edit.Glow>().firstOrNull()?.strength ?: 0f
-                                    StrengthPanel(
-                                        label = stringResource(R.string.intensity),
-                                        value = cur,
-                                        onValueChange = { workingEdit = Edit.Glow(it) },
-                                        onReset = { resetTool(Tool.GLOW) },
-                                        onApply = { commitWorkingEdit(Edit.Glow(cur)); activeTool = null }
-                                    )
+                                    val cur = (workingEdit as? Edit.Glow)
+                                        ?: stack.edits.filterIsInstance<Edit.Glow>().firstOrNull()
+                                        ?: Edit.Glow()
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Ui.panel)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        StyleChips(
+                                            ids = app.revela.core.GlowStyle.ids,
+                                            selected = cur.style,
+                                            label = { glowStyleLabel(it) }
+                                        ) { workingEdit = cur.copy(style = it) }
+                                        ParamSlider(stringResource(R.string.intensity), cur.strength) {
+                                            workingEdit = cur.copy(strength = it)
+                                        }
+                                        ParamSlider(
+                                            stringResource(R.string.saturation),
+                                            cur.saturation,
+                                            range = -1f..1f
+                                        ) { workingEdit = cur.copy(saturation = it) }
+                                        ParamSlider(
+                                            stringResource(R.string.warmth),
+                                            cur.warmth,
+                                            range = -1f..1f
+                                        ) { workingEdit = cur.copy(warmth = it) }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            OutlinedButton(onClick = { resetTool(Tool.GLOW) }) {
+                                                Text(stringResource(R.string.reset))
+                                            }
+                                            Button(onClick = {
+                                                commitWorkingEdit(cur)
+                                                activeTool = null
+                                            }) { Text(stringResource(R.string.apply)) }
+                                        }
+                                    }
                                 }
 
                                 EditorTool.LENS_BLUR -> {
-                                    val cur = (workingEdit as? Edit.LensBlur)?.strength
-                                        ?: stack.edits.filterIsInstance<Edit.LensBlur>().firstOrNull()?.strength ?: 0f
-                                    StrengthPanel(
-                                        label = stringResource(R.string.intensity),
-                                        value = cur,
-                                        onValueChange = { workingEdit = Edit.LensBlur(it) },
-                                        onReset = { resetTool(Tool.LENS_BLUR) },
-                                        onApply = { commitWorkingEdit(Edit.LensBlur(cur)); activeTool = null }
-                                    )
+                                    val cur = (workingEdit as? Edit.LensBlur)
+                                        ?: stack.edits.filterIsInstance<Edit.LensBlur>().firstOrNull()
+                                        ?: Edit.LensBlur(radius = 0.35f, transition = 0.35f)
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Ui.panel)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        StyleChips(
+                                            ids = app.revela.core.BlurShape.ids,
+                                            selected = cur.shape,
+                                            label = { blurShapeLabel(it) }
+                                        ) { workingEdit = cur.copy(shape = it) }
+                                        ParamSlider(stringResource(R.string.intensity), cur.strength) {
+                                            workingEdit = cur.copy(strength = it)
+                                        }
+                                        ParamSlider(stringResource(R.string.blur_radius), cur.radius) {
+                                            workingEdit = cur.copy(radius = it)
+                                        }
+                                        ParamSlider(stringResource(R.string.blur_transition), cur.transition) {
+                                            workingEdit = cur.copy(transition = it)
+                                        }
+                                        // El angulo solo manda si la forma tiene orientacion: en un
+                                        // circulo girar no hace absolutamente nada.
+                                        if (cur.shape != app.revela.core.BlurShape.CIRCULAR) {
+                                            ParamSlider(
+                                                stringResource(R.string.blur_angle),
+                                                cur.angleDeg / 180f
+                                            ) { workingEdit = cur.copy(angleDeg = it * 180f) }
+                                        }
+                                        ParamSlider(stringResource(R.string.blur_vignette), cur.vignette) {
+                                            workingEdit = cur.copy(vignette = it)
+                                        }
+                                        Text(
+                                            stringResource(R.string.blur_center_hint),
+                                            color = Ui.textDim,
+                                            fontSize = 11.sp
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            OutlinedButton(onClick = { resetTool(Tool.LENS_BLUR) }) {
+                                                Text(stringResource(R.string.reset))
+                                            }
+                                            Button(onClick = {
+                                                commitWorkingEdit(cur)
+                                                activeTool = null
+                                            }) { Text(stringResource(R.string.apply)) }
+                                        }
+                                    }
                                 }
 
                                 EditorTool.DRAMA, EditorTool.VINTAGE, EditorTool.GRAINY_FILM, EditorTool.RETROLUX,

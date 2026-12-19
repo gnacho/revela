@@ -1,7 +1,10 @@
 package app.revela
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -126,6 +130,37 @@ fun StrengthPanel(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onReset) { Text(stringResource(R.string.reset)) }
             Button(onClick = onApply) { Text(stringResource(R.string.apply)) }
+        }
+    }
+}
+
+/**
+ * Fila de estilos de una herramienta (#40).
+ *
+ * Desplazable porque cinco etiquetas traducidas no caben en 1080 px: con Row a secas,
+ * en castellano se perdia el ultimo chip por el borde.
+ */
+@Composable
+fun StyleChips(
+    ids: List<String>,
+    selected: String,
+    label: (String) -> Int,
+    onSelect: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.Center
+    ) {
+        ids.forEach { id ->
+            @StringRes val res = label(id)
+            FilterChip(
+                selected = selected == id,
+                onClick = { onSelect(id) },
+                label = { Text(stringResource(res), fontSize = 12.sp) },
+                modifier = Modifier.padding(horizontal = 3.dp)
+            )
         }
     }
 }

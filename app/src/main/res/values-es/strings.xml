@@ -320,6 +320,28 @@
     <string name="mask_clear">Borrar mascara</string>
 
     <!-- Formatos de exportacion y valores con unidad -->
+    <string name="smoothing">Suavizado</string>
+    <string name="warmth">Calidez</string>
+    <string name="shadow_protect">Protección de sombras</string>
+    <string name="highlight_protect">Protección de luces</string>
+    <string name="tonal_protect_hint">La protección sujeta los extremos para que el contraste no los recorte.</string>
+    <string name="hdr_nature">Naturaleza</string>
+    <string name="hdr_people">Personas</string>
+    <string name="hdr_fine">Fino</string>
+    <string name="hdr_strong">Fuerte</string>
+    <string name="glow_soft">Suave</string>
+    <string name="glow_wide">Amplio</string>
+    <string name="glow_fine">Fino</string>
+    <string name="glow_warm">Cálido</string>
+    <string name="glow_cool">Frío</string>
+    <string name="blur_circular">Círculo</string>
+    <string name="blur_elliptical">Elipse</string>
+    <string name="blur_linear">Lineal</string>
+    <string name="blur_radius">Zona nítida</string>
+    <string name="blur_transition">Transición</string>
+    <string name="blur_vignette">Oscurecer bordes</string>
+    <string name="blur_angle">Ángulo</string>
+    <string name="blur_center_hint">Toca la foto para mover la zona nítida.</string>
     <string name="curve_rgb" translatable="false">RGB</string>
     <string name="format_jpeg" translatable="false">JPEG</string>
     <string name="format_png" translatable="false">PNG</string>

@@ -150,7 +150,9 @@ sealed interface Edit {
     data class TonalContrast(
         val shadows: Float = 0f,
         val midtones: Float = 0f,
-        val highlights: Float = 0f
+        val highlights: Float = 0f,
+        val shadowProtect: Float = 0f,   // 0..1, frena el efecto en el negro
+        val highlightProtect: Float = 0f // 0..1, frena el efecto en el blanco
     ) : Edit {
         override val toolId: String get() = Tool.TONAL
     }
@@ -163,7 +165,13 @@ sealed interface Edit {
 
     @Serializable
     @SerialName("hdr")
-    data class Hdr(val strength: Float = 0f) : Edit {
+    data class Hdr(
+        val strength: Float = 0f,
+        val brightness: Float = 0f,  // -1..1
+        val saturation: Float = 0f,  // -1..1
+        val smoothing: Float = 0f,   // 0..1 (detalle fino -> escala grande)
+        val style: String = HdrStyle.DEFAULT
+    ) : Edit {
         override val toolId: String get() = Tool.HDR
     }
 
@@ -179,13 +187,27 @@ sealed interface Edit {
 
     @Serializable
     @SerialName("glow")
-    data class Glow(val strength: Float = 0f) : Edit {
+    data class Glow(
+        val strength: Float = 0f,
+        val saturation: Float = 0f, // -1..1
+        val warmth: Float = 0f,     // -1..1 (frio -> calido)
+        val style: String = GlowStyle.DEFAULT
+    ) : Edit {
         override val toolId: String get() = Tool.GLOW
     }
 
     @Serializable
     @SerialName("lensBlur")
-    data class LensBlur(val strength: Float = 0f) : Edit {
+    data class LensBlur(
+        val strength: Float = 0f,
+        val shape: String = BlurShape.CIRCULAR,
+        val centerX: Float = 0.5f,
+        val centerY: Float = 0.5f,
+        val radius: Float = 0f,      // 0..1, zona nitida; 0 = sin zona nitida (render antiguo)
+        val transition: Float = 1f,  // 0..1, ancho de la transicion
+        val angleDeg: Float = 0f,    // orientacion de la elipse o de la banda lineal
+        val vignette: Float = 0f     // 0..1, oscurecido de los bordes que acompana al desenfoque
+    ) : Edit {
         override val toolId: String get() = Tool.LENS_BLUR
     }
 

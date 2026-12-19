@@ -105,9 +105,16 @@ object FramePipeline {
 
                 is Edit.Bnw -> applyBnw(pixels, e.filter, e.brightness, e.contrast, e.grain, w, h)
                 is Edit.Details -> FrameMath.applyDetails(pixels, w, h, e.structure, e.sharpening)
-                is Edit.Hdr -> FrameMath.applyHdr(pixels, w, h, e.strength)
-                is Edit.Glow -> FrameMath.applyGlow(pixels, w, h, e.strength)
-                is Edit.LensBlur -> FrameMath.applyLensBlur(pixels, w, h, e.strength)
+                is Edit.Hdr -> FrameMath.applyHdr(
+                    pixels, w, h, e.strength, e.brightness, e.saturation, e.smoothing, e.style
+                )
+                is Edit.Glow -> FrameMath.applyGlow(
+                    pixels, w, h, e.strength, e.saturation, e.warmth, e.style
+                )
+                is Edit.LensBlur -> FrameMath.applyLensBlur(
+                    pixels, w, h, e.strength, e.shape, e.centerX, e.centerY,
+                    e.radius, e.transition, e.angleDeg, e.vignette
+                )
                 is Edit.Selective -> FrameMath.applySelective(pixels, w, h, e.points)
                 is Edit.Vignette ->
                     FrameMath.applyVignette(pixels, w, h, e.strength, e.inner, e.centerX, e.centerY)
