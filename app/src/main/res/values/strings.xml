@@ -402,4 +402,10 @@
     <string name="frame_hairline">Hairline</string>
     <string name="smart_fill">Smart fill</string>
     <string name="smart_fill_hint">Smart fill copies pieces of the photo itself, so the texture carries on instead of being stretched.</string>
+    <string name="drama_1">Drama 1</string>
+    <string name="drama_2">Drama 2</string>
+    <string name="drama_bright_1">Bright 1</string>
+    <string name="drama_bright_2">Bright 2</string>
+    <string name="drama_dark_1">Dark 1</string>
+    <string name="drama_dark_2">Dark 2</string>
 </resources>

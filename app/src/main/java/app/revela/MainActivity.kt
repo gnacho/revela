@@ -2923,7 +2923,42 @@ fun EditorScreen(
                                     }
                                 }
 
-                                EditorTool.DRAMA, EditorTool.VINTAGE, EditorTool.GRAINY_FILM, EditorTool.RETROLUX,
+                                EditorTool.DRAMA -> {
+                                    val cur = (workingEdit as? Edit.Drama)
+                                        ?: stack.edits.filterIsInstance<Edit.Drama>().firstOrNull()
+                                        ?: Edit.Drama()
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Ui.panel)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        StyleChips(
+                                            ids = app.revela.core.DramaStyle.ids,
+                                            selected = cur.style,
+                                            label = { dramaStyleLabel(it) }
+                                        ) { workingEdit = cur.copy(style = it) }
+                                        ParamSlider(stringResource(R.string.intensity), cur.strength) {
+                                            workingEdit = cur.copy(strength = it)
+                                        }
+                                        ParamSlider(
+                                            stringResource(R.string.saturation),
+                                            cur.saturation,
+                                            range = -1f..1f
+                                        ) { workingEdit = cur.copy(saturation = it) }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            OutlinedButton(onClick = { resetTool(Tool.DRAMA) }) {
+                                                Text(stringResource(R.string.reset))
+                                            }
+                                            Button(onClick = {
+                                                commitWorkingEdit(cur)
+                                                activeTool = null
+                                            }) { Text(stringResource(R.string.apply)) }
+                                        }
+                                    }
+                                }
+
+                                EditorTool.VINTAGE, EditorTool.GRAINY_FILM, EditorTool.RETROLUX,
                                 EditorTool.GRUNGE, EditorTool.NOIR, EditorTool.PORTRAIT -> {
                                     val kind = activeTool?.presetKind()
                                     if (kind != null) {
