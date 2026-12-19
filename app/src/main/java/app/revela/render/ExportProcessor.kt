@@ -46,7 +46,7 @@ object ExportProcessor {
 
             // 1. Decodificar fuente acotada
             android.util.Log.i("revela", "export: uri=$sourceUri")
-            val bytes = resolver.openInputStream(sourceUri)?.use { it.readBytes() }
+            var bytes = resolver.openInputStream(sourceUri)?.use { it.readBytes() }
                 ?: error("no se pudo abrir la imagen de origen")
             android.util.Log.i("revela", "export: bytes leidos=${bytes.size}")
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -55,17 +55,11 @@ object ExportProcessor {
                 error("no se pudieron leer las dimensiones de la imagen de origen")
             }
             android.util.Log.i("revela", "export: fuente ${bounds.outWidth}x${bounds.outHeight}")
-            var sample = 1
             val srcMax = maxOf(bounds.outWidth, bounds.outHeight)
-            if (options.maxSide > 0) {
-                while (srcMax / (sample * 2) >= options.maxSide) sample *= 2
-            }
-            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-            val src = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
-                ?: error("no se pudo decodificar la imagen de origen")
+            val sample = app.revela.core.SampleSize.forMaxSide(srcMax, options.maxSide)
 
-            // 2. Geometria: orientacion EXIF + rotacion total + enderezado + recorte.
-            //    El EXIF va PRIMERO para que el lienzo coincida con el de la preview.
+            // El EXIF se lee antes de decodificar para poder soltar los bytes del origen
+            // en cuanto exista el bitmap.
             val exif = runCatching {
                 ExifInterface(java.io.ByteArrayInputStream(bytes)).getAttributeInt(
                     ExifInterface.TAG_ORIENTATION, app.revela.core.ExifOrientation.NORMAL
@@ -76,6 +70,15 @@ object ExportProcessor {
                 "revela",
                 "export: exif tag=$exif turns=${exifTransform.quarterTurns} mirror=${exifTransform.mirrorX}"
             )
+
+            // Si la memoria no da, se reintenta con la mitad de lado antes de rendirse.
+            val src = decodeWithFallback(bytes, sample)
+                ?: error("no se pudo decodificar la imagen de origen")
+            android.util.Log.i("revela", "export: decodificada ${src.width}x${src.height} sample=$sample")
+            bytes = ByteArray(0)   // el origen ya no hace falta: fuera de la cuenta de memoria
+
+            // 2. Geometria: orientacion EXIF + rotacion total + enderezado + recorte.
+            //    El EXIF va PRIMERO para que el lienzo coincida con el de la preview.
             val rotation = Matrix().apply {
                 if (exifTransform.quarterTurns != 0) postRotate(exifTransform.quarterTurns * 90f)
                 if (exifTransform.mirrorX) postScale(-1f, 1f)
@@ -102,15 +105,14 @@ object ExportProcessor {
             }
 
             // 3. Pases de marco sobre el encuadre girado completo (mismo orden que la preview):
-            //    sanar -> color global -> selectivo -> vineta
-            if (!current.isMutable) {
-                // createBitmap con matriz identidad devuelve el bitmap inmutable del decoder
-                current = current.copy(Bitmap.Config.ARGB_8888, true)
-            }
+            //    sanar -> color global -> selectivo -> vineta.
+            //    Los pases trabajan sobre el IntArray, asi que el bitmap se libera en cuanto
+            //    se han copiado los pixeles: en fotos grandes eso son decenas de MB menos.
             val frameW = current.width
             val frameH = current.height
             val framePixels = IntArray(frameW * frameH)
             current.getPixels(framePixels, 0, frameW, 0, 0, frameW, frameH)
+            current.recycle()
             val overlayFrame = if (stack.edits.any { it is Edit.DoubleExpo }) {
                 overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
             } else null
@@ -180,6 +182,33 @@ object ExportProcessor {
             target
         }
     }
+
+    /**
+     * Decodifica con [sample] y, si el dispositivo se queda sin memoria, vuelve a intentarlo
+     * duplicando el submuestreo. Mejor una exportacion algo menor que ninguna.
+     */
+    private fun decodeWithFallback(bytes: ByteArray, sample: Int): Bitmap? {
+        var current = sample
+        var lastError: Throwable? = null
+        repeat(MAX_DECODE_ATTEMPTS) {
+            try {
+                val opts = BitmapFactory.Options().apply {
+                    inSampleSize = current
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                if (bmp != null) return bmp
+            } catch (e: OutOfMemoryError) {
+                lastError = e
+                android.util.Log.w("revela", "export: sin memoria con sample=$current, reintento")
+            }
+            current *= 2
+        }
+        lastError?.let { android.util.Log.e("revela", "export: decode agotado (${it.message})") }
+        return null
+    }
+
+    private const val MAX_DECODE_ATTEMPTS = 4
 
     /**
      * Copia metadatos basicos de la fuente. La orientacion de la salida es siempre NORMAL

@@ -42,9 +42,8 @@ object PreviewRender {
         )
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
 
-        var sample = 1
         val maxOfBoth = maxOf(bounds.outWidth, bounds.outHeight)
-        while (maxOfBoth / (sample * 2) >= PREVIEW_MAX_SIDE) sample *= 2
+        val sample = app.revela.core.SampleSize.forMaxSide(maxOfBoth, PREVIEW_MAX_SIDE)
 
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
