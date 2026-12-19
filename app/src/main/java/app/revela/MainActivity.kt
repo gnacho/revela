@@ -80,6 +80,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -461,8 +462,9 @@ fun EditorScreen(
     var activePoint by remember { mutableIntStateOf(-1) }
     var workingPoint by remember { mutableStateOf<ControlPoint?>(null) }
 
-    // Vineta
-    var workingVignette by remember { mutableFloatStateOf(Float.NaN) }
+    // Vineta: el edit entero en curso, no solo la intensidad, porque ahora lleva
+    // brillo interior y centro y los tres se previsualizan juntos.
+    var workingVignette by remember { mutableStateOf<Edit.Vignette?>(null) }
 
     // Sanar
     var brushSize by remember { mutableFloatStateOf(0.05f) }
@@ -664,8 +666,9 @@ fun EditorScreen(
                 list = list.map { if (it is Edit.Selective) it.copy(points = pts) else it }
             }
         }
-        if (activeTool == EditorTool.VIGNETTE && !workingVignette.isNaN()) {
-            list = list.filterNot { it is Edit.Vignette } + Edit.Vignette(workingVignette)
+        val wv = workingVignette
+        if (activeTool == EditorTool.VIGNETTE && wv != null) {
+            list = list.filterNot { it is Edit.Vignette } + wv
         }
         if (workingEdit != null) {
             val we = workingEdit!!
@@ -1562,6 +1565,34 @@ fun EditorScreen(
                             )
                         }
 
+                        // Vineta: el toque mueve el centro, que es como se sigue a un
+                        // sujeto que no esta en mitad del encuadre.
+                        EditorTool.VIGNETTE -> {
+                            val curV = workingVignette
+                                ?: stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()
+                                ?: Edit.Vignette()
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .pointerInput(g) {
+                                        detectTapGestures { pos ->
+                                            val fx = g.cropLeft + pos.x / viewportWpx * g.cropWidthNorm
+                                            val fy = g.cropTop + pos.y / viewportHpx * g.cropHeightNorm
+                                            workingVignette = curV.copy(
+                                                centerX = fx.coerceIn(0f, 1f),
+                                                centerY = fy.coerceIn(0f, 1f)
+                                            )
+                                        }
+                                    }
+                            )
+                            Canvas(modifier = Modifier.matchParentSize()) {
+                                val cx = ((curV.centerX - g.cropLeft) / g.cropWidthNorm) * size.width
+                                val cy = ((curV.centerY - g.cropTop) / g.cropHeightNorm) * size.height
+                                drawCircle(Color.White, radius = 22f, center = Offset(cx, cy), style = Stroke(3f))
+                                drawCircle(Color.White, radius = 5f, center = Offset(cx, cy))
+                            }
+                        }
+
                         EditorTool.CROP -> {
                             if (inCrop && cropWorking != null) {
                                 CropOverlay(
@@ -1709,9 +1740,9 @@ fun EditorScreen(
                     else -> {
                         label = stringResource(R.string.tool_vignette)
                         range = 0f..1f
-                        shown = if (workingVignette.isNaN()) {
-                            stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()?.strength ?: 0f
-                        } else workingVignette
+                        shown = workingVignette?.strength
+                            ?: stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()?.strength
+                            ?: 0f
                     }
                 }
                 val valueText = when (toolForValue) {
@@ -1818,32 +1849,34 @@ fun EditorScreen(
                                         .background(Ui.panel)
                                         .padding(horizontal = 16.dp, vertical = 8.dp)
                                 ) {
-                                    val currentV = if (workingVignette.isNaN()) {
-                                        stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()?.strength ?: 0f
-                                    } else workingVignette
+                                    val currentV = workingVignette
+                                        ?: stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()
+                                        ?: Edit.Vignette()
+                                    ParamSlider(
+                                        stringResource(R.string.outer_brightness),
+                                        currentV.strength
+                                    ) { workingVignette = currentV.copy(strength = it) }
+                                    ParamSlider(
+                                        stringResource(R.string.inner_brightness),
+                                        currentV.inner,
+                                        range = -1f..1f
+                                    ) { workingVignette = currentV.copy(inner = it) }
                                     Text(
-                                        stringResource(R.string.intensity_percent, (currentV * 100).toInt()),
-                                        color = Ui.text,
-                                        fontSize = 13.sp
-                                    )
-                                    Slider(
-                                        value = currentV,
-                                        onValueChange = { workingVignette = it },
-                                        valueRange = 0f..1f
+                                        stringResource(R.string.vignette_center_hint),
+                                        color = Ui.textDim,
+                                        fontSize = 11.sp
                                     )
                                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         OutlinedButton(onClick = {
-                                            workingVignette = 0f
                                             stack.removeTool(Tool.VIGNETTE)
                                             stackVersion++
-                                            workingVignette = Float.NaN
+                                            workingVignette = null
                                             persistSession()
                                         }) { Text(stringResource(R.string.remove)) }
                                         Button(onClick = {
-                                            val v = if (workingVignette.isNaN()) currentV else workingVignette
-                                            stack.apply(Edit.Vignette(v))
+                                            stack.apply(currentV)
                                             stackVersion++
-                                            workingVignette = Float.NaN
+                                            workingVignette = null
                                             persistSession()
                                             activeTool = null
                                         }) { Text(stringResource(R.string.apply)) }
@@ -2321,6 +2354,11 @@ fun EditorScreen(
 
                                 EditorTool.BNW -> {
                                     val current = currentBnwFilter()
+                                    // El edit en curso manda sobre el de la pila: los tres
+                                    // deslizadores se previsualizan antes de confirmarse.
+                                    val curB = (workingEdit as? Edit.Bnw)
+                                        ?: stack.edits.filterIsInstance<Edit.Bnw>().lastOrNull()
+                                        ?: Edit.Bnw()
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -2343,8 +2381,12 @@ fun EditorScreen(
                                                 FilterChip(
                                                     selected = current == id,
                                                     onClick = {
-                                                        stack.apply(Edit.Bnw(id))
+                                                        // El filtro se confirma al tocarlo, pero
+                                                        // arrastra lo que ya hubiera en los
+                                                        // deslizadores en vez de descartarlo.
+                                                        stack.apply(curB.copy(filter = id))
                                                         stackVersion++
+                                                        workingEdit = null
                                                         persistSession()
                                                     },
                                                     label = { Text(stringResource(label), fontSize = 12.sp) },
@@ -2356,11 +2398,37 @@ fun EditorScreen(
                                                 onClick = {
                                                     stack.removeTool(Tool.BNW)
                                                     stackVersion++
+                                                    workingEdit = null
                                                     persistSession()
                                                 },
                                                 label = { Text(stringResource(R.string.color), fontSize = 12.sp) },
                                                 modifier = Modifier.padding(horizontal = 4.dp)
                                             )
+                                        }
+                                        Column(Modifier.padding(horizontal = 16.dp)) {
+                                            ParamSlider(
+                                                stringResource(R.string.brightness),
+                                                curB.brightness,
+                                                range = -1f..1f
+                                            ) { workingEdit = curB.copy(brightness = it) }
+                                            ParamSlider(
+                                                stringResource(R.string.contrast),
+                                                curB.contrast,
+                                                range = -1f..1f
+                                            ) { workingEdit = curB.copy(contrast = it) }
+                                            ParamSlider(stringResource(R.string.grain), curB.grain) {
+                                                workingEdit = curB.copy(grain = it)
+                                            }
+                                            if (workingEdit is Edit.Bnw) {
+                                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                    OutlinedButton(onClick = { workingEdit = null }) {
+                                                        Text(stringResource(R.string.reset))
+                                                    }
+                                                    Button(onClick = {
+                                                        commitWorkingEdit(curB)
+                                                    }) { Text(stringResource(R.string.apply)) }
+                                                }
+                                            }
                                         }
                                         Text(
                                             stringResource(R.string.bnw_hint),
@@ -2479,15 +2547,43 @@ fun EditorScreen(
                                 }
 
                                 EditorTool.GRAIN -> {
-                                    val cur = (workingEdit as? Edit.Grain)?.strength
-                                        ?: stack.edits.filterIsInstance<Edit.Grain>().firstOrNull()?.strength ?: 0f
-                                    StrengthPanel(
-                                        label = stringResource(R.string.intensity),
-                                        value = cur,
-                                        onValueChange = { workingEdit = Edit.Grain(it) },
-                                        onReset = { resetTool(Tool.GRAIN) },
-                                        onApply = { commitWorkingEdit(Edit.Grain(cur)); activeTool = null }
-                                    )
+                                    val cur = (workingEdit as? Edit.Grain)
+                                        ?: stack.edits.filterIsInstance<Edit.Grain>().firstOrNull()
+                                        ?: Edit.Grain()
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Ui.panel)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        ParamSlider(stringResource(R.string.intensity), cur.strength) {
+                                            workingEdit = cur.copy(strength = it)
+                                        }
+                                        ParamSlider(stringResource(R.string.grain_size), cur.size) {
+                                            workingEdit = cur.copy(size = it)
+                                        }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                stringResource(R.string.coloured_grain),
+                                                color = Ui.text,
+                                                fontSize = 12.sp
+                                            )
+                                            Spacer(Modifier.weight(1f))
+                                            Switch(
+                                                checked = cur.colour,
+                                                onCheckedChange = { workingEdit = cur.copy(colour = it) }
+                                            )
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            OutlinedButton(onClick = { resetTool(Tool.GRAIN) }) {
+                                                Text(stringResource(R.string.reset))
+                                            }
+                                            Button(onClick = {
+                                                commitWorkingEdit(cur)
+                                                activeTool = null
+                                            }) { Text(stringResource(R.string.apply)) }
+                                        }
+                                    }
                                 }
 
                                 EditorTool.GLOW -> {
@@ -3064,7 +3160,7 @@ fun EditorScreen(
                 workingPoint = null
                 activePoint = -1
                 dragValue = Float.NaN
-                workingVignette = Float.NaN
+                workingVignette = null
                 strokeX.clear()
                 strokeY.clear()
                 workingEdit = null

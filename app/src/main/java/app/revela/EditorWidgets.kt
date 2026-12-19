@@ -66,6 +66,34 @@ fun TonalSlider(label: String, value: Float, onChange: (Float) -> Unit) {
     }
 }
 
+/**
+ * Deslizador con etiqueta y valor en porcentaje, para herramientas de varios parametros.
+ *
+ * Se separa de [TonalSlider] porque aquel muestra decimales: ahi el valor es un sesgo
+ * tonal y aqui es "cuanto", que se lee mejor como porcentaje.
+ */
+@Composable
+fun ParamSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float> = 0f..1f,
+    onChange: (Float) -> Unit
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            Text(label, color = Ui.text, fontSize = 12.sp)
+            Spacer(Modifier.weight(1f))
+            val pct = (value * 100).toInt()
+            Text(
+                if (range.start < 0f && pct > 0) "+$pct" else "$pct",
+                color = Ui.textDim,
+                fontSize = 12.sp
+            )
+        }
+        Slider(value = value, onValueChange = onChange, valueRange = range)
+    }
+}
+
 /** Colores disponibles para Texto y Marcos (ARGB como Long). */
 internal val textColorChips = listOf(
     R.string.white to 0xFFFFFFFFL,

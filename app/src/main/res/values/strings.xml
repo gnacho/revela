@@ -101,7 +101,6 @@
     <string name="selective_hint">Tap to add a point (max 8) - drag the point to move it - long press to delete - swipe horizontally to adjust</string>
 
     <!-- Vignette / heal / brush percentages -->
-    <string name="intensity_percent">Intensity: %1$d%%</string>
     <string name="brush_size_percent">Brush: %1$d%%</string>
     <string name="heal_area">Heal area</string>
     <string name="discard_stroke">Discard stroke</string>
@@ -147,6 +146,12 @@
     <string name="green">Green</string>
     <string name="blue">Blue</string>
     <string name="color">Color</string>
+    <string name="outer_brightness">Outer brightness</string>
+    <string name="inner_brightness">Inner brightness</string>
+    <string name="grain_size">Grain size</string>
+    <string name="coloured_grain">Coloured grain</string>
+    <string name="grain">Grain</string>
+    <string name="vignette_center_hint">Tap the photo to move the centre of the vignette.</string>
     <string name="bnw_hint">Each filter weights the channels when converting to black and white.</string>
 
     <!-- Double exposure -->

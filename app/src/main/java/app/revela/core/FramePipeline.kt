@@ -97,14 +97,15 @@ object FramePipeline {
                         )
                     }
 
-                is Edit.Bnw -> applyBnw(pixels, e.filter)
+                is Edit.Bnw -> applyBnw(pixels, e.filter, e.brightness, e.contrast, e.grain, w, h)
                 is Edit.Details -> FrameMath.applyDetails(pixels, w, h, e.structure, e.sharpening)
                 is Edit.Hdr -> FrameMath.applyHdr(pixels, w, h, e.strength)
                 is Edit.Glow -> FrameMath.applyGlow(pixels, w, h, e.strength)
                 is Edit.LensBlur -> FrameMath.applyLensBlur(pixels, w, h, e.strength)
                 is Edit.Selective -> FrameMath.applySelective(pixels, w, h, e.points)
-                is Edit.Vignette -> FrameMath.applyVignette(pixels, w, h, e.strength)
-                is Edit.Grain -> FrameMath.applyGrain(pixels, w, h, e.strength)
+                is Edit.Vignette ->
+                    FrameMath.applyVignette(pixels, w, h, e.strength, e.inner, e.centerX, e.centerY)
+                is Edit.Grain -> FrameMath.applyGrain(pixels, w, h, e.strength, e.size, e.colour)
 
                 // Hay un edit de pincel por parametro (toolId = "brush:$param"), asi que la
                 // pila puede tener varios a la vez y todos cuentan.
