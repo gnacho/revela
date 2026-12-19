@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import app.revela.core.DramaStyle
 import app.revela.core.Edit
 import app.revela.core.GrainyFilmStyle
+import app.revela.core.GrungeStyle
 import app.revela.core.RetroluxStyle
 import app.revela.core.VintageStyle
 
@@ -141,6 +142,43 @@ fun GrainyFilmPanel(
             onEdit(cur.copy(grain = it))
         }
         FilterActions(onReset, onApply)
+    }
+}
+
+/** Grunge (#58): estilos de suciedad, textura, desenfoque y barajar. */
+@Composable
+fun GrungePanel(
+    cur: Edit.Grunge,
+    onEdit: (Edit.Grunge) -> Unit,
+    onReset: () -> Unit,
+    onApply: () -> Unit
+) {
+    FilterPanel(scrollable = true) {
+        StyleChips(
+            ids = GrungeStyle.ids,
+            selected = cur.style,
+            label = { grungeStyleLabel(it) }
+        ) { onEdit(cur.copy(style = it)) }
+        ParamSlider(stringResource(R.string.intensity), cur.strength) {
+            onEdit(cur.copy(strength = it))
+        }
+        ParamSlider(stringResource(R.string.brightness), cur.brightness, range = -1f..1f) {
+            onEdit(cur.copy(brightness = it))
+        }
+        ParamSlider(stringResource(R.string.contrast), cur.contrast, range = -1f..1f) {
+            onEdit(cur.copy(contrast = it))
+        }
+        ParamSlider(stringResource(R.string.texture_strength), cur.texture) {
+            onEdit(cur.copy(texture = it))
+        }
+        ParamSlider(stringResource(R.string.blur_amount), cur.blur) {
+            onEdit(cur.copy(blur = it))
+        }
+        FilterActions(onReset, onApply) {
+            OutlinedButton(onClick = {
+                onEdit(cur.copy(seed = cur.seed * 31 + 11))
+            }) { Text(stringResource(R.string.shuffle)) }
+        }
     }
 }
 

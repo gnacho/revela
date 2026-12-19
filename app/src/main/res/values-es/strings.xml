@@ -436,4 +436,14 @@
     <string name="scratches">Arañazos</string>
     <string name="light_leaks">Fugas de luz</string>
     <string name="shuffle">Barajar</string>
+    <string name="grunge_classic">Clásico</string>
+    <string name="grunge_damp">Humedad</string>
+    <string name="grunge_concrete">Hormigón</string>
+    <string name="grunge_paper">Papel</string>
+    <string name="grunge_rust">Óxido</string>
+    <string name="grunge_burnt">Quemado</string>
+    <string name="grunge_ashen">Ceniza</string>
+    <string name="grunge_toxic">Tóxico</string>
+    <string name="texture_strength">Textura</string>
+    <string name="blur_amount">Desenfoque</string>
 </resources>
