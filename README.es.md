@@ -112,10 +112,12 @@ Necesitas JDK 17 y un SDK de Android con la plataforma android-37. Apunta `sdk.d
 ```sh
 git clone https://github.com/gnacho/revela.git
 cd revela
-./gradlew assembleDebug
+./gradlew assembleGithubDebug
 ```
 
-El APK sale en `app/build/outputs/apk/debug/`. Las compilaciones de release leen su firma de `keystore.properties` en la raíz del repo, que está en el gitignore; sin él, las de debug funcionan tal cual.
+El APK sale en `app/build/outputs/apk/github/debug/`. Las compilaciones de release leen su firma de `keystore.properties` en la raíz del repo, que está en el gitignore; sin él, las de debug funcionan tal cual.
+
+Hay dos sabores. `github` es este: el que se publica en Releases y sabe actualizarse solo. `fdroid` (`./gradlew assembleFdroidDebug`) deja fuera el actualizador entero, porque de eso ya se encarga F-Droid, y con él se van OkHttp, el permiso `INTERNET` y el permiso `REQUEST_INSTALL_PACKAGES`. Esa compilación no tiene por dónde salir a la red.
 
 </details>
 
@@ -137,22 +139,27 @@ Tus fotos no salen del dispositivo. La aplicación no lleva analítica ni inform
 
 Sí usa la red para una cosa exactamente: preguntarle a GitHub si existe una versión nueva de sí misma, como mucho una vez al día al arrancar, o cuando pulsas "Buscar actualizaciones". Si aceptas, la descarga y se la entrega a Android para que la instale. Por eso declara `INTERNET` y `REQUEST_INSTALL_PACKAGES`, y es el único motivo por el que están ahí. Android sigue pidiéndote confirmación, y rechaza una compilación firmada con otra clave.
 
+La compilación de F-Droid no lleva esa función, porque de actualizar la aplicación se encarga F-Droid. Se compila sin el actualizador, sin cliente HTTP y sin ninguno de los dos permisos, así que aquí no hay nada que creerse: ese build no puede ni abrir un socket.
+
 ## Desarrollo
 
 Stack: Kotlin 2.4, Jetpack Compose, AGP 9.4, Gradle 9.8, compileSdk 37, minSdk 29.
 
 ```sh
-./gradlew testDebugUnitTest          # 593 tests unitarios de JVM, sin dispositivo
-./gradlew lintDebug
-./gradlew connectedDebugAndroidTest  # 25 tests instrumentados, con dispositivo o emulador
-./gradlew assembleDebug
+./gradlew testGithubDebugUnitTest          # 593 tests unitarios de JVM, sin dispositivo
+./gradlew testFdroidDebugUnitTest          # 572 de ellos: el actualizador no va en ese build
+./gradlew lintGithubDebug lintFdroidDebug
+./gradlew connectedGithubDebugAndroidTest  # 28 tests instrumentados, con dispositivo o emulador
+./gradlew assembleGithubDebug assembleFdroidDebug
 ```
 
 Los tests unitarios cubren las cuentas, no las pantallas: color y curvas, zonas tonales, geometría y perspectiva, máscaras de quitamanchas, la pila de ediciones, los niveles automáticos, el codificador QR contra vectores de referencia de `qrencode`, el códec de estilos, el balance de blancos y la aritmética de layout que decide cuánto sitio recibe la previa. Las dos suites corren en CI en cada push.
 
 ## Hoja de ruta
 
-Publicar en F-Droid es lo siguiente que merece la pena. El resto va por [issues](https://github.com/gnacho/revela/issues); la auditoría contra Snapseed que dio forma a las funciones actuales está cerrada.
+Publicar en F-Droid es lo siguiente que merece la pena, y la compilación ya está lista: hay un sabor sin el autoactualizador y la metadata viaja en este repo. Lo que falta es tiempo. La política de inclusión de F-Droid pide seis meses de desarrollo público, y este repo se hizo público el 18 de octubre de 2026, así que la petición de empaquetado toca hacia mediados de abril de 2027.
+
+El resto va por [issues](https://github.com/gnacho/revela/issues); la auditoría contra Snapseed que dio forma a las funciones actuales está cerrada.
 
 ## Licencia
 

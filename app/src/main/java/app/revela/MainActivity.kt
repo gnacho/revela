@@ -217,15 +217,22 @@ class MainActivity : ComponentActivity() {
     /** Estilo que nos comparte otra app como texto (#68); null si no llega ninguno. */
     private val incomingLook = mutableStateOf<String?>(null)
 
-    /** Actualizador in-app: comprueba releases de GitHub y ofrece instalar la versión nueva. */
+    /**
+     * Actualizador in-app: comprueba releases de GitHub y ofrece instalar la versión nueva.
+     * En el sabor fdroid no hay actualizador y `enabled` es false: no se pregunta nada al
+     * arrancar y el menú que solo servía para eso no se dibuja.
+     */
     private val updateViewModel: UpdateViewModel by viewModels {
-        val app = application as RevelaApp
+        val updater = (application as RevelaApp).updater
         UpdateViewModel.factory(
-            app.updateRepository,
-            app.updateInstaller,
+            updater.repository,
+            updater.installer,
             BuildConfig.VERSION_NAME,
         )
     }
+
+    private val updatesEnabled: Boolean
+        get() = (application as RevelaApp).updater.enabled
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
@@ -341,7 +348,7 @@ class MainActivity : ComponentActivity() {
                     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
 
                     // Anuncia una versión nueva al arrancar (a lo sumo una vez al día).
-                    LaunchedEffect(Unit) { updateViewModel.checkOnStart() }
+                    LaunchedEffect(Unit) { if (updatesEnabled) updateViewModel.checkOnStart() }
                     // El resultado de "Buscar actualizaciones" se comunica con un toast.
                     LaunchedEffect(updateState.message) {
                         val message = updateState.message ?: return@LaunchedEffect
@@ -375,6 +382,7 @@ class MainActivity : ComponentActivity() {
                                     screen = "editor"
                                 },
                                 updateState = updateState,
+                                updatesEnabled = updatesEnabled,
                                 onCheckUpdates = updateViewModel::checkNow,
                                 onShowUpdate = updateViewModel::showAnnouncement
                             )

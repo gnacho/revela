@@ -29,14 +29,16 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # Both distribution flavours are built and tested: the F-Droid one differs by not
+      # having the updater, and the only way to know it still compiles is to compile it.
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: ./gradlew testGithubDebugUnitTest testFdroidDebugUnitTest --no-daemon
 
       - name: Lint
-        run: ./gradlew lintDebug --no-daemon
+        run: ./gradlew lintGithubDebug lintFdroidDebug --no-daemon
 
       - name: Debug build
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleGithubDebug assembleFdroidDebug --no-daemon
 
       - name: Upload reports
         if: always()
@@ -45,7 +47,8 @@ jobs:
           name: reports
           path: |
             app/build/reports/tests/
-            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-githubDebug.html
+            app/build/reports/lint-results-fdroidDebug.html
           if-no-files-found: ignore
 
   instrumented:
@@ -85,7 +88,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./gradlew connectedDebugAndroidTest --no-daemon
+          script: ./gradlew connectedGithubDebugAndroidTest --no-daemon
 
       - name: Upload instrumented reports
         if: always()
