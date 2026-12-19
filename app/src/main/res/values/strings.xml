@@ -455,4 +455,17 @@
     <string name="noir_flat">Flat</string>
     <string name="noir_silver">Silver</string>
     <string name="wash">Wash</string>
+    <string name="portrait_natural">Natural</string>
+    <string name="portrait_smooth">Smooth</string>
+    <string name="portrait_bright">Bright</string>
+    <string name="portrait_glow">Glow</string>
+    <string name="portrait_matte">Matte</string>
+    <string name="portrait_warm">Warm</string>
+    <string name="portrait_cool">Cool</string>
+    <string name="portrait_studio">Studio</string>
+    <string name="skin_smoothing">Skin smoothing</string>
+    <string name="eye_clarity">Eye clarity</string>
+    <string name="face_spotlight">Face spotlight</string>
+    <string name="face_found">Face found</string>
+    <string name="face_not_found">No face found: working from the centre</string>
 </resources>

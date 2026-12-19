@@ -455,4 +455,17 @@
     <string name="noir_flat">Plano</string>
     <string name="noir_silver">Plata</string>
     <string name="wash">Lavado</string>
+    <string name="portrait_natural">Natural</string>
+    <string name="portrait_smooth">Suave</string>
+    <string name="portrait_bright">Claro</string>
+    <string name="portrait_glow">Brillo</string>
+    <string name="portrait_matte">Mate</string>
+    <string name="portrait_warm">Cálido</string>
+    <string name="portrait_cool">Frío</string>
+    <string name="portrait_studio">Estudio</string>
+    <string name="skin_smoothing">Alisado de piel</string>
+    <string name="eye_clarity">Claridad de ojos</string>
+    <string name="face_spotlight">Foco de cara</string>
+    <string name="face_found">Cara encontrada</string>
+    <string name="face_not_found">No se encontró ninguna cara: se trabaja desde el centro</string>
 </resources>

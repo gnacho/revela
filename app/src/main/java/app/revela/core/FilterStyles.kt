@@ -656,3 +656,103 @@ object NoirStyle {
     /** Contraste de la receta original a fuerza plena. */
     const val BASE_CONTRAST = 0.35f
 }
+
+/**
+ * Estilos de Retrato.
+ *
+ * Las escalas estan referidas a la receta anterior a #66 (estructura -0,3, saturacion
+ * -0,05, brillo 0,15).
+ */
+object PortraitStyle {
+    const val NATURAL = "natural"
+    const val SMOOTH = "smooth"
+    const val BRIGHT = "bright"
+    const val GLOW = "glow"
+    const val MATTE = "matte"
+    const val WARM = "warm"
+    const val COOL = "cool"
+    const val STUDIO = "studio"
+
+    /** El de fabrica reproduce el render de la receta anterior a #66. */
+    const val DEFAULT = NATURAL
+
+    val ids = listOf(NATURAL, SMOOTH, BRIGHT, GLOW, MATTE, WARM, COOL, STUDIO)
+
+    /**
+     * @param structure escala de la estructura de la receta (negativa: alisa).
+     * @param saturation escala de la saturacion de la receta.
+     * @param glow escala del brillo glamuroso.
+     * @param smoothing cuanto alisa la piel este estilo, sobre lo que pida el deslizador.
+     * @param spotlight cuanto foco trae de serie.
+     * @param skin viraje de la piel.
+     */
+    @Suppress("LongParameterList")
+    data class Spec(
+        val structure: Float,
+        val saturation: Float,
+        val glow: Float,
+        val smoothing: Float,
+        val spotlight: Float,
+        val skin: Cast
+    )
+
+    /** Piel sin virar. */
+    private val PLAIN = Cast(r = 1f, g = 1f, b = 1f)
+
+    @Suppress("MagicNumber")
+    fun spec(id: String): Spec = when (id) {
+        // Suave: alisa de verdad, que es lo que se espera al tocar retrato. La estructura
+        // global casi se apaga a proposito: la receta antigua difuminaba TODA la foto, y
+        // eso es lo contrario de un retrato, donde lo que se aliso es la cara. El fondo se
+        // queda con su detalle y el trabajo lo hace el alisado de piel.
+        SMOOTH -> Spec(
+            structure = 0.25f, saturation = 1f, glow = 0.8f,
+            smoothing = 1.6f, spotlight = 0.2f, skin = PLAIN
+        )
+        // Claro: la cara levantada y el fondo caido.
+        BRIGHT -> Spec(
+            structure = 0.5f, saturation = 0.8f, glow = 1.2f,
+            smoothing = 1f, spotlight = 1f, skin = Cast(r = 1.04f, g = 1.02f, b = 1f)
+        )
+        // Brillo: mucho halo, de retrato de revista.
+        GLOW -> Spec(
+            structure = 0.5f, saturation = 1.4f, glow = 2.4f,
+            smoothing = 1.1f, spotlight = 0.4f, skin = Cast(r = 1.03f, g = 1f, b = 0.98f)
+        )
+        // Mate: poco brillo y poca saturacion, de copia mate.
+        MATTE -> Spec(
+            structure = 0.6f, saturation = 2.5f, glow = 0.3f,
+            smoothing = 0.9f, spotlight = 0.3f, skin = PLAIN
+        )
+        // Calido: la piel hacia el dorado.
+        WARM -> Spec(
+            structure = 0.5f, saturation = 0.6f, glow = 1f,
+            smoothing = 1f, spotlight = 0.4f, skin = Cast(r = 1.12f, g = 1.02f, b = 0.88f)
+        )
+        // Frio: piel de luz de ventana.
+        COOL -> Spec(
+            structure = 0.5f, saturation = 1.2f, glow = 1f,
+            smoothing = 1f, spotlight = 0.4f, skin = Cast(r = 0.94f, g = 1f, b = 1.1f)
+        )
+        // Estudio: foco fuerte y piel limpia, con la estructura casi entera.
+        STUDIO -> Spec(
+            structure = 0.25f, saturation = 1f, glow = 0.6f,
+            smoothing = 1.2f, spotlight = 1.8f, skin = Cast(r = 1.02f, g = 1f, b = 1f)
+        )
+        // Natural: la receta de siempre, estructura global incluida. Es el unico que la
+        // conserva entera, porque es el que tiene que reproducir el render anterior.
+        else -> Spec(
+            structure = 1f, saturation = 1f, glow = 1f,
+            smoothing = 1f, spotlight = 0f, skin = PLAIN
+        )
+    }
+
+    /** Estructura de la receta original a fuerza plena (negativa: alisa). */
+    const val BASE_STRUCTURE = -0.3f
+
+    /** Saturacion de la receta original a fuerza plena. */
+    const val BASE_SATURATION = -0.05f
+
+    /** Brillo glamuroso de la receta original a fuerza plena. */
+    const val BASE_GLOW = 0.15f
+}
