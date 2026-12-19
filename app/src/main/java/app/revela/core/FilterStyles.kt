@@ -555,3 +555,104 @@ object GrungeStyle {
     /** Grano de la receta original a fuerza plena. */
     const val BASE_GRAIN = 0.5f
 }
+
+/**
+ * Estilos de Noir.
+ *
+ * Lo que distingue a una pelicula en blanco y negro de otra es a que color responde y
+ * como reparte los tonos: con un filtro rojo el cielo se va a negro y con uno azul sale
+ * palido, y la MISMA escena da dos fotos distintas. Por eso aqui el estilo es una mezcla
+ * de canales mas una curva, y no un numero de contraste.
+ *
+ * Las escalas estan referidas a la receta anterior a #59 (blanco y negro neutro +
+ * contraste 0,35).
+ */
+object NoirStyle {
+    const val CLASSIC = "classic"
+    const val HARD = "hard"
+    const val RED = "red"
+    const val ORANGE = "orange"
+    const val GREEN = "green"
+    const val BLUE = "blue"
+    const val FLAT = "flat"
+    const val SILVER = "silver"
+
+    /** El de fabrica reproduce el render de la receta anterior a #59. */
+    const val DEFAULT = CLASSIC
+
+    val ids = listOf(CLASSIC, HARD, RED, ORANGE, GREEN, BLUE, FLAT, SILVER)
+
+    /**
+     * @param weights cuanto pesa cada canal al pasar a gris; suman uno.
+     * @param contrast escala del contraste de la receta.
+     * @param toe cuanto hunde las sombras la curva de la pelicula.
+     * @param shoulder cuanto frena las luces antes de llegar al blanco.
+     * @param wash tinte del lavado que trae este estilo de serie.
+     */
+    @Suppress("LongParameterList")
+    data class Spec(
+        val weights: FloatArray,
+        val contrast: Float,
+        val toe: Float,
+        val shoulder: Float,
+        val wash: Cast
+    ) {
+        override fun equals(other: Any?): Boolean =
+            other is Spec && weights.contentEquals(other.weights) &&
+                contrast == other.contrast && toe == other.toe &&
+                shoulder == other.shoulder && wash == other.wash
+
+        override fun hashCode(): Int = weights.contentHashCode() * 31 + contrast.hashCode()
+    }
+
+    /** Lavado neutro: solo levanta, sin virar. */
+    private val GREY_WASH = Cast(r = 1f, g = 1f, b = 1f)
+
+    @Suppress("MagicNumber")
+    fun spec(id: String): Spec = when (id) {
+        // Dura: mucho contraste y las sombras cerradas, de copia a grado alto.
+        HARD -> Spec(
+            weights = floatArrayOf(0.30f, 0.59f, 0.11f), contrast = 2.2f,
+            toe = 0.45f, shoulder = 0.12f, wash = GREY_WASH
+        )
+        // Filtro rojo: el cielo se va a negro y la piel se aclara.
+        RED -> Spec(
+            weights = floatArrayOf(0.72f, 0.26f, 0.02f), contrast = 1.3f,
+            toe = 0.2f, shoulder = 0.1f, wash = GREY_WASH
+        )
+        // Filtro naranja: el clasico de retrato, a medio camino del rojo.
+        ORANGE -> Spec(
+            weights = floatArrayOf(0.55f, 0.40f, 0.05f), contrast = 1.1f,
+            toe = 0.1f, shoulder = 0.15f, wash = Cast(r = 1.1f, g = 1f, b = 0.85f)
+        )
+        // Filtro verde: aclara el follaje y marca la piel.
+        GREEN -> Spec(
+            weights = floatArrayOf(0.22f, 0.65f, 0.13f), contrast = 1f,
+            toe = 0.05f, shoulder = 0.1f, wash = GREY_WASH
+        )
+        // Filtro azul: el cielo sale palido y la bruma se come el fondo, que es como se
+        // veian las peliculas ortocromaticas antiguas.
+        BLUE -> Spec(
+            weights = floatArrayOf(0.12f, 0.28f, 0.60f), contrast = 0.8f,
+            toe = 0f, shoulder = 0.25f, wash = Cast(r = 0.9f, g = 0.97f, b = 1.15f)
+        )
+        // Plana: poco contraste y mucho hombro, de negativo revelado flojo.
+        FLAT -> Spec(
+            weights = floatArrayOf(0.299f, 0.587f, 0.114f), contrast = 0.35f,
+            toe = 0f, shoulder = 0.28f, wash = GREY_WASH
+        )
+        // Plata: medios densos y luces largas, de copia virada al selenio.
+        SILVER -> Spec(
+            weights = floatArrayOf(0.33f, 0.52f, 0.15f), contrast = 1.5f,
+            toe = 0.3f, shoulder = 0.05f, wash = Cast(r = 0.95f, g = 0.98f, b = 1.1f)
+        )
+        // Clasico: la receta de siempre, gris neutro y nada de curva.
+        else -> Spec(
+            weights = floatArrayOf(0.299f, 0.587f, 0.114f), contrast = 1f,
+            toe = 0f, shoulder = 0f, wash = GREY_WASH
+        )
+    }
+
+    /** Contraste de la receta original a fuerza plena. */
+    const val BASE_CONTRAST = 0.35f
+}

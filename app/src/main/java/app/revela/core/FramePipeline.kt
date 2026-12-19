@@ -106,6 +106,9 @@ object FramePipeline {
                 is Edit.Bnw -> applyBnw(pixels, e.filter, e.brightness, e.contrast, e.grain, w, h)
                 is Edit.Details -> FrameMath.applyDetails(pixels, w, h, e.structure, e.sharpening)
                 is Edit.Drama -> FrameMath.applyDrama(pixels, w, h, e.strength, e.saturation, e.style)
+                is Edit.Noir -> FrameMath.applyNoir(
+                    pixels, w, h, e.strength, e.brightness, e.wash, e.grain, e.style
+                )
                 is Edit.Grunge -> FrameMath.applyGrunge(
                     pixels, w, h, e.strength, e.brightness, e.contrast,
                     e.texture, e.blur, e.seed, e.style

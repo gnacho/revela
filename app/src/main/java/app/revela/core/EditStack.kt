@@ -38,6 +38,7 @@ object Tool {
     const val GRAINY_FILM = "grainyFilm"
     const val RETROLUX = "retrolux"
     const val GRUNGE = "grunge"
+    const val NOIR = "noir"
 }
 
 /** Punto de control selectivo (coordenadas normalizadas al marco). */
@@ -166,6 +167,21 @@ sealed interface Edit {
     @SerialName("details")
     data class Details(val structure: Float = 0f, val sharpening: Float = 0f) : Edit {
         override val toolId: String get() = Tool.DETAILS
+    }
+
+    /**
+     * Noir (#59): pelicula en blanco y negro con su lavado.
+     */
+    @Serializable
+    @SerialName("noir")
+    data class Noir(
+        val strength: Float = 0f,    // 0..1
+        val brightness: Float = 0f,  // -1..1, en paradas
+        val wash: Float = 0f,        // 0..1
+        val grain: Float = 0f,       // 0..1
+        val style: String = NoirStyle.DEFAULT
+    ) : Edit {
+        override val toolId: String get() = Tool.NOIR
     }
 
     /**

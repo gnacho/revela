@@ -153,21 +153,19 @@ class NewToolsTest {
     }
 
     @Test
-    fun `preset noir es no-op a intensidad cero y bnw a plena`() {
-        assertTrue(Presets.Kind.NOIR.edits(0f).isEmpty())
-        val full = Presets.Kind.NOIR.edits(1f)
-        assertTrue(full.any { it is Edit.Bnw && it.filter == "neutral" })
-        assertTrue(full.any { it is Edit.Contrast && it.amount > 0.3f })
+    fun `preset retrato es no-op a intensidad cero`() {
+        assertTrue(Presets.Kind.PORTRAIT.edits(0f).isEmpty())
+        assertTrue(Presets.Kind.PORTRAIT.edits(1f).isNotEmpty())
     }
 
     @Test
-    fun `preset noir escala con la intensidad`() {
-        // Drama (#54), Vintage (#55), Pelicula granulada (#56), Retrolux (#57) y Grunge
-        // (#58) dejaron de ser recetas: ahora son capas propias, con su test aparte.
-        val half = Presets.Kind.NOIR.edits(0.5f)
-        assertTrue(half.any { it is Edit.Bnw })
-        val c = half.filterIsInstance<Edit.Contrast>().first()
-        assertTrue(c.amount > 0f, "el contraste tiene que escalar: ${c.amount}")
+    fun `preset retrato escala con la intensidad`() {
+        // Drama (#54), Vintage (#55), Pelicula granulada (#56), Retrolux (#57), Grunge
+        // (#58) y Noir (#59) dejaron de ser recetas: ahora son capas propias, con su
+        // test aparte. Retrato es la ultima que queda (#23).
+        val half = Presets.Kind.PORTRAIT.edits(0.5f)
+        val d = half.filterIsInstance<Edit.Details>().first()
+        assertEquals(-0.3f * 0.5f, d.structure, 1e-4f)
     }
 
     @Test
