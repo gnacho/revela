@@ -31,6 +31,7 @@ fun toolLabelRes(toolId: String): Int = when (toolId.substringBefore(':')) {
     Tool.DETAILS -> R.string.tool_details
     Tool.DRAMA -> R.string.tool_drama
     Tool.VINTAGE -> R.string.tool_vintage
+    Tool.GRAINY_FILM -> R.string.tool_grainy_film
     Tool.HDR -> R.string.tool_hdr
     Tool.GRAIN -> R.string.tool_grain
     Tool.GLOW -> R.string.tool_glow
@@ -64,7 +65,7 @@ enum class EditorTool(val id: String) {
     LENS_BLUR(Tool.LENS_BLUR),
     DRAMA(Tool.DRAMA),
     VINTAGE(Tool.VINTAGE),
-    GRAINY_FILM("grainyFilm"),
+    GRAINY_FILM(Tool.GRAINY_FILM),
     RETROLUX("retrolux"),
     GRUNGE("grunge"),
     NOIR("noir"),
@@ -82,7 +83,6 @@ enum class EditorTool(val id: String) {
 
 /** Receta de preset asociada a una herramienta (las que siguen siendo un atajo). */
 fun EditorTool.presetKind(): Presets.Kind? = when (this) {
-    EditorTool.GRAINY_FILM -> Presets.Kind.GRAINY_FILM
     EditorTool.RETROLUX -> Presets.Kind.RETROLUX
     EditorTool.GRUNGE -> Presets.Kind.GRUNGE
     EditorTool.NOIR -> Presets.Kind.NOIR
@@ -117,6 +117,19 @@ fun hdrStyleLabel(id: String): Int = when (id) {
     app.revela.core.HdrStyle.FINE -> R.string.hdr_fine
     app.revela.core.HdrStyle.STRONG -> R.string.hdr_strong
     else -> R.string.hdr_nature
+}
+
+/** Etiqueta de cada estilo de Pelicula granulada (#56). */
+@StringRes
+fun grainyFilmStyleLabel(id: String): Int = when (id) {
+    app.revela.core.GrainyFilmStyle.WARM -> R.string.film_warm
+    app.revela.core.GrainyFilmStyle.COOL -> R.string.film_cool
+    app.revela.core.GrainyFilmStyle.FADED -> R.string.film_faded
+    app.revela.core.GrainyFilmStyle.PUNCH -> R.string.film_punch
+    app.revela.core.GrainyFilmStyle.GREEN -> R.string.film_green
+    app.revela.core.GrainyFilmStyle.AMBER -> R.string.film_amber
+    app.revela.core.GrainyFilmStyle.PUSHED -> R.string.film_pushed
+    else -> R.string.film_classic
 }
 
 /** Etiqueta de cada estilo de Vintage (#55). */

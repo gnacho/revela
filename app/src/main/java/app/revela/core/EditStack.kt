@@ -35,6 +35,7 @@ object Tool {
     const val FRAME = "frame"
     const val DRAMA = "drama"
     const val VINTAGE = "vintage"
+    const val GRAINY_FILM = "grainyFilm"
 }
 
 /** Punto de control selectivo (coordenadas normalizadas al marco). */
@@ -163,6 +164,19 @@ sealed interface Edit {
     @SerialName("details")
     data class Details(val structure: Float = 0f, val sharpening: Float = 0f) : Edit {
         override val toolId: String get() = Tool.DETAILS
+    }
+
+    /**
+     * Pelicula granulada (#56): respuesta de emulsion + su grano.
+     */
+    @Serializable
+    @SerialName("grainyFilm")
+    data class GrainyFilm(
+        val strength: Float = 0f,   // 0..1
+        val grain: Float = GrainyFilmStyle.BASE_GRAIN, // 0..1, escalado por la fuerza
+        val style: String = GrainyFilmStyle.DEFAULT
+    ) : Edit {
+        override val toolId: String get() = Tool.GRAINY_FILM
     }
 
     /**
