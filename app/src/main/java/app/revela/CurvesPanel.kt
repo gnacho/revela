@@ -1,0 +1,187 @@
+package app.revela
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.revela.core.CurvePoint
+import app.revela.core.EffectiveAdjustments
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/** Curvas tonales: panel de canales y editor de puntos arrastrables (#17). */
+private var draggingIndex by mutableStateOf(-1)
+
+@Composable
+fun CurvesPanel(
+    current: List<CurvePoint>,
+    onChange: (List<CurvePoint>) -> Unit,
+    onCommit: (List<CurvePoint>) -> Unit,
+    onReset: () -> Unit
+) {
+    var points by remember { mutableStateOf(current) }
+    val currentRef = rememberUpdatedState(current)
+
+    LaunchedEffect(currentRef.value) {
+        points = currentRef.value
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Ui.panel)
+            .navigationBarsPadding()
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        CurveEditor(
+            points = points,
+            onChange = {
+                points = it
+                onChange(it)
+            }
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = {
+                val identity = EffectiveAdjustments.defaultCurvePoints()
+                points = identity
+                onChange(identity)
+            }) { Text(stringResource(R.string.reset)) }
+            Button(onClick = { onCommit(points) }) { Text(stringResource(R.string.apply)) }
+        }
+    }
+}
+
+@Composable
+fun CurveEditor(points: List<CurvePoint>, onChange: (List<CurvePoint>) -> Unit) {
+    val side = 280.dp
+    val pointsRef = rememberUpdatedState(points)
+    val onChangeRef = rememberUpdatedState(onChange)
+
+    Box(
+        modifier = Modifier
+            .width(side)
+            .height(side)
+            .background(Ui.panel)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { pos ->
+                        val s = size.width.toFloat()
+                        val np = CurvePoint(
+                            (pos.x / s).coerceIn(0f, 1f),
+                            (1f - pos.y / s).coerceIn(0f, 1f)
+                        )
+                        val pts = pointsRef.value
+                        if (pts.none { abs(it.x - np.x) < 0.04f && abs(it.y - np.y) < 0.08f }) {
+                            onChangeRef.value((pts + np).sortedBy { p -> p.x })
+                        }
+                    },
+                    onLongPress = { pos ->
+                        val s = size.width.toFloat()
+                        val np = CurvePoint(
+                            (pos.x / s).coerceIn(0f, 1f),
+                            (1f - pos.y / s).coerceIn(0f, 1f)
+                        )
+                        val pts = pointsRef.value
+                        val nearest = pts.withIndex().minByOrNull {
+                            abs(it.value.x - np.x) + abs(it.value.y - np.y)
+                        }
+                        if (nearest != null && nearest.index != 0 && nearest.index != pts.lastIndex &&
+                            abs(nearest.value.x - np.x) < 0.08f
+                        ) {
+                            onChangeRef.value(pts.toMutableList().apply { removeAt(nearest.index) })
+                        }
+                    }
+                )
+            }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { pos ->
+                        val s = size.width.toFloat()
+                        val np = CurvePoint(
+                            (pos.x / s).coerceIn(0f, 1f),
+                            (1f - pos.y / s).coerceIn(0f, 1f)
+                        )
+                        draggingIndex = pointsRef.value.withIndex().minByOrNull {
+                            abs(it.value.x - np.x) + abs(it.value.y - np.y)
+                        }?.index ?: -1
+                    },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        val i = draggingIndex
+                        val pts = pointsRef.value
+                        if (i != -1 && i < pts.size) {
+                            val s = size.width.toFloat()
+                            val moved = pts.toMutableList()
+                            val cur = moved[i]
+                            var nx = (cur.x + amount.x / s).coerceIn(0f, 1f)
+                            val ny = (cur.y - amount.y / s).coerceIn(0f, 1f)
+                            if (i == 0) nx = 0f
+                            if (i == pts.lastIndex) nx = 1f
+                            if (i > 0) nx = max(nx, moved[i - 1].x + 0.02f)
+                            if (i < pts.lastIndex) nx = min(nx, moved[i + 1].x - 0.02f)
+                            moved[i] = CurvePoint(nx, ny)
+                            onChangeRef.value(moved)
+                        }
+                    },
+                    onDragEnd = { draggingIndex = -1 },
+                    onDragCancel = { draggingIndex = -1 }
+                )
+            }
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val s = size.minDimension
+            for (f in listOf(0.25f, 0.5f, 0.75f)) {
+                drawLine(Ui.line, Offset(s * f, 0f), Offset(s * f, s))
+                drawLine(Ui.line, Offset(0f, s * f), Offset(s, s * f))
+            }
+            drawLine(Color(0xFF44444F), Offset(0f, s), Offset(s, 0f))
+            val lut = app.revela.core.CurveMath.lut(pointsRef.value)
+            val path = Path()
+            for (i in 0 until 256) {
+                val x = i / 255f * s
+                val y = (1f - lut[i]) * s
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, Color.White, style = Stroke(width = 3f, cap = StrokeCap.Round))
+            pointsRef.value.forEach { p ->
+                val center = Offset(p.x * s, (1f - p.y) * s)
+                drawCircle(Color.White, radius = 7f, center = center)
+                drawCircle(Color(0xFF7AA2FF), radius = 4f, center = center)
+            }
+        }
+    }
+}

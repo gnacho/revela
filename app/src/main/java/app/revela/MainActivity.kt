@@ -11,10 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -25,7 +23,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
@@ -50,60 +47,27 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.RotateLeft
 import androidx.compose.material.icons.filled.RotateRight
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.CenterFocusStrong
-import androidx.compose.material.icons.filled.Crop
-import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.ShowChart
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Vignette
 import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.FilterBAndW
 import androidx.compose.material.icons.filled.RotateRight
-import androidx.compose.material.icons.filled.Tonality
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.BlurOn
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Contrast
-import androidx.compose.material.icons.filled.CropFree
 import androidx.compose.material.icons.filled.Details
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.Flare
 import androidx.compose.material.icons.filled.Grain
-import androidx.compose.material.icons.filled.HdrStrong
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Texture
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
@@ -117,7 +81,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -148,26 +111,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.revela.core.ControlPoint
-import app.revela.core.CurvePoint
 import app.revela.core.Edit
 import app.revela.core.EditStack
-import app.revela.core.FrameMath
 import app.revela.core.GeometryModel
 import app.revela.core.Look
 import app.revela.core.Tool
@@ -175,7 +131,6 @@ import app.revela.render.BaseImage
 import app.revela.core.EffectiveAdjustments
 import app.revela.core.HiddenLayers
 import app.revela.core.LayerList
-import app.revela.render.ExportOptions
 import app.revela.render.ExportProcessor
 import app.revela.render.PreviewRender
 import app.revela.render.SessionIndexStore
@@ -183,13 +138,9 @@ import app.revela.render.SessionStore
 import app.revela.core.AutoLevels
 import app.revela.core.CustomStyle
 import app.revela.core.CustomStylesCodec
-import app.revela.core.WbParam
 import app.revela.core.WelcomeStore
-import app.revela.core.Presets
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -198,56 +149,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.core.net.toUri
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.CheckBox
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material.icons.filled.Transform
-import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Brush
-import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.BlurOn
-import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Brush
-import androidx.compose.material.icons.outlined.CenterFocusStrong
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Contrast
-import androidx.compose.material.icons.outlined.Crop
-import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Details
-import androidx.compose.material.icons.outlined.Face
-import androidx.compose.material.icons.outlined.FaceRetouchingNatural
-import androidx.compose.material.icons.outlined.Flare
-import androidx.compose.material.icons.outlined.HdrStrong
-import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.RotateRight
-import androidx.compose.material.icons.outlined.ShowChart
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material.icons.outlined.TextFields
-import androidx.compose.material.icons.outlined.Texture
-import androidx.compose.material.icons.outlined.Tonality
-import androidx.compose.material.icons.outlined.Transform
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Vignette
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.automirrored.outlined.Redo
-import androidx.compose.material.icons.outlined.FilterBAndW
 import androidx.compose.ui.graphics.asAndroidBitmap
 import java.io.ByteArrayOutputStream
 
@@ -266,233 +183,6 @@ fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
         if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null
     }
 }.getOrNull()
-
-/** Nombre legible de la herramienta que genero una capa (0 si no tiene mapeo). */
-@StringRes
-fun toolLabelRes(toolId: String): Int = when (toolId.substringBefore(':')) {
-    Tool.EXPOSURE, Tool.CONTRAST, Tool.SATURATION -> R.string.tool_tune
-    Tool.CURVES -> R.string.tool_curves
-    Tool.TONAL -> R.string.tool_tone
-    Tool.VIGNETTE -> R.string.tool_vignette
-    Tool.HEAL -> R.string.tool_heal
-    Tool.CROP -> R.string.tool_crop
-    Tool.PERSPECTIVE -> R.string.tool_perspective
-    Tool.EXPAND -> R.string.tool_expand
-    Tool.SELECTIVE -> R.string.tool_selective
-    Tool.BRUSH -> R.string.tool_brush
-    Tool.HEAD_POSE -> R.string.tool_head_pose
-    Tool.BNW -> R.string.tool_bnw
-    Tool.WHITE_BALANCE -> R.string.tool_white_balance
-    Tool.DETAILS -> R.string.tool_details
-    Tool.HDR -> R.string.tool_hdr
-    Tool.GRAIN -> R.string.tool_grain
-    Tool.GLOW -> R.string.tool_glow
-    Tool.LENS_BLUR -> R.string.tool_lens_blur
-    Tool.DOUBLE_EXPO -> R.string.tool_double_expo
-    Tool.TEXT -> R.string.tool_text
-    Tool.FRAME -> R.string.tool_frame
-    Tool.LOOK -> R.string.tool_looks
-    else -> 0
-}
-
-enum class EditorTool(val id: String) {
-    TUNE("tune"),
-    CURVES(Tool.CURVES),
-    TONE(Tool.TONAL),
-    VIGNETTE(Tool.VIGNETTE),
-    HEAL(Tool.HEAL),
-    CROP(Tool.CROP),
-    ROTATE("rotate"),
-    PERSPECTIVE(Tool.PERSPECTIVE),
-    EXPAND(Tool.EXPAND),
-    SELECTIVE(Tool.SELECTIVE),
-    BRUSH(Tool.BRUSH),
-    HEAD_POSE(Tool.HEAD_POSE),
-    BNW(Tool.BNW),
-    WB(Tool.WHITE_BALANCE),
-    DETAILS(Tool.DETAILS),
-    HDR(Tool.HDR),
-    GRAIN(Tool.GRAIN),
-    GLOW(Tool.GLOW),
-    LENS_BLUR(Tool.LENS_BLUR),
-    DRAMA("drama"),
-    VINTAGE("vintage"),
-    GRAINY_FILM("grainyFilm"),
-    RETROLUX("retrolux"),
-    GRUNGE("grunge"),
-    NOIR("noir"),
-    PORTRAIT("portrait"),
-    DOUBLE_EXPO(Tool.DOUBLE_EXPO),
-    TEXT(Tool.TEXT),
-    FRAME(Tool.FRAME),
-
-    /**
-     * Pintar la mascara de una capa ya aplicada (#21). No aparece en la rejilla ni en
-     * favoritos: se entra desde la hoja de capas, sobre una capa concreta.
-     */
-    MASK("mask")
-}
-
-/** Receta de preset asociada a una herramienta (solo las 7 de preset). */
-fun EditorTool.presetKind(): Presets.Kind? = when (this) {
-    EditorTool.DRAMA -> Presets.Kind.DRAMA
-    EditorTool.VINTAGE -> Presets.Kind.VINTAGE
-    EditorTool.GRAINY_FILM -> Presets.Kind.GRAINY_FILM
-    EditorTool.RETROLUX -> Presets.Kind.RETROLUX
-    EditorTool.GRUNGE -> Presets.Kind.GRUNGE
-    EditorTool.NOIR -> Presets.Kind.NOIR
-    EditorTool.PORTRAIT -> Presets.Kind.PORTRAIT
-    else -> null
-}
-
-/** Manijas visibles de Perspectiva segun el modo (8 puntos: 4 esquinas + 4 puntos medios de borde). */
-fun perspHandles(mode: String, c: app.revela.core.PerspectiveCorners): List<Pair<Float, Float>> = when (mode) {
-    "scale" -> listOf(
-        (c.tlX + c.trX) / 2f to minOf(c.tlY, c.trY),
-        maxOf(c.trX, c.brX) to (c.trY + c.brY) / 2f,
-        (c.blX + c.brX) / 2f to maxOf(c.blY, c.brY),
-        minOf(c.tlX, c.blX) to (c.tlY + c.blY) / 2f
-    )
-    "rotate" -> emptyList()
-    else -> listOf(c.tlX to c.tlY, c.trX to c.trY, c.brX to c.brY, c.blX to c.blY)
-}
-
-fun perspNearestHandle(mode: String, c: app.revela.core.PerspectiveCorners, u: Float, v: Float): Int {
-    val hs = perspHandles(mode, c)
-    var best = -1
-    var bd = 0.09f
-    hs.forEachIndexed { i, (hx, hy) ->
-        val d = abs(hx - u) + abs(hy - v)
-        if (d < bd) { bd = d; best = i }
-    }
-    return best
-}
-
-fun perspMoveHandle(
-    mode: String,
-    c: app.revela.core.PerspectiveCorners,
-    idx: Int,
-    u: Float,
-    v: Float
-): app.revela.core.PerspectiveCorners {
-    val cu = u.coerceIn(-0.2f, 1.2f)
-    val cv = v.coerceIn(-0.2f, 1.2f)
-    return when (mode) {
-        // scale: el punto medio mueve todo el borde perpendicularmente
-        "scale" -> when (idx) {
-            0 -> c.copy(tlY = cv, trY = cv)
-            1 -> c.copy(trX = cu, brX = cu)
-            2 -> c.copy(blY = cv, brY = cv)
-            3 -> c.copy(tlX = cu, blX = cu)
-            else -> c
-        }
-        // tilt: arrastrar una esquina mueve el borde al que pertenece (correccion de convergencia)
-        "tilt" -> when (idx) {
-            0 -> c.copy(tlY = cv, trY = cv)
-            1 -> c.copy(trX = cu, brX = cu)
-            2 -> c.copy(blY = cv, brY = cv)
-            3 -> c.copy(tlX = cu, blX = cu)
-            else -> c
-        }
-        else -> when (idx) {
-            0 -> c.copy(tlX = cu, tlY = cv)
-            1 -> c.copy(trX = cu, trY = cv)
-            2 -> c.copy(brX = cu, brY = cv)
-            3 -> c.copy(blX = cu, blY = cv)
-            else -> c
-        }
-    }
-}
-
-/** Pestañas inferiores disponibles. */
-enum class BottomTab { NONE, LOOKS, TOOLS }
-
-/** Pestañas inferiores estilo Snapseed: texto plano en mayúsculas, seleccionado en azul. */
-@Composable
-fun BottomTabs(
-    selected: BottomTab,
-    enabled: Boolean,
-    onSelect: (BottomTab) -> Unit,
-    onExport: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Ui.card)
-            .padding(vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        TabButton(
-            stringResource(R.string.tab_looks), selected == BottomTab.LOOKS, enabled, Modifier.weight(1f)
-        ) { onSelect(if (selected == BottomTab.LOOKS) BottomTab.NONE else BottomTab.LOOKS) }
-        TabButton(
-            stringResource(R.string.tab_tools), selected == BottomTab.TOOLS, enabled, Modifier.weight(1f)
-        ) { onSelect(if (selected == BottomTab.TOOLS) BottomTab.NONE else BottomTab.TOOLS) }
-        TabButton(stringResource(R.string.tab_export), false, enabled, Modifier.weight(1f)) { onExport() }
-    }
-}
-
-@Composable
-fun TabButton(
-    label: String,
-    selected: Boolean,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    // La etiqueta se autoencoge hasta caber en UNA linea (issue #3): en pantallas
-    // estrechas "HERRAMIENTAS" se partia en dos. La medida es exacta con
-    // TextMeasurer; si aun asi no cupiera, maxLines=1 la recorta en vez de partirla.
-    val textMeasurer = rememberTextMeasurer()
-    val weight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-    BoxWithConstraints(modifier = modifier) {
-        var fontSize = 14.sp
-        while (fontSize.value > 9f) {
-            val w = textMeasurer.measure(
-                text = label,
-                style = TextStyle(
-                    fontSize = fontSize,
-                    fontWeight = weight,
-                    letterSpacing = 1.sp
-                )
-            ).size.width
-            if (w <= constraints.maxWidth) break
-            fontSize = (fontSize.value - 0.5f).sp
-        }
-        Text(
-            label,
-            color = when {
-                !enabled -> Ui.line
-                selected -> Ui.accent
-                else -> Ui.textDim
-            },
-            fontSize = fontSize,
-            fontWeight = weight,
-            letterSpacing = 1.sp,
-            maxLines = 1,
-            softWrap = false,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(6.dp))
-                .clickable(enabled = enabled, onClick = onClick)
-                .padding(vertical = 4.dp)
-        )
-    }
-}
-
-/** Parametros de la herramienta Ajustar (gesto vertical para elegir, horizontal para valor). */
-enum class TuneParam(val toolId: String, val wbParam: WbParam, @StringRes val labelRes: Int) {
-    EXPOSURE(Tool.EXPOSURE, WbParam.TEMPERATURE, R.string.exposure),
-    CONTRAST(Tool.CONTRAST, WbParam.TEMPERATURE, R.string.contrast),
-    SATURATION(Tool.SATURATION, WbParam.TEMPERATURE, R.string.saturation),
-    TEMPERATURE(Tool.WHITE_BALANCE, WbParam.TEMPERATURE, R.string.temperature),
-    TINT(Tool.WHITE_BALANCE, WbParam.TINT, R.string.tint)
-}
-
-enum class SelParam(@StringRes val labelRes: Int) {
-    BRIGHTNESS(R.string.brightness), CONTRAST(R.string.contrast), SATURATION(R.string.saturation)
-}
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
@@ -755,10 +445,8 @@ fun EditorScreen(
     }
     var customThumbs by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
     var showStyleNameDialog by remember { mutableStateOf(false) }
-    var styleName by remember { mutableStateOf("") }
     var deleteStyle by remember { mutableStateOf<CustomStyle?>(null) }
     var manageStyle by remember { mutableStateOf<CustomStyle?>(null) }
-    var manageName by remember { mutableStateOf("") }
     var selectedCustomId by remember { mutableStateOf<String?>(null) }
 
     // Barra de favoritos (ids de herramienta, persistidos)
@@ -3149,12 +2837,8 @@ fun EditorScreen(
                             }
                         },
                         onDeleteCustom = { deleteStyle = it },
-                        onManageCustom = {
-                            manageStyle = it
-                            manageName = it.name
-                        },
+                        onManageCustom = { manageStyle = it },
                         onSaveNew = {
-                            styleName = ""
                             showStyleNameDialog = true
                         }
                     )
@@ -3452,309 +3136,98 @@ fun EditorScreen(
     }
 
     if (showRevertConfirm) {
-        AlertDialog(
-            onDismissRequest = { showRevertConfirm = false },
-            title = { Text(stringResource(R.string.revert_all)) },
-            text = { Text(stringResource(R.string.revert_all_message)) },
-            confirmButton = {
-                Button(onClick = {
-                    stack = EditStack()
-                    geometry = GeometryModel()
-                    stackVersion++
-                    persistSession()
-                    showRevertConfirm = false
-                }) { Text(stringResource(R.string.revert)) }
+        RevertAllDialog(
+            onConfirm = {
+                stack = EditStack()
+                geometry = GeometryModel()
+                stackVersion++
+                persistSession()
+                showRevertConfirm = false
             },
-            dismissButton = {
-                OutlinedButton(onClick = { showRevertConfirm = false }) { Text(stringResource(R.string.cancel)) }
-            }
+            onDismiss = { showRevertConfirm = false }
         )
     }
 
     if (showStyleNameDialog) {
-        AlertDialog(
-            onDismissRequest = { showStyleNameDialog = false },
-            title = { Text(stringResource(R.string.save_style)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.save_style_message))
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = styleName,
-                        onValueChange = { styleName = it },
-                        label = { Text(stringResource(R.string.name)) },
-                        singleLine = true
+        StyleNameDialog(
+            onSave = { name ->
+                if (name.isNotEmpty()) {
+                    val cs = CustomStyle(
+                        id = "c" + System.currentTimeMillis(),
+                        name = name,
+                        editsJson = stack.toJson()
                     )
+                    customStyles = customStyles + cs
+                    app.revela.render.CustomStylesStore.save(context, customStyles)
+                    selectedCustomId = cs.id
                 }
+                showStyleNameDialog = false
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val name = styleName.trim()
-                        if (name.isNotEmpty()) {
-                            val cs = CustomStyle(
-                                id = "c" + System.currentTimeMillis(),
-                                name = name,
-                                editsJson = stack.toJson()
-                            )
-                            customStyles = customStyles + cs
-                            app.revela.render.CustomStylesStore.save(context, customStyles)
-                            selectedCustomId = cs.id
-                        }
-                        showStyleNameDialog = false
-                    },
-                    enabled = styleName.isNotBlank()
-                ) { Text(stringResource(R.string.save)) }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { showStyleNameDialog = false }) { Text(stringResource(R.string.cancel)) }
-            }
+            onDismiss = { showStyleNameDialog = false }
         )
     }
 
     // Detalles de la imagen: dimensiones + EXIF basico de la foto original
     if (showImageDetails) {
-        var details by remember { mutableStateOf(resources.getString(R.string.reading)) }
-        LaunchedEffect(sourceUri) {
-            val u = sourceUri
-            details = if (u == null) {
-                resources.getString(R.string.no_image_open)
-            } else {
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        val resolver = context.contentResolver
-                        val sb = StringBuilder()
-                        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        resolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
-                        if (bounds.outWidth > 0) {
-                            sb.append(resources.getString(R.string.dimensions, bounds.outWidth, bounds.outHeight))
-                        }
-                        resolver.openInputStream(u)?.use { input ->
-                            val exif = androidx.exifinterface.media.ExifInterface(input)
-                            fun tag(label: String, t: String) {
-                                exif.getAttribute(t)?.let { sb.append("$label: $it\n") }
-                            }
-                            tag(resources.getString(R.string.exif_capture_date), androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL)
-                            tag(resources.getString(R.string.exif_camera), androidx.exifinterface.media.ExifInterface.TAG_MAKE)
-                            tag(resources.getString(R.string.exif_model), androidx.exifinterface.media.ExifInterface.TAG_MODEL)
-                            tag(resources.getString(R.string.exif_aperture), androidx.exifinterface.media.ExifInterface.TAG_F_NUMBER)
-                            tag(resources.getString(R.string.exif_exposure), androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_TIME)
-                            tag(resources.getString(R.string.exif_iso), androidx.exifinterface.media.ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY)
-                            tag(resources.getString(R.string.exif_focal), androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH)
-                        }
-                        if (sb.isEmpty()) resources.getString(R.string.no_metadata) else sb.toString().trim()
-                    }.getOrDefault(resources.getString(R.string.metadata_error))
-                }
-            }
-        }
-        AlertDialog(
-            onDismissRequest = { showImageDetails = false },
-            title = { Text(stringResource(R.string.image_details)) },
-            text = { Text(details) },
-            confirmButton = {
-                TextButton(onClick = { showImageDetails = false }) { Text(stringResource(R.string.close)) }
-            }
-        )
+        ImageDetailsDialog(uri = sourceUri, onDismiss = { showImageDetails = false })
     }
 
     // Configuracion: formato y calidad de export por defecto
     if (showSettings) {
-        var cfgPng by remember { mutableStateOf(appSettings.exportPng) }
-        var cfgQuality by remember { mutableIntStateOf(appSettings.exportQuality) }
-        var cfgLang by remember { mutableStateOf(appSettings.language) }
-        val sysDarkNow = androidx.compose.foundation.isSystemInDarkTheme()
-        var cfgTheme by remember { mutableStateOf(appSettings.theme) }
-        AlertDialog(
-            onDismissRequest = { showSettings = false },
-            title = { Text(stringResource(R.string.settings)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.default_export), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !cfgPng, onClick = { cfgPng = false }, label = { Text(stringResource(R.string.format_jpeg)) })
-                        FilterChip(selected = cfgPng, onClick = { cfgPng = true }, label = { Text(stringResource(R.string.format_png)) })
-                    }
-                    if (!cfgPng) {
-                        Text(stringResource(R.string.quality, cfgQuality), fontSize = 13.sp)
-                        Slider(
-                            value = cfgQuality.toFloat(),
-                            onValueChange = { cfgQuality = it.toInt() },
-                            valueRange = 60f..100f
-                        )
-                    }
-                    Text(
-                        stringResource(R.string.export_saved_hint),
-                        fontSize = 12.sp,
-                        color = Ui.textDim
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.theme), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = cfgTheme == "system",
-                            onClick = { cfgTheme = "system" },
-                            label = { Text(stringResource(R.string.system)) }
-                        )
-                        FilterChip(
-                            selected = cfgTheme == "light",
-                            onClick = { cfgTheme = "light" },
-                            label = { Text(stringResource(R.string.theme_light)) }
-                        )
-                        FilterChip(
-                            selected = cfgTheme == "dark",
-                            onClick = { cfgTheme = "dark" },
-                            label = { Text(stringResource(R.string.theme_dark)) }
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.language), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = cfgLang == "system",
-                            onClick = { cfgLang = "system" },
-                            label = { Text(stringResource(R.string.system)) }
-                        )
-                        FilterChip(
-                            selected = cfgLang == "es",
-                            onClick = { cfgLang = "es" },
-                            label = { Text(stringResource(R.string.spanish)) }
-                        )
-                        FilterChip(
-                            selected = cfgLang == "en",
-                            onClick = { cfgLang = "en" },
-                            label = { Text(stringResource(R.string.english)) }
-                        )
-                    }
-                }
+        SettingsDialog(
+            settings = appSettings,
+            onSave = { updated, systemDark ->
+                val langChanged = updated.language != appSettings.language
+                val themeChanged = updated.theme != appSettings.theme
+                appSettings = updated
+                app.revela.core.SettingsStore.save(context.filesDir, appSettings)
+                Ui.setDark(app.revela.core.ThemeMode.isDark(updated.theme, systemDark))
+                showSettings = false
+                if (langChanged || themeChanged) (context as? android.app.Activity)?.recreate()
             },
-            confirmButton = {
-                Button(onClick = {
-                    val langChanged = cfgLang != appSettings.language
-                    val themeChanged = cfgTheme != appSettings.theme
-                    appSettings = appSettings.copy(
-                        exportPng = cfgPng, exportQuality = cfgQuality,
-                        language = cfgLang, theme = cfgTheme
-                    )
-                    app.revela.core.SettingsStore.save(context.filesDir, appSettings)
-                    Ui.setDark(app.revela.core.ThemeMode.isDark(cfgTheme, sysDarkNow))
-                    showSettings = false
-                    if (langChanged || themeChanged) (context as? android.app.Activity)?.recreate()
-                }) { Text(stringResource(R.string.save)) }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { showSettings = false }) { Text(stringResource(R.string.cancel)) }
-            }
+            onDismiss = { showSettings = false }
         )
     }
 
     // Editor de la barra de favoritos: lista completa con marcas
     if (showFavEditor) {
-        AlertDialog(
-            onDismissRequest = { showFavEditor = false },
-            title = { Text(stringResource(R.string.toolbar)) },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = 4.dp)
-                ) {
-                    Text(
-                        stringResource(R.string.favorites_editor_hint),
-                        fontSize = 13.sp,
-                        color = Ui.textDim
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    toolCatalog().forEach { (tool, icon, label) ->
-                        val labelText = stringResource(label)
-                        val fav = tool.id in favorites
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { toggleFavorite(tool.id) }
-                                .padding(vertical = 6.dp)
-                        ) {
-                            Icon(
-                                icon, labelText,
-                                tint = if (fav) Ui.accent else Ui.line,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                labelText,
-                                fontSize = 14.sp,
-                                color = if (fav) Ui.text else Ui.textDim,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(
-                                if (fav) Icons.Filled.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
-                                contentDescription = if (fav) stringResource(R.string.remove) else stringResource(R.string.add),
-                                tint = if (fav) Ui.accent else Ui.line,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showFavEditor = false }) { Text(stringResource(R.string.done)) }
-            }
+        FavoritesEditorDialog(
+            favorites = favorites,
+            onToggle = { toggleFavorite(it) },
+            onDismiss = { showFavEditor = false }
         )
     }
 
     if (showNote) {
-        AlertDialog(
-            onDismissRequest = { showNote = false },
-            title = { Text(stringResource(R.string.note_title)) },
-            text = {
-                OutlinedTextField(
-                    value = noteText,
-                    onValueChange = { noteText = it },
-                    placeholder = { Text(stringResource(R.string.note_hint)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 3
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val u = sourceUri
-                    val ok = if (u == null) false else {
-                        // La sesion puede no existir aun si la foto no tiene ediciones: crearla antes de la nota
-                        persistSession()
-                        SessionIndexStore.setNote(
-                            context.filesDir,
-                            SessionIndexStore.idFor(u.toString()),
-                            noteText.trim()
-                        )
-                    }
-                    Toast.makeText(
-                        context,
-                        resources.getString(if (ok) R.string.note_saved else R.string.note_error),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    // La nota se escribe en el indice fuera del estado de Compose: avisar a la
-                    // biblioteca para que recalcule filtros y "Con nota" al volver.
-                    if (ok) onChanged()
-                    showNote = false
-                }) { Text(stringResource(R.string.note_save)) }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { showNote = false }) {
-                    Text(stringResource(R.string.cancel))
+        NoteDialog(
+            initial = noteText,
+            onSave = { text ->
+                val u = sourceUri
+                val ok = if (u == null) false else {
+                    // La sesion puede no existir aun si la foto no tiene ediciones: crearla antes de la nota
+                    persistSession()
+                    SessionIndexStore.setNote(
+                        context.filesDir,
+                        SessionIndexStore.idFor(u.toString()),
+                        text
+                    )
                 }
-            }
+                Toast.makeText(
+                    context,
+                    resources.getString(if (ok) R.string.note_saved else R.string.note_error),
+                    Toast.LENGTH_SHORT
+                ).show()
+                // La nota se escribe en el indice fuera del estado de Compose: avisar a la
+                // biblioteca para que recalcule filtros y "Con nota" al volver.
+                if (ok) onChanged()
+                showNote = false
+            },
+            onDismiss = { showNote = false }
         )
     }
 
     showTip?.let { tip ->
-        AlertDialog(
-            onDismissRequest = { showTip = null },
-            title = { Text(stringResource(R.string.tool_tip)) },
-            text = { Text(tip) },
-            confirmButton = {
-                TextButton(onClick = { showTip = null }) { Text(stringResource(R.string.done)) }
-            }
-        )
+        TipDialog(tip = tip, onDismiss = { showTip = null })
     }
 
     if (showLayers) {
@@ -3816,113 +3289,49 @@ fun EditorScreen(
     }
 
     if (showDeleteOriginal) {
-        AlertDialog(
-            onDismissRequest = { showDeleteOriginal = false },
-            title = { Text(stringResource(R.string.delete_original)) },
-            text = { Text(stringResource(R.string.delete_original_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteOriginal = false
-                    deleteOriginalPhoto()
-                }) { Text(stringResource(R.string.delete), color = Color(0xFFD32F2F)) }
+        DeleteOriginalDialog(
+            onConfirm = {
+                showDeleteOriginal = false
+                deleteOriginalPhoto()
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteOriginal = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
+            onDismiss = { showDeleteOriginal = false }
         )
     }
 
     if (showAbout) {
-        AlertDialog(
-            onDismissRequest = { showAbout = false },
-            title = { Text(stringResource(R.string.app_name)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.about_description), fontSize = 14.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Text(stringResource(R.string.version_label, app.revela.BuildConfig.VERSION_NAME), fontSize = 13.sp, color = Ui.textDim)
-                    Text(stringResource(R.string.license_label), fontSize = 13.sp, color = Ui.textDim)
-                    Text(stringResource(R.string.project_url), fontSize = 13.sp, color = Ui.textDim)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAbout = false }) { Text(stringResource(R.string.close)) }
-            }
-        )
+        AboutDialog(onDismiss = { showAbout = false })
     }
 
     deleteStyle?.let { cs ->
-        AlertDialog(
-            onDismissRequest = { deleteStyle = null },
-            title = { Text(stringResource(R.string.delete_style)) },
-            text = { Text(stringResource(R.string.delete_style_message, cs.name)) },
-            confirmButton = {
-                Button(onClick = {
-                    customStyles = customStyles.filterNot { it.id == cs.id }
-                    app.revela.render.CustomStylesStore.save(context, customStyles)
-                    if (selectedCustomId == cs.id) selectedCustomId = null
-                    deleteStyle = null
-                }) { Text(stringResource(R.string.delete)) }
+        DeleteStyleDialog(
+            style = cs,
+            onConfirm = {
+                customStyles = customStyles.filterNot { it.id == cs.id }
+                app.revela.render.CustomStylesStore.save(context, customStyles)
+                if (selectedCustomId == cs.id) selectedCustomId = null
+                deleteStyle = null
             },
-            dismissButton = {
-                OutlinedButton(onClick = { deleteStyle = null }) { Text(stringResource(R.string.cancel)) }
-            }
+            onDismiss = { deleteStyle = null }
         )
     }
 
     manageStyle?.let { cs ->
-        val idx = customStyles.indexOfFirst { it.id == cs.id }
-        AlertDialog(
-            onDismissRequest = { manageStyle = null },
-            title = { Text(stringResource(R.string.manage_style)) },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = manageName,
-                        onValueChange = { manageName = it },
-                        label = { Text(stringResource(R.string.style_name)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                customStyles = CustomStylesCodec.move(customStyles, cs.id, -1)
-                                app.revela.render.CustomStylesStore.save(context, customStyles)
-                                manageStyle = customStyles.firstOrNull { it.id == cs.id }
-                            },
-                            enabled = idx > 0
-                        ) { Text(stringResource(R.string.move_left)) }
-                        OutlinedButton(
-                            onClick = {
-                                customStyles = CustomStylesCodec.move(customStyles, cs.id, 1)
-                                app.revela.render.CustomStylesStore.save(context, customStyles)
-                                manageStyle = customStyles.firstOrNull { it.id == cs.id }
-                            },
-                            enabled = idx in 0 until customStyles.lastIndex
-                        ) { Text(stringResource(R.string.move_right)) }
-                    }
+        ManageStyleDialog(
+            style = cs,
+            styles = customStyles,
+            onMove = { dir ->
+                customStyles = CustomStylesCodec.move(customStyles, cs.id, dir)
+                app.revela.render.CustomStylesStore.save(context, customStyles)
+                manageStyle = customStyles.firstOrNull { it.id == cs.id }
+            },
+            onRename = { name ->
+                if (!CustomStylesCodec.nameTaken(customStyles, name, cs.id)) {
+                    customStyles = CustomStylesCodec.rename(customStyles, cs.id, name)
+                    app.revela.render.CustomStylesStore.save(context, customStyles)
                 }
+                manageStyle = null
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (!CustomStylesCodec.nameTaken(customStyles, manageName, cs.id)) {
-                            customStyles = CustomStylesCodec.rename(customStyles, cs.id, manageName)
-                            app.revela.render.CustomStylesStore.save(context, customStyles)
-                        }
-                        manageStyle = null
-                    },
-                    enabled = manageName.isNotBlank() &&
-                        !CustomStylesCodec.nameTaken(customStyles, manageName, cs.id)
-                ) { Text(stringResource(R.string.save)) }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { manageStyle = null }) { Text(stringResource(R.string.cancel)) }
-            }
+            onDismiss = { manageStyle = null }
         )
     }
 
@@ -3962,985 +3371,5 @@ fun EditorScreen(
             }
         )
     }
-    }
-}
-
-/** Factor de escala para que el contenido girado cubra siempre la ventana (formula exacta de cover). */
-fun coverScale(angleDeg: Float, contentAspect: Float): Float {
-    val rad = Math.toRadians(angleDeg.toDouble())
-    val c = abs(cos(rad)).toFloat()
-    val s = abs(sin(rad)).toFloat()
-    val w = contentAspect
-    val h = 1f
-    return max((w * c + h * s) / w, (w * s + h * c) / h)
-}
-
-@Composable
-fun CurvesPanel(
-    current: List<CurvePoint>,
-    onChange: (List<CurvePoint>) -> Unit,
-    onCommit: (List<CurvePoint>) -> Unit,
-    onReset: () -> Unit
-) {
-    var points by remember { mutableStateOf(current) }
-    val currentRef = rememberUpdatedState(current)
-
-    LaunchedEffect(currentRef.value) {
-        points = currentRef.value
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Ui.panel)
-            .navigationBarsPadding()
-            .padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        CurveEditor(
-            points = points,
-            onChange = {
-                points = it
-                onChange(it)
-            }
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = {
-                val identity = EffectiveAdjustments.defaultCurvePoints()
-                points = identity
-                onChange(identity)
-            }) { Text(stringResource(R.string.reset)) }
-            Button(onClick = { onCommit(points) }) { Text(stringResource(R.string.apply)) }
-        }
-    }
-}
-
-@Composable
-fun CurveEditor(points: List<CurvePoint>, onChange: (List<CurvePoint>) -> Unit) {
-    val side = 280.dp
-    val pointsRef = rememberUpdatedState(points)
-    val onChangeRef = rememberUpdatedState(onChange)
-
-    Box(
-        modifier = Modifier
-            .width(side)
-            .height(side)
-            .background(Ui.panel)
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = { pos ->
-                        val s = size.width.toFloat()
-                        val np = CurvePoint(
-                            (pos.x / s).coerceIn(0f, 1f),
-                            (1f - pos.y / s).coerceIn(0f, 1f)
-                        )
-                        val pts = pointsRef.value
-                        if (pts.none { abs(it.x - np.x) < 0.04f && abs(it.y - np.y) < 0.08f }) {
-                            onChangeRef.value((pts + np).sortedBy { p -> p.x })
-                        }
-                    },
-                    onLongPress = { pos ->
-                        val s = size.width.toFloat()
-                        val np = CurvePoint(
-                            (pos.x / s).coerceIn(0f, 1f),
-                            (1f - pos.y / s).coerceIn(0f, 1f)
-                        )
-                        val pts = pointsRef.value
-                        val nearest = pts.withIndex().minByOrNull {
-                            abs(it.value.x - np.x) + abs(it.value.y - np.y)
-                        }
-                        if (nearest != null && nearest.index != 0 && nearest.index != pts.lastIndex &&
-                            abs(nearest.value.x - np.x) < 0.08f
-                        ) {
-                            onChangeRef.value(pts.toMutableList().apply { removeAt(nearest.index) })
-                        }
-                    }
-                )
-            }
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { pos ->
-                        val s = size.width.toFloat()
-                        val np = CurvePoint(
-                            (pos.x / s).coerceIn(0f, 1f),
-                            (1f - pos.y / s).coerceIn(0f, 1f)
-                        )
-                        draggingIndex = pointsRef.value.withIndex().minByOrNull {
-                            abs(it.value.x - np.x) + abs(it.value.y - np.y)
-                        }?.index ?: -1
-                    },
-                    onDrag = { change, amount ->
-                        change.consume()
-                        val i = draggingIndex
-                        val pts = pointsRef.value
-                        if (i != -1 && i < pts.size) {
-                            val s = size.width.toFloat()
-                            val moved = pts.toMutableList()
-                            val cur = moved[i]
-                            var nx = (cur.x + amount.x / s).coerceIn(0f, 1f)
-                            val ny = (cur.y - amount.y / s).coerceIn(0f, 1f)
-                            if (i == 0) nx = 0f
-                            if (i == pts.lastIndex) nx = 1f
-                            if (i > 0) nx = max(nx, moved[i - 1].x + 0.02f)
-                            if (i < pts.lastIndex) nx = min(nx, moved[i + 1].x - 0.02f)
-                            moved[i] = CurvePoint(nx, ny)
-                            onChangeRef.value(moved)
-                        }
-                    },
-                    onDragEnd = { draggingIndex = -1 },
-                    onDragCancel = { draggingIndex = -1 }
-                )
-            }
-    ) {
-        Canvas(Modifier.matchParentSize()) {
-            val s = size.minDimension
-            for (f in listOf(0.25f, 0.5f, 0.75f)) {
-                drawLine(Ui.line, Offset(s * f, 0f), Offset(s * f, s))
-                drawLine(Ui.line, Offset(0f, s * f), Offset(s, s * f))
-            }
-            drawLine(Color(0xFF44444F), Offset(0f, s), Offset(s, 0f))
-            val lut = app.revela.core.CurveMath.lut(pointsRef.value)
-            val path = Path()
-            for (i in 0 until 256) {
-                val x = i / 255f * s
-                val y = (1f - lut[i]) * s
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            drawPath(path, Color.White, style = Stroke(width = 3f, cap = StrokeCap.Round))
-            pointsRef.value.forEach { p ->
-                val center = Offset(p.x * s, (1f - p.y) * s)
-                drawCircle(Color.White, radius = 7f, center = center)
-                drawCircle(Color(0xFF7AA2FF), radius = 4f, center = center)
-            }
-        }
-    }
-}
-
-private var draggingIndex by mutableStateOf(-1)
-
-@Composable
-fun CropPanel(
-    geometry: GeometryModel,
-    frameAspect: Float,
-    drawMode: Boolean,
-    onDrawModeChange: (Boolean) -> Unit,
-    onChange: (GeometryModel) -> Unit,
-    onCommit: () -> Unit,
-    onCancel: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Ui.panel)
-            .navigationBarsPadding()
-            .padding(12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-        ) {
-            FilterChip(
-                selected = !drawMode,
-                onClick = { onDrawModeChange(false) },
-                label = { Text(stringResource(R.string.adjust_box), fontSize = 12.sp) }
-            )
-            FilterChip(
-                selected = drawMode,
-                onClick = { onDrawModeChange(true) },
-                label = { Text(stringResource(R.string.draw_selection), fontSize = 12.sp) }
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
-        ) {
-            listOf(
-                stringResource(R.string.free) to null,
-                "1:1" to 1f,
-                "4:3" to 4f / 3f,
-                "3:4" to 3f / 4f,
-                "16:9" to 16f / 9f,
-                "9:16" to 9f / 16f
-            ).forEach { (label, ratio) ->
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        if (ratio == null) {
-                            onChange(
-                                geometry.copy(
-                                    cropLeft = 0f, cropTop = 0f, cropRight = 1f, cropBottom = 1f
-                                )
-                            )
-                        } else {
-                            onChange(centeredRatioRect(geometry, ratio, frameAspect))
-                        }
-                    },
-                    label = { Text(label, fontSize = 12.sp) }
-                )
-            }
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = {
-                onChange(
-                    geometry.copy(
-                        quarterTurns = geometry.quarterTurns - 1,
-                        straightenDeg = 0f,
-                        cropLeft = 0f, cropTop = 0f, cropRight = 1f, cropBottom = 1f
-                    )
-                )
-            }) { Icon(Icons.Filled.RotateLeft, stringResource(R.string.rotate_left), tint = Ui.icon) }
-            IconButton(onClick = {
-                onChange(
-                    geometry.copy(
-                        quarterTurns = geometry.quarterTurns + 1,
-                        straightenDeg = 0f,
-                        cropLeft = 0f, cropTop = 0f, cropRight = 1f, cropBottom = 1f
-                    )
-                )
-            }) { Icon(Icons.Filled.RotateRight, stringResource(R.string.rotate_right), tint = Ui.icon) }
-            IconButton(onClick = { onChange(GeometryModel()) }) {
-                Icon(Icons.Filled.RestartAlt, stringResource(R.string.reset_geometry), tint = Ui.icon)
-            }
-            Button(onClick = onCommit) { Text(stringResource(R.string.ok)) }
-            Spacer(Modifier.width(6.dp))
-            OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(stringResource(R.string.straighten), color = Ui.text, fontSize = 13.sp)
-            Slider(
-                value = geometry.straightenDeg,
-                onValueChange = { onChange(geometry.copy(straightenDeg = it)) },
-                valueRange = -45f..45f,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 8.dp)
-            )
-        }
-    }
-}
-
-private fun centeredRatioRect(
-    g: GeometryModel,
-    ratio: Float,
-    frameAspect: Float
-): GeometryModel {
-    val cx = (g.cropLeft + g.cropRight) / 2f
-    val cy = (g.cropTop + g.cropBottom) / 2f
-    val target = ratio / frameAspect
-    var w: Float
-    var h: Float
-    if (target >= 1f) {
-        w = 1f
-        h = 1f / target
-    } else {
-        h = 1f
-        w = target
-    }
-    val left = (cx - w / 2f).coerceIn(0f, 1f - w)
-    val top = (cy - h / 2f).coerceIn(0f, 1f - h)
-    return g.copy(cropLeft = left, cropTop = top, cropRight = left + w, cropBottom = top + h)
-}
-
-private enum class Handle {
-    TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, LEFT, RIGHT, TOP, BOTTOM
-}
-
-private enum class CropMode { NONE, RESIZE, MOVE, DRAW }
-
-@Composable
-fun CropOverlay(
-    modifier: Modifier = Modifier,
-    geometry: GeometryModel,
-    frameAspect: Float,
-    drawMode: Boolean,
-    onGeometry: (GeometryModel) -> Unit
-) {
-    var viewport by remember { mutableStateOf(IntSize.Zero) }
-    val geometryRef = rememberUpdatedState(geometry)
-    val onGeometryRef = rememberUpdatedState(onGeometry)
-    val drawModeRef = rememberUpdatedState(drawMode)
-    var handle by remember { mutableStateOf<Handle?>(null) }
-    var mode by remember { mutableStateOf(CropMode.NONE) }
-    var moveOffset by remember { mutableStateOf(Offset.Zero) }
-    var drawStart by remember { mutableStateOf(Offset.Zero) }
-    val handlePx = with(LocalDensity.current) { 18.dp.toPx() }
-
-    Box(
-        modifier = modifier
-            .onSizeChanged { viewport = it }
-            .pointerInput(frameAspect) {
-                if (viewport.width == 0 || viewport.height == 0) return@pointerInput
-                detectDragGestures(
-                    onDragStart = { pos ->
-                        val g = geometryRef.value
-                        val w = viewport.width.toFloat()
-                        val h = viewport.height.toFloat()
-                        if (drawModeRef.value) {
-                            mode = CropMode.DRAW
-                            drawStart = pos
-                            handle = null
-                        } else {
-                            val h0 = hitHandle(pos, g, w, h, handlePx)
-                            when {
-                                h0 != null -> {
-                                    handle = h0
-                                    mode = CropMode.RESIZE
-                                }
-                                pos.x in g.cropLeft * w..g.cropRight * w &&
-                                    pos.y in g.cropTop * h..g.cropBottom * h -> {
-                                    mode = CropMode.MOVE
-                                    moveOffset = Offset(
-                                        pos.x - g.cropLeft * w,
-                                        pos.y - g.cropTop * h
-                                    )
-                                }
-                                else -> {
-                                    mode = CropMode.DRAW
-                                    drawStart = pos
-                                }
-                            }
-                        }
-                    },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        val g = geometryRef.value
-                        val w = viewport.width.toFloat()
-                        val h = viewport.height.toFloat()
-                        val minSize = 0.08f
-                        when (mode) {
-                            CropMode.RESIZE -> {
-                                val dx = change.position.x / w
-                                val dy = change.position.y / h
-                                var l = g.cropLeft
-                                var t = g.cropTop
-                                var r = g.cropRight
-                                var b = g.cropBottom
-                                when (handle) {
-                                    Handle.TOP_LEFT -> {
-                                        l = dx.coerceIn(0f, r - minSize)
-                                        t = dy.coerceIn(0f, b - minSize)
-                                    }
-                                    Handle.TOP_RIGHT -> {
-                                        r = dx.coerceIn(l + minSize, 1f)
-                                        t = dy.coerceIn(0f, b - minSize)
-                                    }
-                                    Handle.BOTTOM_LEFT -> {
-                                        l = dx.coerceIn(0f, r - minSize)
-                                        b = dy.coerceIn(t + minSize, 1f)
-                                    }
-                                    Handle.BOTTOM_RIGHT -> {
-                                        r = dx.coerceIn(l + minSize, 1f)
-                                        b = dy.coerceIn(t + minSize, 1f)
-                                    }
-                                    Handle.LEFT -> l = dx.coerceIn(0f, r - minSize)
-                                    Handle.RIGHT -> r = dx.coerceIn(l + minSize, 1f)
-                                    Handle.TOP -> t = dy.coerceIn(0f, b - minSize)
-                                    Handle.BOTTOM -> b = dy.coerceIn(t + minSize, 1f)
-                                    null -> {}
-                                }
-                                onGeometryRef.value(
-                                    g.copy(cropLeft = l, cropTop = t, cropRight = r, cropBottom = b)
-                                )
-                            }
-
-                            CropMode.MOVE -> {
-                                val cw = g.cropRight - g.cropLeft
-                                val ch = g.cropBottom - g.cropTop
-                                val l = ((change.position.x - moveOffset.x) / w)
-                                    .coerceIn(0f, 1f - cw)
-                                val t = ((change.position.y - moveOffset.y) / h)
-                                    .coerceIn(0f, 1f - ch)
-                                onGeometryRef.value(
-                                    g.copy(cropLeft = l, cropTop = t, cropRight = l + cw, cropBottom = t + ch)
-                                )
-                            }
-
-                            CropMode.DRAW -> {
-                                val p = change.position
-                                val l = min(drawStart.x, p.x) / w
-                                val r = max(drawStart.x, p.x) / w
-                                val t = min(drawStart.y, p.y) / h
-                                val b = max(drawStart.y, p.y) / h
-                                if (r - l > minSize / 2f && b - t > minSize / 2f) {
-                                    onGeometryRef.value(
-                                        g.copy(
-                                            cropLeft = l.coerceIn(0f, 1f),
-                                            cropTop = t.coerceIn(0f, 1f),
-                                            cropRight = r.coerceIn(0f, 1f),
-                                            cropBottom = b.coerceIn(0f, 1f)
-                                        )
-                                    )
-                                }
-                            }
-
-                            CropMode.NONE -> {}
-                        }
-                    },
-                    onDragEnd = { mode = CropMode.NONE; handle = null },
-                    onDragCancel = { mode = CropMode.NONE; handle = null }
-                )
-            }
-    ) {
-        Canvas(Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            val g = geometryRef.value
-            val l = g.cropLeft * w
-            val t = g.cropTop * h
-            val r = g.cropRight * w
-            val b = g.cropBottom * h
-            val dim = Color.Black.copy(alpha = 0.55f)
-            drawRect(dim, Offset(0f, 0f), Size(w, t))
-            drawRect(dim, Offset(0f, b), Size(w, h - b))
-            drawRect(dim, Offset(0f, t), Size(l, b - t))
-            drawRect(dim, Offset(r, t), Size(w - r, b - t))
-            drawRect(
-                Color.White,
-                topLeft = Offset(l, t),
-                size = Size(r - l, b - t),
-                style = Stroke(width = 2f)
-            )
-            val cw = r - l
-            val ch = b - t
-            for (f in listOf(1f / 3f, 2f / 3f)) {
-                drawLine(
-                    Color.White.copy(alpha = 0.4f),
-                    Offset(l + cw * f, t), Offset(l + cw * f, b), strokeWidth = 1.5f
-                )
-                drawLine(
-                    Color.White.copy(alpha = 0.4f),
-                    Offset(l, t + ch * f), Offset(r, t + ch * f), strokeWidth = 1.5f
-                )
-            }
-            val cornerLen = 42f
-            fun corner(hx: Float, hy: Float, sx: Float, sy: Float) {
-                drawLine(
-                    Color.White, Offset(hx, hy), Offset(hx + sx * cornerLen, hy),
-                    strokeWidth = 5f, cap = StrokeCap.Round
-                )
-                drawLine(
-                    Color.White, Offset(hx, hy), Offset(hx, hy + sy * cornerLen),
-                    strokeWidth = 5f, cap = StrokeCap.Round
-                )
-            }
-            corner(l, t, 1f, 1f)
-            corner(r, t, -1f, 1f)
-            corner(l, b, 1f, -1f)
-            corner(r, b, -1f, -1f)
-        }
-    }
-}
-
-private fun hitHandle(
-    pos: Offset,
-    g: GeometryModel,
-    w: Float,
-    h: Float,
-    radius: Float
-): Handle? {
-    val l = g.cropLeft * w
-    val t = g.cropTop * h
-    val r = g.cropRight * w
-    val b = g.cropBottom * h
-    fun near(x: Float, y: Float): Boolean = abs(pos.x - x) <= radius && abs(pos.y - y) <= radius
-    return when {
-        near(l, t) -> Handle.TOP_LEFT
-        near(r, t) -> Handle.TOP_RIGHT
-        near(l, b) -> Handle.BOTTOM_LEFT
-        near(r, b) -> Handle.BOTTOM_RIGHT
-        abs(pos.x - l) <= radius && pos.y in t..b -> Handle.LEFT
-        abs(pos.x - r) <= radius && pos.y in t..b -> Handle.RIGHT
-        abs(pos.y - t) <= radius && pos.x in l..r -> Handle.TOP
-        abs(pos.y - b) <= radius && pos.x in l..r -> Handle.BOTTOM
-        else -> null
-    }
-}
-
-@Composable
-fun ExportDialog(
-    defaults: app.revela.core.AppSettings,
-    onDismiss: () -> Unit,
-    onExport: (ExportOptions, Boolean) -> Unit
-) {
-    var png by remember { mutableStateOf(defaults.exportPng) }
-    var quality by remember { mutableIntStateOf(defaults.exportQuality) }
-    var share by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.export_image)) },
-        text = {
-            Column {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !png, onClick = { png = false }, label = { Text(stringResource(R.string.format_jpeg)) })
-                    FilterChip(selected = png, onClick = { png = true }, label = { Text(stringResource(R.string.format_png)) })
-                }
-                if (!png) {
-                    Text(stringResource(R.string.quality, quality), fontSize = 13.sp)
-                    Slider(
-                        value = quality.toFloat(),
-                        onValueChange = { quality = it.toInt() },
-                        valueRange = 60f..100f
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = share, onCheckedChange = { share = it })
-                    Text(stringResource(R.string.share_after_export), fontSize = 13.sp)
-                }
-                Text(
-                    stringResource(R.string.export_save_hint),
-                    fontSize = 12.sp,
-                    color = Ui.textDim
-                )
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onExport(ExportOptions(png = png, quality = quality), share) }) {
-                Text(stringResource(R.string.export))
-            }
-        },
-        dismissButton = {
-            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        }
-    )
-}
-
-/** Catalogo completo de herramientas (28, orden Snapseed) compartido por rejilla y barra de favoritos. Iconos outline estilo Snapseed. */
-fun toolCatalog(): List<Triple<EditorTool, androidx.compose.ui.graphics.vector.ImageVector, Int>> = listOf(
-    Triple(EditorTool.TUNE, Icons.Outlined.Tune, R.string.tool_tune),
-    Triple(EditorTool.DETAILS, Icons.Outlined.Details, R.string.tool_details),
-    Triple(EditorTool.CURVES, Icons.Outlined.ShowChart, R.string.tool_curves),
-    Triple(EditorTool.WB, Icons.Outlined.WbSunny, R.string.tool_white_balance),
-    Triple(EditorTool.CROP, Icons.Outlined.Crop, R.string.tool_crop),
-    Triple(EditorTool.ROTATE, Icons.Outlined.RotateRight, R.string.tool_rotate),
-    Triple(EditorTool.PERSPECTIVE, Icons.Outlined.Transform, R.string.tool_perspective),
-    Triple(EditorTool.EXPAND, Icons.Outlined.AspectRatio, R.string.tool_expand),
-    Triple(EditorTool.SELECTIVE, Icons.Outlined.CenterFocusStrong, R.string.tool_selective),
-    Triple(EditorTool.BRUSH, Icons.Outlined.Brush, R.string.tool_brush),
-    Triple(EditorTool.HEAL, Icons.Outlined.Healing, R.string.tool_heal),
-    Triple(EditorTool.HDR, Icons.Outlined.HdrStrong, R.string.tool_hdr),
-    Triple(EditorTool.GLOW, Icons.Outlined.AutoAwesome, R.string.tool_glow),
-    Triple(EditorTool.TONE, Icons.Outlined.Tonality, R.string.tool_tone),
-    Triple(EditorTool.DRAMA, Icons.Outlined.Bolt, R.string.tool_drama),
-    Triple(EditorTool.VINTAGE, Icons.Outlined.PhotoCamera, R.string.tool_vintage),
-    Triple(EditorTool.GRAINY_FILM, Icons.Outlined.Movie, R.string.tool_grainy_film),
-    Triple(EditorTool.RETROLUX, Icons.Outlined.Flare, R.string.tool_retrolux),
-    Triple(EditorTool.GRUNGE, Icons.Outlined.Texture, R.string.tool_grunge),
-    Triple(EditorTool.BNW, Icons.Outlined.FilterBAndW, R.string.tool_bnw),
-    Triple(EditorTool.NOIR, Icons.Outlined.Contrast, R.string.tool_noir),
-    Triple(EditorTool.PORTRAIT, Icons.Outlined.Face, R.string.tool_portrait),
-    Triple(EditorTool.HEAD_POSE, Icons.Outlined.FaceRetouchingNatural, R.string.tool_head_pose),
-    Triple(EditorTool.LENS_BLUR, Icons.Outlined.BlurOn, R.string.tool_lens_blur),
-    Triple(EditorTool.VIGNETTE, Icons.Outlined.Vignette, R.string.tool_vignette),
-    Triple(EditorTool.DOUBLE_EXPO, Icons.Outlined.Layers, R.string.tool_double_expo),
-    Triple(EditorTool.TEXT, Icons.Outlined.TextFields, R.string.tool_text),
-    Triple(EditorTool.FRAME, Icons.Outlined.CropFree, R.string.tool_frame)
-)
-
-/** Barra de favoritos personalizable: franja horizontal estilo carrusel con icono + texto,
- * igual que las celdas de la rejilla; incluye acceso al editor de la barra. */
-@Composable
-fun FavoritesBar(
-    favorites: List<String>,
-    onSelect: (EditorTool) -> Unit,
-    onEdit: () -> Unit
-) {
-    if (favorites.isEmpty()) return
-    val catalog = toolCatalog()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        favorites.forEach { id ->
-            val item = catalog.find { it.first.id == id } ?: return@forEach
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .width(64.dp)
-                    .clickable { onSelect(item.first) }
-                    .padding(vertical = 4.dp)
-            ) {
-                Icon(item.second, stringResource(item.third), tint = Ui.icon, modifier = Modifier.size(26.dp))
-                AutoShrinkLabel(
-                    label = stringResource(item.third),
-                    color = Ui.text,
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
-                )
-            }
-        }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .width(64.dp)
-                .clickable(onClick = onEdit)
-                .padding(vertical = 4.dp)
-        ) {
-            Icon(Icons.Outlined.Edit, stringResource(R.string.customize_toolbar), tint = Ui.textDim, modifier = Modifier.size(24.dp))
-            // El texto largo se queda como descripcion del icono para TalkBack; la etiqueta
-            // visible usa la version corta, que es la que cabe en 64dp.
-            AutoShrinkLabel(
-                label = stringResource(R.string.customize_toolbar_short),
-                color = Ui.textDim,
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
-            )
-        }
-    }
-}
-
-/** Panel de herramientas (overlay inferior animado; la foto queda visible detras del velo). */
-@Composable
-fun ToolsGrid(
-    modifier: Modifier = Modifier,
-    favorites: Set<String> = emptySet(),
-    onToggleFavorite: (String) -> Unit = {},
-    onSelect: (EditorTool) -> Unit
-) {
-    val tools = toolCatalog()
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-            .background(Ui.sheet)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 6.dp, vertical = 10.dp)
-        ) {
-            tools.chunked(5).forEach { rowTools ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    rowTools.forEach { (tool, icon, label) ->
-                        val fav = tool.id in favorites
-                        Box(modifier = Modifier.weight(1f)) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onSelect(tool) }
-                                    .padding(vertical = 8.dp)
-                            ) {
-                                Icon(
-                                    icon, stringResource(label),
-                                    tint = Ui.icon,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                                AutoShrinkLabel(
-                                    label = stringResource(label),
-                                    color = Ui.textDim,
-                                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = { onToggleFavorite(tool.id) },
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .size(26.dp)
-                            ) {
-                                Icon(
-                                    if (fav) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                    contentDescription = if (fav) stringResource(R.string.remove_from_favorites) else stringResource(R.string.add_to_favorites),
-                                    tint = if (fav) Ui.accent else Ui.line,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-            }
-        }
-    }
-}
-
-/** Carrusel de estilos con miniaturas de la foto real filtrada en vivo. */
-@Composable
-fun LooksCarousel(
-    modifier: Modifier = Modifier,
-    thumbs: Map<String, ImageBitmap>,
-    selectedId: String,
-    onSelect: (Look) -> Unit,
-    customStyles: List<CustomStyle> = emptyList(),
-    customThumbs: Map<String, ImageBitmap> = emptyMap(),
-    selectedCustomId: String? = null,
-    onSelectCustom: (CustomStyle) -> Unit = {},
-    onDeleteCustom: (CustomStyle) -> Unit = {},
-    onManageCustom: (CustomStyle) -> Unit = {},
-    onSaveNew: () -> Unit = {}
-) {
-    Row(
-        modifier = modifier
-            .background(Ui.bg)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Look.entries.forEach { look ->
-            val sel = look.id == selectedId
-            // look_thumbnail_state (patron Snapseed): transicion animada del estado seleccionado
-            val scale by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (sel) 1.14f else 1f,
-                animationSpec = androidx.compose.animation.core.tween(180, easing = FastOutSlowInEasing),
-                label = "lookScale"
-            )
-            val borderW by androidx.compose.animation.core.animateDpAsState(
-                targetValue = if (sel) 3.dp else 1.dp,
-                animationSpec = androidx.compose.animation.core.tween(180, easing = FastOutSlowInEasing),
-                label = "lookBorderW"
-            )
-            val borderA by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (sel) 1f else 0.35f,
-                animationSpec = androidx.compose.animation.core.tween(180, easing = FastOutSlowInEasing),
-                label = "lookBorderA"
-            )
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { onSelect(look) }
-                    .padding(4.dp)
-            ) {
-                val th = thumbs[look.id]
-                if (th != null) {
-                    Image(
-                        bitmap = th,
-                        contentDescription = stringResource(look.labelRes),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(64.dp)
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                            }
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(
-                                width = borderW,
-                                color = Ui.text.copy(alpha = borderA),
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .background(Ui.panel, RoundedCornerShape(8.dp))
-                    )
-                }
-                Text(
-                    stringResource(look.labelRes),
-                    color = if (sel) Ui.text else Ui.textDim,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-        }
-        customStyles.forEach { cs ->
-            val sel = cs.id == selectedCustomId
-            val scale by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (sel) 1.14f else 1f,
-                animationSpec = androidx.compose.animation.core.tween(180, easing = FastOutSlowInEasing),
-                label = "csScale"
-            )
-            val borderW by androidx.compose.animation.core.animateDpAsState(
-                targetValue = if (sel) 3.dp else 1.dp,
-                animationSpec = androidx.compose.animation.core.tween(180, easing = FastOutSlowInEasing),
-                label = "csBorderW"
-            )
-            val borderA by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (sel) 1f else 0.35f,
-                animationSpec = androidx.compose.animation.core.tween(180, easing = FastOutSlowInEasing),
-                label = "csBorderA"
-            )
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .combinedClickable(
-                        onClick = { onSelectCustom(cs) },
-                        onLongClick = { onManageCustom(cs) }
-                    )
-                    .padding(4.dp)
-            ) {
-                Box {
-                    val th = customThumbs[cs.id]
-                    if (th != null) {
-                        Image(
-                            bitmap = th,
-                            contentDescription = cs.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(64.dp)
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                }
-                                .clip(RoundedCornerShape(8.dp))
-                                .border(
-                                    width = borderW,
-                                    color = Ui.accent.copy(alpha = borderA),
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .background(Ui.panel, RoundedCornerShape(8.dp))
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(2.dp)
-                            .size(18.dp)
-                            .background(Color(0xCC101014), RoundedCornerShape(9.dp))
-                            .clickable { onDeleteCustom(cs) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.delete_style),
-                            tint = Ui.text,
-                            modifier = Modifier.size(12.dp)
-                        )
-                    }
-                }
-                Text(
-                    cs.name,
-                    color = if (sel) Ui.accent else Color.Gray,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-        }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .clickable { onSaveNew() }
-                .padding(4.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .background(Ui.panel, RoundedCornerShape(8.dp))
-                    .border(1.dp, Ui.line, RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.Add,
-                    contentDescription = stringResource(R.string.save_style),
-                    tint = Ui.text,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-            Text(
-                stringResource(R.string.save),
-                color = Ui.textDim,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-        }
-    }
-}
-
-/** Histograma de luminancia (48 tramos) dibujado como barras blancas translucidas. */
-@Composable
-fun HistogramView(bins: IntArray, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val max = (bins.maxOrNull() ?: 1).coerceAtLeast(1)
-        val bw = size.width / bins.size
-        bins.forEachIndexed { i, v ->
-            val bh = (v.toFloat() / max) * size.height
-            if (bh > 0f) {
-                drawRect(
-                    Color.White.copy(alpha = 0.55f),
-                    topLeft = Offset(i * bw, size.height - bh),
-                    size = Size(kotlin.math.max(bw - 1f, 1f), bh)
-                )
-            }
-        }
-    }
-}
-
-/** Deslizador de una zona tonal (-1..1) con etiqueta y valor legible. */
-@Composable
-fun TonalSlider(label: String, value: Float, onChange: (Float) -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth()) {
-            Text(label, color = Ui.text, fontSize = 12.sp)
-            Spacer(Modifier.weight(1f))
-            Text(
-                if (value >= 0f) "+${"%.1f".format(value)}" else "%.1f".format(value),
-                color = Ui.textDim,
-                fontSize = 12.sp
-            )
-        }
-        Slider(
-            value = value,
-            onValueChange = onChange,
-            valueRange = -1f..1f
-        )
-    }
-}
-
-/** Colores disponibles para Texto y Marcos (ARGB como Long). */
-private val textColorChips = listOf(
-    R.string.white to 0xFFFFFFFFL,
-    R.string.black to 0xFF000000L,
-    R.string.red to 0xFFFF0000L,
-    R.string.yellow to 0xFFFFFF00L
-)
-
-/** Panel de intensidad 0..1 generico (HDR, grano, brillo, desenfoque y presets). */
-@Composable
-fun StrengthPanel(
-    label: String,
-    value: Float,
-    onValueChange: (Float) -> Unit,
-    onReset: () -> Unit,
-    onApply: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Ui.panel)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        Text(stringResource(R.string.value_percent, label, (value * 100).toInt()), color = Ui.text, fontSize = 13.sp)
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = 0f..1f
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onReset) { Text(stringResource(R.string.reset)) }
-            Button(onClick = onApply) { Text(stringResource(R.string.apply)) }
-        }
     }
 }

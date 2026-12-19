@@ -1,0 +1,455 @@
+package app.revela
+
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.exifinterface.media.ExifInterface
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.revela.core.AppSettings
+import app.revela.core.CustomStyle
+import app.revela.core.CustomStylesCodec
+
+/**
+ * Dialogos del editor que no dependen del estado de la pila de ediciones: preferencias,
+ * confirmaciones y gestion de estilos guardados.
+ *
+ * Separados de MainActivity porque se comunican solo por parametros y callbacks (#17).
+ */
+
+/** Preferencias de la app: formato y calidad por defecto, tema e idioma. */
+@Composable
+fun SettingsDialog(
+    settings: AppSettings,
+    onSave: (AppSettings, systemDark: Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var cfgPng by remember { mutableStateOf(settings.exportPng) }
+    var cfgQuality by remember { mutableIntStateOf(settings.exportQuality) }
+    var cfgLang by remember { mutableStateOf(settings.language) }
+    var cfgTheme by remember { mutableStateOf(settings.theme) }
+    val systemDark = isSystemInDarkTheme()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.default_export), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !cfgPng, onClick = { cfgPng = false }, label = { Text(stringResource(R.string.format_jpeg)) })
+                    FilterChip(selected = cfgPng, onClick = { cfgPng = true }, label = { Text(stringResource(R.string.format_png)) })
+                }
+                if (!cfgPng) {
+                    Text(stringResource(R.string.quality, cfgQuality), fontSize = 13.sp)
+                    Slider(
+                        value = cfgQuality.toFloat(),
+                        onValueChange = { cfgQuality = it.toInt() },
+                        valueRange = 60f..100f
+                    )
+                }
+                Text(
+                    stringResource(R.string.export_saved_hint),
+                    fontSize = 12.sp,
+                    color = Ui.textDim
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.theme), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = cfgTheme == "system",
+                        onClick = { cfgTheme = "system" },
+                        label = { Text(stringResource(R.string.system)) }
+                    )
+                    FilterChip(
+                        selected = cfgTheme == "light",
+                        onClick = { cfgTheme = "light" },
+                        label = { Text(stringResource(R.string.theme_light)) }
+                    )
+                    FilterChip(
+                        selected = cfgTheme == "dark",
+                        onClick = { cfgTheme = "dark" },
+                        label = { Text(stringResource(R.string.theme_dark)) }
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.language), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = cfgLang == "system",
+                        onClick = { cfgLang = "system" },
+                        label = { Text(stringResource(R.string.system)) }
+                    )
+                    FilterChip(
+                        selected = cfgLang == "es",
+                        onClick = { cfgLang = "es" },
+                        label = { Text(stringResource(R.string.spanish)) }
+                    )
+                    FilterChip(
+                        selected = cfgLang == "en",
+                        onClick = { cfgLang = "en" },
+                        label = { Text(stringResource(R.string.english)) }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                onSave(
+                    settings.copy(
+                        exportPng = cfgPng, exportQuality = cfgQuality,
+                        language = cfgLang, theme = cfgTheme
+                    ),
+                    systemDark
+                )
+            }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}
+
+/** Confirmacion de descartar todas las ediciones. */
+@Composable
+fun RevertAllDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.revert_all)) },
+        text = { Text(stringResource(R.string.revert_all_message)) },
+        confirmButton = {
+            Button(onClick = onConfirm) { Text(stringResource(R.string.revert)) }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}
+
+/** Confirmacion de borrar la foto original del dispositivo. */
+@Composable
+fun DeleteOriginalDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.delete_original)) },
+        text = { Text(stringResource(R.string.delete_original_message)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.delete), color = Color(0xFFD32F2F))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}
+
+/** Version, licencia y direccion del proyecto. */
+@Composable
+fun AboutDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.app_name)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.about_description), fontSize = 14.sp)
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.version_label, BuildConfig.VERSION_NAME), fontSize = 13.sp, color = Ui.textDim)
+                Text(stringResource(R.string.license_label), fontSize = 13.sp, color = Ui.textDim)
+                Text(stringResource(R.string.project_url), fontSize = 13.sp, color = Ui.textDim)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+        }
+    )
+}
+
+/** Confirmacion de borrar un estilo guardado. */
+@Composable
+fun DeleteStyleDialog(style: CustomStyle, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.delete_style)) },
+        text = { Text(stringResource(R.string.delete_style_message, style.name)) },
+        confirmButton = {
+            Button(onClick = onConfirm) { Text(stringResource(R.string.delete)) }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}
+
+/**
+ * Renombrar y reordenar un estilo guardado.
+ *
+ * El nombre en edicion vive aqui, ligado al id del estilo: reabrir el dialogo con otro
+ * estilo lo reinicia en vez de arrastrar el del anterior.
+ */
+@Composable
+fun ManageStyleDialog(
+    style: CustomStyle,
+    styles: List<CustomStyle>,
+    onMove: (Int) -> Unit,
+    onRename: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember(style.id) { mutableStateOf(style.name) }
+    val idx = styles.indexOfFirst { it.id == style.id }
+    val taken = CustomStylesCodec.nameTaken(styles, name, style.id)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.manage_style)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.style_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { onMove(-1) },
+                        enabled = idx > 0
+                    ) { Text(stringResource(R.string.move_left)) }
+                    OutlinedButton(
+                        onClick = { onMove(1) },
+                        enabled = idx in 0 until styles.lastIndex
+                    ) { Text(stringResource(R.string.move_right)) }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onRename(name) },
+                enabled = name.isNotBlank() && !taken
+            ) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}
+
+/** Guardar la pila actual como estilo propio, pidiendo un nombre. */
+@Composable
+fun StyleNameDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.save_style)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.save_style_message))
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.name)) },
+                    singleLine = true
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(name.trim()) },
+                enabled = name.isNotBlank()
+            ) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}
+
+/**
+ * Dimensiones y EXIF basico de la foto original.
+ *
+ * La lectura es de disco, asi que va en IO y se ensena "Leyendo..." mientras tanto.
+ */
+@Composable
+fun ImageDetailsDialog(uri: Uri?, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    var details by remember { mutableStateOf(resources.getString(R.string.reading)) }
+    LaunchedEffect(uri) {
+        details = if (uri == null) {
+            resources.getString(R.string.no_image_open)
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val resolver = context.contentResolver
+                    val sb = StringBuilder()
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    if (bounds.outWidth > 0) {
+                        sb.append(resources.getString(R.string.dimensions, bounds.outWidth, bounds.outHeight))
+                    }
+                    resolver.openInputStream(uri)?.use { input ->
+                        val exif = ExifInterface(input)
+                        fun tag(label: String, t: String) {
+                            exif.getAttribute(t)?.let { sb.append("$label: $it\n") }
+                        }
+                        tag(resources.getString(R.string.exif_capture_date), ExifInterface.TAG_DATETIME_ORIGINAL)
+                        tag(resources.getString(R.string.exif_camera), ExifInterface.TAG_MAKE)
+                        tag(resources.getString(R.string.exif_model), ExifInterface.TAG_MODEL)
+                        tag(resources.getString(R.string.exif_aperture), ExifInterface.TAG_F_NUMBER)
+                        tag(resources.getString(R.string.exif_exposure), ExifInterface.TAG_EXPOSURE_TIME)
+                        tag(resources.getString(R.string.exif_iso), ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY)
+                        tag(resources.getString(R.string.exif_focal), ExifInterface.TAG_FOCAL_LENGTH)
+                    }
+                    if (sb.isEmpty()) resources.getString(R.string.no_metadata) else sb.toString().trim()
+                }.getOrDefault(resources.getString(R.string.metadata_error))
+            }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.image_details)) },
+        text = { Text(details) },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+        }
+    )
+}
+
+/** Elegir que herramientas salen en la barra de favoritos. */
+@Composable
+fun FavoritesEditorDialog(
+    favorites: List<String>,
+    onToggle: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.toolbar)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 4.dp)
+            ) {
+                Text(
+                    stringResource(R.string.favorites_editor_hint),
+                    fontSize = 13.sp,
+                    color = Ui.textDim
+                )
+                Spacer(Modifier.height(8.dp))
+                toolCatalog().forEach { (tool, icon, label) ->
+                    val labelText = stringResource(label)
+                    val fav = tool.id in favorites
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggle(tool.id) }
+                            .padding(vertical = 6.dp)
+                    ) {
+                        Icon(
+                            icon, labelText,
+                            tint = if (fav) Ui.accent else Ui.line,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            labelText,
+                            fontSize = 14.sp,
+                            color = if (fav) Ui.text else Ui.textDim,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            if (fav) Icons.Filled.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
+                            contentDescription = if (fav) stringResource(R.string.remove) else stringResource(R.string.add),
+                            tint = if (fav) Ui.accent else Ui.line,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+        }
+    )
+}
+
+/** Nota libre asociada a la foto. */
+@Composable
+fun NoteDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.note_title)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = { Text(stringResource(R.string.note_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3
+            )
+        },
+        confirmButton = {
+            Button(onClick = { onSave(text.trim()) }) { Text(stringResource(R.string.note_save)) }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}
+
+/** Consejo de uso de la herramienta activa. */
+@Composable
+fun TipDialog(tip: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.tool_tip)) },
+        text = { Text(tip) },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+        }
+    )
+}
