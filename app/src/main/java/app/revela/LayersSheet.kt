@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -36,7 +37,8 @@ import app.revela.core.LayerRow
 /**
  * Editor de capas: una fila por edicion aplicada, en el orden real de la pila.
  * Ojo = ocultar/mostrar sin perder los valores; toque en la fila = reabrir esa herramienta;
- * aspa = eliminar la capa. Como Snapseed: "Ver modificaciones".
+ * pincel = pintar donde se aplica esa capa; aspa = eliminar la capa.
+ * Como Snapseed: "Ver modificaciones".
  */
 @Composable
 fun LayersSheet(
@@ -46,6 +48,7 @@ fun LayersSheet(
     canRevert: Boolean,
     onToggle: (LayerRow) -> Unit,
     onEdit: (LayerRow) -> Unit,
+    onMask: (LayerRow) -> Unit,
     onDelete: (LayerRow) -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
@@ -104,6 +107,19 @@ fun LayersSheet(
                                 fontSize = 15.sp,
                                 modifier = Modifier.weight(1f)
                             )
+                            if (row.maskable) {
+                                IconButton(onClick = { onMask(row) }) {
+                                    Icon(
+                                        Icons.Outlined.Brush,
+                                        contentDescription = stringResource(
+                                            if (row.masked) R.string.layer_mask_edit else R.string.layer_mask
+                                        ),
+                                        // Resaltado cuando la capa ya lleva mascara: de un vistazo
+                                        // se ve cual esta acotada y cual se aplica entera.
+                                        tint = if (row.masked) Ui.accent else Ui.icon
+                                    )
+                                }
+                            }
                             IconButton(onClick = { onToggle(row) }) {
                                 Icon(
                                     imageVector = if (row.hidden) Icons.Outlined.VisibilityOff

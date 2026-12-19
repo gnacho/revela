@@ -219,20 +219,40 @@ sealed interface Edit {
     }
 }
 
+/**
+ * Estado serializado de una sesion.
+ *
+ * [masks] va por id de herramienta y es opcional: las sesiones guardadas antes de las
+ * mascaras se leen igual, simplemente sin ninguna.
+ */
 @Serializable
-data class EditState(val edits: List<Edit> = emptyList())
+data class EditState(
+    val edits: List<Edit> = emptyList(),
+    val masks: Map<String, LayerMask> = emptyMap()
+)
 
 /**
  * Pila de ediciones no destructiva con undo/redo por instantaneas (correcto tambien
  * cuando una herramienta reemplaza su propio edit). Los rangos de undo no se persisten.
  */
-class EditStack(initialEdits: List<Edit> = emptyList()) {
+class EditStack(
+    initialEdits: List<Edit> = emptyList(),
+    initialMasks: Map<String, LayerMask> = emptyMap()
+) {
+
+    /** Instantanea completa: las mascaras se deshacen con su capa, no por separado. */
+    private data class Snapshot(val edits: List<Edit>, val masks: Map<String, LayerMask>)
 
     private var current: List<Edit> = initialEdits.toList()
-    private val undoStack = ArrayDeque<List<Edit>>()
-    private val redoStack = ArrayDeque<List<Edit>>()
+    private var currentMasks: Map<String, LayerMask> = initialMasks.filterValues { !it.isEmpty }
+    private val undoStack = ArrayDeque<Snapshot>()
+    private val redoStack = ArrayDeque<Snapshot>()
 
     val edits: List<Edit> get() = current
+
+    /** Mascaras por id de herramienta. Una capa sin entrada se aplica entera. */
+    val masks: Map<String, LayerMask> get() = currentMasks
+
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
 
@@ -249,7 +269,19 @@ class EditStack(initialEdits: List<Edit> = emptyList()) {
         if (current.none { it.toolId == toolId }) return false
         pushUndo()
         current = current.filterNot { it.toolId == toolId }
+        // La mascara se va con la capa: dejarla huerfana reapareceria al volver a aplicar
+        // la herramienta, con un recorte que el usuario ya no recuerda haber pintado.
+        currentMasks = currentMasks - toolId
         return true
+    }
+
+    fun maskFor(toolId: String): LayerMask? = currentMasks[toolId]
+
+    /** Fija (o borra, si queda vacia) la mascara de una capa. */
+    fun setMask(toolId: String, mask: LayerMask?) {
+        pushUndo()
+        currentMasks = if (mask == null || mask.isEmpty) currentMasks - toolId
+        else currentMasks + (toolId to mask)
     }
 
     /**
@@ -266,21 +298,24 @@ class EditStack(initialEdits: List<Edit> = emptyList()) {
 
     fun undo(): Boolean {
         val previous = undoStack.removeLastOrNull() ?: return false
-        redoStack.addLast(current)
-        current = previous
+        redoStack.addLast(Snapshot(current, currentMasks))
+        current = previous.edits
+        currentMasks = previous.masks
         return true
     }
 
     fun redo(): Boolean {
         val next = redoStack.removeLastOrNull() ?: return false
-        undoStack.addLast(current)
-        current = next
+        undoStack.addLast(Snapshot(current, currentMasks))
+        current = next.edits
+        currentMasks = next.masks
         return true
     }
 
     fun reset(edits: List<Edit>) {
         pushUndo()
         current = edits.toList()
+        currentMasks = currentMasks.filterKeys { key -> edits.any { it.toolId == key } }
     }
 
     /** Anade un punto de control selectivo (fusiona en el edit Selective existente). */
@@ -330,12 +365,12 @@ class EditStack(initialEdits: List<Edit> = emptyList()) {
     fun healStrokes(): List<HealStroke> =
         current.filterIsInstance<Edit.Heal>().firstOrNull()?.strokes.orEmpty()
 
-    fun toState(): EditState = EditState(current)
+    fun toState(): EditState = EditState(current, currentMasks)
 
     fun toJson(): String = json.encodeToString(EditState.serializer(), toState())
 
     private fun pushUndo() {
-        undoStack.addLast(current)
+        undoStack.addLast(Snapshot(current, currentMasks))
         // Cada trazo de sanado o punto selectivo guarda una instantanea con la lista
         // ACUMULADA, asi que sin tope la memoria crece con el cuadrado del numero de
         // trazos. Al pasar del tope se descarta la instantanea mas antigua.
@@ -354,9 +389,9 @@ class EditStack(initialEdits: List<Edit> = emptyList()) {
 
         fun fromJson(text: String): EditStack {
             val state = json.decodeFromString(EditState.serializer(), text)
-            return EditStack(state.edits)
+            return fromState(state)
         }
 
-        fun fromState(state: EditState): EditStack = EditStack(state.edits)
+        fun fromState(state: EditState): EditStack = EditStack(state.edits, state.masks)
     }
 }

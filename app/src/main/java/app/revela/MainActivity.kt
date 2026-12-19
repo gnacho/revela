@@ -324,7 +324,13 @@ enum class EditorTool(val id: String) {
     PORTRAIT("portrait"),
     DOUBLE_EXPO(Tool.DOUBLE_EXPO),
     TEXT(Tool.TEXT),
-    FRAME(Tool.FRAME)
+    FRAME(Tool.FRAME),
+
+    /**
+     * Pintar la mascara de una capa ya aplicada (#21). No aparece en la rejilla ni en
+     * favoritos: se entra desde la hoja de capas, sobre una capa concreta.
+     */
+    MASK("mask")
 }
 
 /** Receta de preset asociada a una herramienta (solo las 7 de preset). */
@@ -794,6 +800,11 @@ fun EditorScreen(
     var expandMirror by remember { mutableStateOf(false) }
     var brushParam by remember { mutableStateOf(app.revela.core.BrushMath.EXPOSURE) }
     var brushAmount by remember { mutableFloatStateOf(0.5f) }
+
+    // Mascara en curso: capa que se esta enmascarando y trazos aun sin confirmar.
+    var maskTarget by remember { mutableStateOf<String?>(null) }
+    var maskInverted by remember { mutableStateOf(false) }
+    var maskStrokes by remember { mutableStateOf<List<app.revela.core.HealStroke>>(emptyList()) }
     var hpLeft by remember { mutableStateOf<ControlPoint?>(null) }
     var hpRight by remember { mutableStateOf<ControlPoint?>(null) }
     var hpMouth by remember { mutableStateOf<ControlPoint?>(null) }
@@ -827,6 +838,15 @@ fun EditorScreen(
                 workingEdit = existing
             }
             EditorTool.BRUSH -> {
+                strokeX.clear()
+                strokeY.clear()
+            }
+            EditorTool.MASK -> {
+                // Se reabre la mascara que ya tuviera la capa, para retocarla en vez de
+                // empezar de cero.
+                val existing = maskTarget?.let { stack.maskFor(it) }
+                maskStrokes = existing?.strokes.orEmpty()
+                maskInverted = existing?.inverted ?: false
                 strokeX.clear()
                 strokeY.clear()
             }
@@ -977,6 +997,18 @@ fun EditorScreen(
         return list.filterNot { it.toolId in hiddenLayers }
     }
 
+    /**
+     * Mascaras a usar en el render: las guardadas, mas la que se esta pintando ahora
+     * mismo, para que el preview ensene el recorte segun se dibuja.
+     */
+    fun effectiveMasks(): Map<String, app.revela.core.LayerMask> {
+        val target = maskTarget ?: return stack.masks
+        if (activeTool != EditorTool.MASK) return stack.masks
+        val pending = if (strokeX.isEmpty()) maskStrokes
+        else maskStrokes + app.revela.core.HealStroke(brushSize, strokeX.toList(), strokeY.toList())
+        return stack.masks + (target to app.revela.core.LayerMask(pending, maskInverted))
+    }
+
     /** Etiqueta legible de una capa (nombre de la herramienta que la genero). */
     fun layerLabel(edit: Edit): String {
         val res = toolLabelRes(edit.toolId)
@@ -1115,13 +1147,14 @@ fun EditorScreen(
         stackVersion++
     }
 
-    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingPresetIntensity, overlayImage) {
+    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingPresetIntensity, overlayImage, maskTarget, maskInverted, maskStrokes) {
         val b = base ?: return@LaunchedEffect
         renderJob?.cancel()
         val snapshotEdits = effectiveEdits()
+        val snapshotMasks = effectiveMasks()
         val quarter = geometry.quarterTurns
         renderJob = scope.launch(Dispatchers.Default) {
-            val bmp = PreviewRender.render(b, stack, quarter, showOriginal, snapshotEdits, overlayImage)
+            val bmp = PreviewRender.render(b, stack, quarter, showOriginal, snapshotEdits, overlayImage, snapshotMasks)
             preview = bmp
         }
     }
@@ -1711,6 +1744,54 @@ fun EditorScreen(
                             }
                         }
 
+                        EditorTool.MASK -> {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .pointerInput(Unit) {
+                                        detectDragGestures(
+                                            onDragStart = { pos ->
+                                                strokeX.add(pos.x / viewportWpx)
+                                                strokeY.add(pos.y / viewportHpx)
+                                            },
+                                            onDrag = { change, _ ->
+                                                change.consume()
+                                                strokeX.add(change.position.x / viewportWpx)
+                                                strokeY.add(change.position.y / viewportHpx)
+                                            },
+                                            // Al levantar el dedo el trazo se consolida: asi se
+                                            // pueden pintar varias pasadas antes de confirmar.
+                                            onDragEnd = {
+                                                if (strokeX.isNotEmpty()) {
+                                                    maskStrokes = maskStrokes + app.revela.core.HealStroke(
+                                                        radiusNorm = brushSize,
+                                                        xs = strokeX.toList(),
+                                                        ys = strokeY.toList()
+                                                    )
+                                                    strokeX.clear()
+                                                    strokeY.clear()
+                                                }
+                                            }
+                                        )
+                                    }
+                            )
+                            Canvas(modifier = Modifier.matchParentSize()) {
+                                val r = brushSize * size.minDimension
+                                // Verde para no confundirlo con el azul del pincel: aqui no se
+                                // esta aplicando un efecto, se esta delimitando una capa.
+                                val tint = Color(0xFF4CAF50).copy(alpha = 0.35f)
+                                for (st in maskStrokes) {
+                                    val rs = st.radiusNorm * size.minDimension
+                                    for (i in st.xs.indices) {
+                                        drawCircle(tint, radius = rs, center = Offset(st.xs[i] * size.width, st.ys[i] * size.height))
+                                    }
+                                }
+                                for (i in strokeX.indices) {
+                                    drawCircle(tint, radius = r, center = Offset(strokeX[i] * size.width, strokeY[i] * size.height))
+                                }
+                            }
+                        }
+
                         EditorTool.HEAD_POSE -> {
                             var dragIdx by remember { mutableIntStateOf(-1) }
                             Box(
@@ -2244,6 +2325,50 @@ fun EditorScreen(
                                         expandEdges = app.revela.core.ExpandEdges()
                                         workingEdit = Edit.Expand(expandEdges, expandMirror)
                                     }) { Text(stringResource(R.string.reset)) }
+                                }
+
+                                EditorTool.MASK -> Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(Ui.panel)
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                                ) {
+                                    val layerName = maskTarget
+                                        ?.let { id -> stack.edits.firstOrNull { it.toolId == id } }
+                                        ?.let { layerLabel(it) }
+                                        .orEmpty()
+                                    Text(
+                                        stringResource(R.string.mask_editing, layerName),
+                                        color = Ui.text,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(
+                                        stringResource(
+                                            if (maskInverted) R.string.mask_hint_inverted else R.string.mask_hint
+                                        ),
+                                        color = Ui.textDim,
+                                        fontSize = 12.sp
+                                    )
+                                    Slider(
+                                        value = brushSize,
+                                        onValueChange = { brushSize = it },
+                                        valueRange = 0.02f..0.30f
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(
+                                            selected = maskInverted,
+                                            onClick = { maskInverted = !maskInverted },
+                                            label = { Text(stringResource(R.string.mask_invert)) }
+                                        )
+                                        OutlinedButton(
+                                            onClick = {
+                                                maskStrokes = emptyList()
+                                                strokeX.clear()
+                                                strokeY.clear()
+                                            },
+                                            enabled = maskStrokes.isNotEmpty() || strokeX.isNotEmpty()
+                                        ) { Text(stringResource(R.string.mask_clear)) }
+                                    }
                                 }
 
                                 EditorTool.BRUSH -> Column(
@@ -3254,6 +3379,9 @@ fun EditorScreen(
                 strokeY.clear()
                 workingEdit = null
                 workingPresetIntensity = Float.NaN
+                // La mascara en curso se descarta; la que ya estaba guardada no se toca.
+                maskTarget = null
+                maskStrokes = emptyList()
             }) { Icon(Icons.Outlined.Close, stringResource(R.string.close_tool), tint = Ui.icon) }
             IconButton(onClick = {
                 when (activeTool) {
@@ -3293,6 +3421,19 @@ fun EditorScreen(
                         }
                     }
                     EditorTool.BRUSH -> {
+                        strokeX.clear()
+                        strokeY.clear()
+                    }
+                    EditorTool.MASK -> {
+                        maskTarget?.let { id ->
+                            val strokes = if (strokeX.isEmpty()) maskStrokes
+                            else maskStrokes + app.revela.core.HealStroke(brushSize, strokeX.toList(), strokeY.toList())
+                            stack.setMask(id, app.revela.core.LayerMask(strokes, maskInverted))
+                            stackVersion++
+                            persistSession()
+                        }
+                        maskTarget = null
+                        maskStrokes = emptyList()
                         strokeX.clear()
                         strokeY.clear()
                     }
@@ -3617,7 +3758,7 @@ fun EditorScreen(
     }
 
     if (showLayers) {
-        val rows = LayerList.rows(stack.edits, hiddenLayers) { layerLabel(it) }
+        val rows = LayerList.rows(stack.edits, hiddenLayers, stack.masks) { layerLabel(it) }
         LayersSheet(
             rows = rows,
             canUndo = stack.canUndo,
@@ -3656,6 +3797,12 @@ fun EditorScreen(
                     activeTool = tool
                     bottomTab = BottomTab.NONE
                 }
+            },
+            onMask = { row ->
+                showLayers = false
+                maskTarget = row.toolId
+                activeTool = EditorTool.MASK
+                bottomTab = BottomTab.NONE
             },
             onDelete = { row ->
                 stack.removeTool(row.toolId)

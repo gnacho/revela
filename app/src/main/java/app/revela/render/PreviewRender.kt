@@ -102,7 +102,8 @@ object PreviewRender {
         quarterTurns: Int,
         identity: Boolean,
         edits: List<Edit> = stack.edits,
-        overlay: BaseImage? = null
+        overlay: BaseImage? = null,
+        masks: Map<String, app.revela.core.LayerMask> = stack.masks
     ): Bitmap = withContext(Dispatchers.Default) {
         if (identity) return@withContext base.toBitmap()
         val t0 = android.os.SystemClock.elapsedRealtime()
@@ -110,7 +111,7 @@ object PreviewRender {
         val overlayFrame = if (edits.any { it is Edit.DoubleExpo }) {
             overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
         } else null
-        FramePipeline.apply(frame, fw, fh, stack, edits, overlay = overlayFrame)
+        FramePipeline.apply(frame, fw, fh, stack, edits, overlay = overlayFrame, masks = masks)
         val (gFrame, gW, gH) = app.revela.core.GeometryPass.apply(frame, fw, fh, edits)
         val bmp = Bitmap.createBitmap(gFrame, gW, gH, Bitmap.Config.ARGB_8888)
         TextCompositor.apply(bmp, edits)
