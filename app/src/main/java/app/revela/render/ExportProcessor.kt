@@ -46,7 +46,15 @@ object ExportProcessor {
 
             // 1. Decodificar fuente acotada
             android.util.Log.i("revela", "export: uri=$sourceUri")
-            var bytes = resolver.openInputStream(sourceUri)?.use { it.readBytes() }
+            // Un DNG se abre por su previa incrustada (#67), que es lo unico del fichero
+            // que `BitmapFactory` sabe decodificar. Se mira ANTES de traerse el fichero a
+            // memoria: un DNG pasa de 50 MB y la previa es una fraccion de eso.
+            var rawOrientation = 0
+            var bytes = RawPreview.open(resolver, sourceUri)?.let {
+                rawOrientation = it.orientation
+                android.util.Log.i("revela", "export: previa de raw ${it.jpeg.size} bytes")
+                it.jpeg
+            } ?: resolver.openInputStream(sourceUri)?.use { it.readBytes() }
                 ?: error("no se pudo abrir la imagen de origen")
             android.util.Log.i("revela", "export: bytes leidos=${bytes.size}")
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -60,11 +68,17 @@ object ExportProcessor {
 
             // El EXIF se lee antes de decodificar para poder soltar los bytes del origen
             // en cuanto exista el bitmap.
-            val exif = runCatching {
-                ExifInterface(java.io.ByteArrayInputStream(bytes)).getAttributeInt(
-                    ExifInterface.TAG_ORIENTATION, app.revela.core.ExifOrientation.NORMAL
-                )
-            }.getOrDefault(app.revela.core.ExifOrientation.NORMAL)
+            // En un raw manda la orientacion del TIFF: la previa extraida a pelo puede no
+            // llevar EXIF propio, y entonces saldria tumbada.
+            val exif = if (rawOrientation > 0) {
+                rawOrientation
+            } else {
+                runCatching {
+                    ExifInterface(java.io.ByteArrayInputStream(bytes)).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION, app.revela.core.ExifOrientation.NORMAL
+                    )
+                }.getOrDefault(app.revela.core.ExifOrientation.NORMAL)
+            }
             val exifTransform = app.revela.core.ExifOrientation.transformOf(exif)
             android.util.Log.i(
                 "revela",

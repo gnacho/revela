@@ -36,6 +36,10 @@ object PreviewRender {
             return@withContext null
         }
         boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
+        // Un DNG no lo decodifica nadie aqui: lo que se abre es su previa incrustada.
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            return@withContext decodeRaw(resolver, uri)
+        }
         android.util.Log.i(
             "revela",
             "decode bounds=${bounds.outWidth}x${bounds.outHeight} mime=${bounds.outMimeType}"
@@ -81,6 +85,53 @@ object PreviewRender {
         )
         BaseImage(ox, ow, oh)
     }
+
+    /**
+     * Abre un DNG por su previa (#67).
+     *
+     * La orientacion viene de la etiqueta del TIFF, no de un EXIF que la previa puede no
+     * llevar: una previa extraida a pelo sale tumbada si se ignora.
+     */
+    private fun decodeRaw(resolver: ContentResolver, uri: Uri): BaseImage? {
+        val found = RawPreview.open(resolver, uri) ?: run {
+            android.util.Log.w("revela", "decode: ni imagen conocida ni previa de raw")
+            return null
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(found.jpeg, 0, found.jpeg.size, bounds)
+        if (bounds.outWidth <= 0) return null
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = app.revela.core.SampleSize.forMaxSide(
+                maxOf(bounds.outWidth, bounds.outHeight), PREVIEW_MAX_SIDE
+            )
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val bmp = BitmapFactory.decodeByteArray(found.jpeg, 0, found.jpeg.size, opts)
+            ?: return null
+        val pixels = IntArray(bmp.width * bmp.height)
+        bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+        val w = bmp.width
+        val h = bmp.height
+        bmp.recycle()
+        android.util.Log.i("revela", "decode raw previa ${w}x$h orientacion=${found.orientation}")
+        val transform = app.revela.core.ExifOrientation.transformOf(found.orientation)
+        if (transform.isIdentity) return BaseImage(pixels, w, h)
+        val (ox, ow, oh) = app.revela.core.ExifOrientation.apply(pixels, w, h, transform)
+        return BaseImage(ox, ow, oh)
+    }
+
+    /**
+     * Que decirle al usuario cuando no se ha podido abrir.
+     *
+     * Un DNG sin previa usable no es lo mismo que un fichero roto, y merece que se diga
+     * en vez de soltar el error generico de siempre.
+     */
+    fun cannotOpenMessage(resolver: ContentResolver, uri: Uri): Int =
+        if (RawPreview.isRaw(resolver, uri)) {
+            app.revela.R.string.raw_no_preview
+        } else {
+            app.revela.R.string.cannot_open_photo
+        }
 
     /** Lee la etiqueta EXIF Orientation del origen; identidad si no se puede leer. */
     fun readExifTransform(resolver: ContentResolver, uri: Uri): app.revela.core.ExifTransform {
