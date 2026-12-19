@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -995,6 +996,15 @@ fun EditorScreen(
         // Alto de LAYOUT del cajon: es lo que mide su contenido (sin estirarlo), y con
         // el se calcula cuanto tiene que subir la foto.
         var panelHWinPx by remember { mutableFloatStateOf(Float.NaN) }
+        // Borde SUPERIOR del panel de la herramienta activa, en coordenadas de
+        // ventana. Se guarda la posicion y no el alto porque ese panel no cuelga del
+        // mismo contenedor que la foto: restar su alto del fondo de la caja daba un
+        // borde 300 px por debajo del real (medido: alto 1113 con el panel empezando
+        // en 976, no en 1287).
+        var toolPanelTopWinPx by remember { mutableFloatStateOf(Float.NaN) }
+        // Alto visible de la caja de recorte (px): es lo que de verdad se ve de la
+        // foto, que con un encuadre aplicado es MENOS que la foto dibujada.
+        var viewportBoxHpx by remember { mutableFloatStateOf(Float.NaN) }
         // Separacion real (px de pantalla) entre el borde inferior de la foto y el
         // cajon de Herramientas.
         val fotoCajonMargenPx = 10f
@@ -1045,6 +1055,54 @@ fun EditorScreen(
             label = "toolsShift"
         )
         val toolsShiftPxC = with(layoutDensity) { toolsShiftDp.toPx() }
+
+        // Ajuste de la foto al hueco que deja el panel de la herramienta activa (#46).
+        //
+        // El panel se dibuja como overlay pegado abajo y la foto se quedaba a su
+        // tamano: con los paneles altos (blanco y negro, desenfoque de lente) tapaba
+        // la mitad inferior, asi que la vista previa dejaba de mostrar media foto. Lo
+        // que se hace es ENCOGERLA hasta que entre entera en la banda libre y
+        // recentrarla en ella. No se toca el tamano de la caja ni el del panel: la
+        // escala va en la misma capa que el zoom, asi los toques sobre la foto siguen
+        // llegando en coordenadas sin transformar y la correspondencia con el pixel de
+        // la imagen no cambia.
+        val photoVisibleHpx = when {
+            photoDrawnHpx.isNaN() -> Float.NaN
+            viewportBoxHpx.isNaN() -> photoDrawnHpx
+            // Con encuadre, la foto dibujada es mas alta que su ventana de recorte:
+            // lo que hay que encajar es la ventana, que es lo que se ve.
+            else -> minOf(photoDrawnHpx, viewportBoxHpx)
+        }
+        // La banda empieza donde la foto ya estaba: encogerla la deja anclada por
+        // arriba y nunca la sube hasta la barra de herramientas, que es un overlay
+        // dentro de esta misma caja y no un hermano por encima.
+        val fitBandTopPx = viewportCenterYpx - photoVisibleHpx / 2f
+        val fitBandBottomPx = toolPanelTopWinPx - fotoCajonMargenPx
+        val toolFitActive = activeTool != null && geomReady &&
+            !toolPanelTopWinPx.isNaN() && !photoVisibleHpx.isNaN() &&
+            fitBandBottomPx > fitBandTopPx
+        val toolFitScaleTarget = if (!toolFitActive) {
+            1f
+        } else {
+            ((fitBandBottomPx - fitBandTopPx) / photoVisibleHpx).coerceIn(0.2f, 1f)
+        }
+        // La capa escala respecto al centro de la caja, asi que al encoger la foto su
+        // borde superior BAJA. El desplazamiento lo devuelve a donde estaba.
+        val toolFitShiftTarget = if (!toolFitActive) {
+            0f
+        } else {
+            (photoVisibleHpx - photoVisibleHpx * toolFitScaleTarget) / 2f
+        }
+        val toolFitScale by animateFloatAsState(
+            targetValue = toolFitScaleTarget,
+            animationSpec = tween(220, easing = FastOutSlowInEasing),
+            label = "toolFitScale"
+        )
+        val toolFitShiftPx by animateFloatAsState(
+            targetValue = toolFitShiftTarget,
+            animationSpec = tween(220, easing = FastOutSlowInEasing),
+            label = "toolFitShift"
+        )
 
         // Traslacion suave SOLO con el cajon de Herramientas: la foto SUBE sin
         // cambiar de tamano hasta quedar ~10px (reales) por encima del borde
@@ -1106,6 +1164,14 @@ fun EditorScreen(
                     w = h * viewportAspect
                 }
 
+                // Sistema de coordenadas de los OVERLAYS (puntos selectivos, pinceles,
+                // centro de la vineta y del desenfoque): todos son matchParentSize de la
+                // caja de la foto, que mide w x h. Dividir por el area disponible, que es
+                // mas alta, encogia la coordenada vertical: medido, un toque al 11,8% de
+                // la foto se guardaba como 9,1%, casi 30 px de imagen mas arriba (#46).
+                val photoBoxW = w
+                val photoBoxH = h
+
                 val frameW = w / g.cropWidthNorm
                 val frameH = h / g.cropHeightNorm
                 val cover = coverScale(g.totalRotationDeg, frameAspect)
@@ -1129,10 +1195,16 @@ fun EditorScreen(
                         // una franja). Con la capa fuera, recorte y contenido viajan
                         // juntos: la foto se ve entera al desplazarse.
                         .graphicsLayer {
-                            scaleX = viewScale
-                            scaleY = viewScale
+                            scaleX = viewScale * toolFitScale
+                            scaleY = viewScale * toolFitScale
                             translationX = viewOffset.x
-                            translationY = viewOffset.y - toolsShiftPxC
+                            translationY = viewOffset.y - toolsShiftPxC - toolFitShiftPx
+                        }
+                        .onGloballyPositioned { coords ->
+                            // Alto de layout de la ventana de recorte, SIN la escala de
+                            // ajuste: si se midiera ya escalado, encoger la foto
+                            // agrandaria el hueco y el calculo se realimentaria.
+                            viewportBoxHpx = coords.size.height * viewScale
                         }
                         .clipToBounds()
                         .pointerInput("debugtap") {
@@ -1206,8 +1278,8 @@ fun EditorScreen(
                                     .pointerInput(g, ptsNow.size, activePoint) {
                                         detectTapGestures(
                                             onTap = { pos ->
-                                                val fx = g.cropLeft + pos.x / viewportWpx * g.cropWidthNorm
-                                                val fy = g.cropTop + pos.y / viewportHpx * g.cropHeightNorm
+                                                val fx = g.cropLeft + pos.x / photoBoxW * g.cropWidthNorm
+                                                val fy = g.cropTop + pos.y / photoBoxH * g.cropHeightNorm
                                                 val pts = ptsNowRef.value
                                                 val near = pts.indexOfFirst {
                                                     abs(it.x - fx) < 0.04f && abs(it.y - fy) < 0.06f
@@ -1222,8 +1294,8 @@ fun EditorScreen(
                                                 }
                                             },
                                             onLongPress = { pos ->
-                                                val fx = g.cropLeft + pos.x / viewportWpx * g.cropWidthNorm
-                                                val fy = g.cropTop + pos.y / viewportHpx * g.cropHeightNorm
+                                                val fx = g.cropLeft + pos.x / photoBoxW * g.cropWidthNorm
+                                                val fy = g.cropTop + pos.y / photoBoxH * g.cropHeightNorm
                                                 val pts = ptsNowRef.value
                                                 val near = pts.indexOfFirst {
                                                     abs(it.x - fx) < 0.05f && abs(it.y - fy) < 0.07f
@@ -1244,8 +1316,8 @@ fun EditorScreen(
                                         var moveMode = false
                                         detectDragGestures(
                                             onDragStart = { pos ->
-                                                val fx = g.cropLeft + pos.x / viewportWpx * g.cropWidthNorm
-                                                val fy = g.cropTop + pos.y / viewportHpx * g.cropHeightNorm
+                                                val fx = g.cropLeft + pos.x / photoBoxW * g.cropWidthNorm
+                                                val fy = g.cropTop + pos.y / photoBoxH * g.cropHeightNorm
                                                 val pts = ptsNowRef.value
                                                 val near = pts.indexOfFirst {
                                                     abs(it.x - fx) < 0.05f && abs(it.y - fy) < 0.08f
@@ -1269,9 +1341,9 @@ fun EditorScreen(
                                                 if (moveMode) {
                                                     val p = workingPoint ?: return@detectDragGestures
                                                     workingPoint = p.copy(
-                                                        x = (p.x + amount.x / viewportWpx * g.cropWidthNorm)
+                                                        x = (p.x + amount.x / photoBoxW * g.cropWidthNorm)
                                                             .coerceIn(0f, 1f),
-                                                        y = (p.y + amount.y / viewportHpx * g.cropHeightNorm)
+                                                        y = (p.y + amount.y / photoBoxH * g.cropHeightNorm)
                                                             .coerceIn(0f, 1f)
                                                     )
                                                 } else if (activePoint in stack.selectivePoints().indices) {
@@ -1339,13 +1411,13 @@ fun EditorScreen(
                                     .pointerInput(Unit) {
                                         detectDragGestures(
                                             onDragStart = { pos ->
-                                                strokeX.add(pos.x / viewportWpx)
-                                                strokeY.add(pos.y / viewportHpx)
+                                                strokeX.add(pos.x / photoBoxW)
+                                                strokeY.add(pos.y / photoBoxH)
                                             },
                                             onDrag = { change, _ ->
                                                 change.consume()
-                                                strokeX.add(change.position.x / viewportWpx)
-                                                strokeY.add(change.position.y / viewportHpx)
+                                                strokeX.add(change.position.x / photoBoxW)
+                                                strokeY.add(change.position.y / photoBoxH)
                                             }
                                         )
                                     }
@@ -1483,13 +1555,13 @@ fun EditorScreen(
                                     .pointerInput(Unit) {
                                         detectDragGestures(
                                             onDragStart = { pos ->
-                                                strokeX.add(pos.x / viewportWpx)
-                                                strokeY.add(pos.y / viewportHpx)
+                                                strokeX.add(pos.x / photoBoxW)
+                                                strokeY.add(pos.y / photoBoxH)
                                             },
                                             onDrag = { change, _ ->
                                                 change.consume()
-                                                strokeX.add(change.position.x / viewportWpx)
-                                                strokeY.add(change.position.y / viewportHpx)
+                                                strokeX.add(change.position.x / photoBoxW)
+                                                strokeY.add(change.position.y / photoBoxH)
                                             }
                                         )
                                     }
@@ -1513,13 +1585,13 @@ fun EditorScreen(
                                     .pointerInput(Unit) {
                                         detectDragGestures(
                                             onDragStart = { pos ->
-                                                strokeX.add(pos.x / viewportWpx)
-                                                strokeY.add(pos.y / viewportHpx)
+                                                strokeX.add(pos.x / photoBoxW)
+                                                strokeY.add(pos.y / photoBoxH)
                                             },
                                             onDrag = { change, _ ->
                                                 change.consume()
-                                                strokeX.add(change.position.x / viewportWpx)
-                                                strokeY.add(change.position.y / viewportHpx)
+                                                strokeX.add(change.position.x / photoBoxW)
+                                                strokeY.add(change.position.y / photoBoxH)
                                             },
                                             // Al levantar el dedo el trazo se consolida: asi se
                                             // pueden pintar varias pasadas antes de confirmar.
@@ -1642,8 +1714,8 @@ fun EditorScreen(
                                     .matchParentSize()
                                     .pointerInput(g) {
                                         detectTapGestures { pos ->
-                                            val fx = g.cropLeft + pos.x / viewportWpx * g.cropWidthNorm
-                                            val fy = g.cropTop + pos.y / viewportHpx * g.cropHeightNorm
+                                            val fx = g.cropLeft + pos.x / photoBoxW * g.cropWidthNorm
+                                            val fy = g.cropTop + pos.y / photoBoxH * g.cropHeightNorm
                                             workingVignette = curV.copy(
                                                 centerX = fx.coerceIn(0f, 1f),
                                                 centerY = fy.coerceIn(0f, 1f)
@@ -1670,8 +1742,8 @@ fun EditorScreen(
                                     .matchParentSize()
                                     .pointerInput(g) {
                                         detectTapGestures { pos ->
-                                            val fx = g.cropLeft + pos.x / viewportWpx * g.cropWidthNorm
-                                            val fy = g.cropTop + pos.y / viewportHpx * g.cropHeightNorm
+                                            val fx = g.cropLeft + pos.x / photoBoxW * g.cropWidthNorm
+                                            val fy = g.cropTop + pos.y / photoBoxH * g.cropHeightNorm
                                             workingEdit = curL.copy(
                                                 centerX = fx.coerceIn(0f, 1f),
                                                 centerY = fy.coerceIn(0f, 1f)
@@ -1884,6 +1956,8 @@ fun EditorScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
+                        // Donde empieza el panel es donde deja de caber la foto (#46).
+                        .onGloballyPositioned { toolPanelTopWinPx = it.boundsInWindow().top }
                 ) {
                     when (activeTool) {
                                 EditorTool.CURVES -> CurvesPanel(
