@@ -1,0 +1,1 @@
+Offline photo editor in the style of Snapseed: tap a tool, drag to adjust

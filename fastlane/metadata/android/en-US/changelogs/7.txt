@@ -1,0 +1,3 @@
+Curves, per channel and for luminance, with presets. Brightness, contrast and grain in black and white, with grain size and colour. A vignette whose centre you can move. Ambiance, highlights and shadows in Tune image, and structure in Selective.
+
+This build has no self-updater and no internet permission: F-Droid updates the app.

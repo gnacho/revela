@@ -1,0 +1,29 @@
+revela is a photo editor that works the way Snapseed works: you tap a tool, then drag on the photo to adjust it. Drag vertically to choose the parameter, horizontally to set it. Nothing leaves the phone, there is no account to create, and the photo you started from is never written to.
+
+It is a clean-room implementation. No code, assets or names from Google or Nik Software, and the whole image pipeline is plain Kotlin running on the CPU, with no GPU shaders and no native libraries.
+
+<b>29 tools</b>
+
+* Tune image: exposure, contrast, saturation, ambiance, highlights, shadows, temperature and tint, with a live histogram and a one-tap Auto
+* Details, Curves (per channel and luminance), White balance with Auto and an eyedropper, Tonal contrast, HDR scape, Glamour glow, Drama, Vintage, Grainy film, Film grain, Retrolux, Grunge, Noir, Lens blur, Vignette
+* Crop, Rotate, Perspective in four modes, Expand with replicated, mirrored or flat fill
+* Selective: up to eight control points, each touching only colours like the one under it
+* Brush: exposure, saturation, temperature, dodge and burn, each on its own layer
+* Healing: paint over a blemish and it is filled by diffusion inpainting
+* Portrait and Head pose, working from landmarks you place yourself, so there is no model to download
+* Black and white with six colour filters and five developing presets
+* Double exposure with eight blend modes, Text and Frames
+
+<b>Around the tools</b>
+
+* Looks: a carousel of presets rendered from your own photo, and any set of adjustments can be saved as a named look
+* Share a look as text or as a QR code, generated on the device. The person on the other side gets your edit, not your photo
+* A layers sheet over the edit stack: hide, tweak or remove any tool, and mask any layer so it only applies where you brush it
+* Every edited photo keeps its session, so reopening it a week later lands exactly where you left off
+* Opens DNG by reading the embedded preview, which is what makes a 50 MB raw open as fast as a JPEG
+* Exports to JPEG or PNG, carrying the EXIF over
+* English and Spanish, light and dark and follow-the-system
+
+<b>Privacy</b>
+
+No analytics, no crash reporting, no advertising, no accounts. This build is compiled without the app's own updater, because F-Droid does the updating, and without it goes the INTERNET permission: it cannot reach the network at all.

@@ -1,0 +1,29 @@
+revela es un editor de fotos que funciona como funciona Snapseed: tocas una herramienta y arrastras sobre la foto para ajustarla. En vertical eliges el parámetro, en horizontal lo ajustas. Nada sale del teléfono, no hay cuenta que crear y la foto de partida no se toca nunca.
+
+Está escrito de cero. Sin código, recursos ni nombres de Google ni de Nik Software, y todo el motor de imagen es Kotlin puro sobre la CPU, sin shaders de GPU y sin librerías nativas.
+
+<b>29 herramientas</b>
+
+* Ajustar imagen: exposición, contraste, saturación, ambiente, luces, sombras, temperatura y tinte, con histograma en vivo y un Auto de un toque
+* Detalles, Curvas (por canal y de luminancia), Balance de blancos con Auto y cuentagotas, Contraste tonal, HDR, Brillo glamuroso, Drama, Vintage, Película granulada, Grano, Retrolux, Grunge, Noir, Desenfoque de lente, Viñeta
+* Recortar, Girar, Perspectiva en cuatro modos, Expandir con relleno replicado, en espejo o plano
+* Selectivo: hasta ocho puntos de control, cada uno tocando solo los colores parecidos al que tiene debajo
+* Pincel: exposición, saturación, temperatura, sobreexponer y subexponer, cada uno en su propia capa
+* Quitamanchas: pintas sobre la mancha y se rellena por difusión
+* Retrato y Pose de cabeza, sobre puntos que colocas tú, así que no hay modelo que descargar
+* Blanco y negro con seis filtros de color y cinco revelados
+* Doble exposición con ocho modos de fusión, Texto y Marcos
+
+<b>Alrededor de las herramientas</b>
+
+* Estilos: un carrusel de preajustes renderizados con tu propia foto, y cualquier conjunto de ajustes se puede guardar como estilo con nombre
+* Compartir un estilo como texto o como código QR, generado en el propio teléfono. Quien lo recibe se queda con tu edición, no con tu foto
+* Una hoja de capas sobre la pila de ediciones: ocultar, retocar o quitar cualquier herramienta, y enmascarar una capa para que solo se aplique donde la pintes
+* Cada foto editada guarda su sesión, así que abrirla una semana después te deja justo donde lo dejaste
+* Abre DNG leyendo la previa incrustada, que es lo que hace que un raw de 50 MB se abra tan rápido como un JPEG
+* Exporta a JPEG o PNG, arrastrando el EXIF
+* Inglés y español, claro y oscuro y seguir al sistema
+
+<b>Privacidad</b>
+
+Sin analítica, sin informes de fallos, sin publicidad y sin cuentas. Esta compilación va sin el actualizador propio de la aplicación, porque de actualizar se encarga F-Droid, y con él se va el permiso INTERNET: no puede salir a la red en absoluto.
