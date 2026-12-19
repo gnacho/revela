@@ -64,8 +64,23 @@ object ExportProcessor {
             val src = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
                 ?: error("no se pudo decodificar la imagen de origen")
 
-            // 2. Geometria: rotacion total + enderezado (recorte del rectangulo inscrito) + recorte
-            val rotation = Matrix().apply { postRotate(geometry.totalRotationDeg) }
+            // 2. Geometria: orientacion EXIF + rotacion total + enderezado + recorte.
+            //    El EXIF va PRIMERO para que el lienzo coincida con el de la preview.
+            val exif = runCatching {
+                ExifInterface(java.io.ByteArrayInputStream(bytes)).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION, app.revela.core.ExifOrientation.NORMAL
+                )
+            }.getOrDefault(app.revela.core.ExifOrientation.NORMAL)
+            val exifTransform = app.revela.core.ExifOrientation.transformOf(exif)
+            android.util.Log.i(
+                "revela",
+                "export: exif tag=$exif turns=${exifTransform.quarterTurns} mirror=${exifTransform.mirrorX}"
+            )
+            val rotation = Matrix().apply {
+                if (exifTransform.quarterTurns != 0) postRotate(exifTransform.quarterTurns * 90f)
+                if (exifTransform.mirrorX) postScale(-1f, 1f)
+                postRotate(geometry.totalRotationDeg)
+            }
             val rotated = Bitmap.createBitmap(src, 0, 0, src.width, src.height, rotation, true)
             if (rotated != src) src.recycle()
 
@@ -166,7 +181,11 @@ object ExportProcessor {
         }
     }
 
-    /** Copia metadatos basicos de la fuente; la orientacion va horneada (geometria aplicada). */
+    /**
+     * Copia metadatos basicos de la fuente. La orientacion de la salida es siempre NORMAL
+     * porque el pase de geometria ya horneo la orientacion EXIF del origen en los pixeles;
+     * copiar la etiqueta original giraria la imagen dos veces.
+     */
     private fun copyExif(resolver: android.content.ContentResolver, source: Uri, targetFile: java.io.File) {
         runCatching {
             val src = resolver.openInputStream(source)?.use { ExifInterface(it) } ?: return
