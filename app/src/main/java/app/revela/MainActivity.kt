@@ -695,6 +695,12 @@ fun EditorScreen(
         )
 
     var thumbJob by remember { mutableStateOf<Job?>(null) }
+    // Borde inferior de la barra superior (px de ventana). La barra es un OVERLAY
+    // dentro de la misma caja que la foto, no un hermano por encima, asi que el borde
+    // del Box no dice donde empieza el espacio libre de verdad: hay que medirla
+    // (#78, #79). Vive aqui arriba porque la barra y la foto cuelgan de ramas
+    // distintas del arbol.
+    var topBarBottomWinPx by remember { mutableFloatStateOf(Float.NaN) }
 
     /** Miniatura de la sesion actual para la biblioteca HOME (PNG en filesDir/thumbs). */
     suspend fun flushThumb() {
@@ -1157,10 +1163,21 @@ fun EditorScreen(
             // lo que hay que encajar es la ventana, que es lo que se ve.
             else -> minOf(photoDrawnHpx, viewportBoxHpx)
         }
-        // La banda empieza donde la foto ya estaba: encogerla la deja anclada por
-        // arriba y nunca la sube hasta la barra de herramientas, que es un overlay
-        // dentro de esta misma caja y no un hermano por encima.
-        val fitBandTopPx = viewportCenterYpx - photoVisibleHpx / 2f
+        // La banda libre va de debajo de la barra superior al techo del panel. Antes
+        // empezaba donde la foto ya estaba, que es bastante mas abajo porque la foto
+        // viene centrada en la caja menos la franja de 104dp: con un panel alto se
+        // descartaba media pantalla de sitio ANTES de calcular el encaje y la vista
+        // previa quedaba en miniatura con una banda muerta encima (#79).
+        //
+        // La razon de no usar el borde del Box sigue siendo valida: la barra superior
+        // es un overlay dentro de esta misma caja, asi que la foto se le meteria
+        // debajo. Por eso se mide la barra en vez de suponer donde acaba.
+        val photoTopBeforeFitPx = viewportCenterYpx - photoVisibleHpx / 2f
+        val fitBandTopPx = if (topBarBottomWinPx.isNaN()) {
+            photoTopBeforeFitPx
+        } else {
+            minOf(photoTopBeforeFitPx, topBarBottomWinPx + fotoCajonMargenPx)
+        }
         val fitBandBottomPx = toolPanelTopWinPx - fotoCajonMargenPx
         val toolFitActive = activeTool != null && geomReady &&
             !toolPanelTopWinPx.isNaN() && !photoVisibleHpx.isNaN() &&
@@ -1170,12 +1187,15 @@ fun EditorScreen(
         } else {
             app.revela.core.ViewportMath.fitScale(photoVisibleHpx, fitBandBottomPx - fitBandTopPx)
         }
-        // La capa escala respecto al centro de la caja, asi que al encoger la foto su
-        // borde superior BAJA. El desplazamiento lo devuelve a donde estaba.
+        // La capa escala respecto al centro, asi que escalar sola deja la foto
+        // centrada donde estaba. Lo que se quiere es centrarla en la banda libre: asi
+        // el aire sobrante queda repartido arriba y abajo en vez de acumulado encima.
         val toolFitShiftTarget = if (!toolFitActive) {
             0f
         } else {
-            app.revela.core.ViewportMath.fitShift(photoVisibleHpx, toolFitScaleTarget)
+            app.revela.core.ViewportMath.fitShiftCentered(
+                viewportCenterYpx, fitBandTopPx, fitBandBottomPx
+            )
         }
         val toolFitScale by animateFloatAsState(
             targetValue = toolFitScaleTarget,
@@ -2099,8 +2119,25 @@ fun EditorScreen(
 
                 // El panel ya NO solapa la foto: la foto sube como franja superior y la
                 // rejilla ocupa el espacio inferior real (patron Snapseed).
-            // Indicador fino flotando sobre la foto (nunca la encoje)
-            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+            // Indicador fino flotando sobre la foto (nunca la encoje).
+            //
+            // Va bajo la barra superior, que es otro overlay de esta misma caja: a
+            // TopCenter pelado caia en la MISMA fila que la barra y la etiqueta del
+            // parametro se escribia encima de "ABRIR" y el valor encima de la X (#78).
+            // El hueco se mide, no se supone: la barra cambia de alto con la fuente
+            // del sistema y con la barra de estado.
+            val indicatorTopPx = (topBarBottomWinPx - editorBoxTopWinPx)
+            val indicatorTop = if (indicatorTopPx.isNaN() || indicatorTopPx <= 0f) {
+                0.dp
+            } else {
+                with(LocalDensity.current) { indicatorTopPx.toDp() }
+            }
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(top = indicatorTop)
+            ) {
             // Indicador de valor fino estilo Snapseed (etiqueta + valor + linea con punto)
             val toolForValue = activeTool
             if (toolForValue == EditorTool.TUNE || toolForValue == EditorTool.SELECTIVE ||
@@ -3790,6 +3827,7 @@ fun EditorScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .onGloballyPositioned { topBarBottomWinPx = it.boundsInWindow().bottom }
             .padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

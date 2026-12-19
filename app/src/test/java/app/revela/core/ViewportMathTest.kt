@@ -123,4 +123,51 @@ class ViewportMathTest {
         assertEquals(0.3f, x, 1e-6f)
         assertEquals(0.4f, y, 1e-6f)
     }
+
+    @Test
+    fun `la foto se centra en la banda libre, no se pega al panel`() {
+        // #79: la banda va de 100 a 500, su centro es 300. Una foto centrada en 400
+        // tiene que subir 100 para quedarse centrada en la banda.
+        assertEquals(100f, ViewportMath.fitShiftCentered(400f, 100f, 500f), 0.001f)
+    }
+
+    @Test
+    fun `una foto ya centrada en la banda no se mueve`() {
+        assertEquals(0f, ViewportMath.fitShiftCentered(300f, 100f, 500f), 0.001f)
+    }
+
+    @Test
+    fun `si la banda esta por debajo la foto baja`() {
+        // Signo: positivo sube. Con la banda mas abajo que la foto, el resultado es
+        // negativo, que es bajar.
+        assertTrue(ViewportMath.fitShiftCentered(200f, 400f, 800f) < 0f)
+    }
+
+    @Test
+    fun `una banda mas alta deja mas foto a la vista`() {
+        // La razon de ser de #79: ganar banda es ganar vista previa. Con un panel que
+        // acaba en 500 y una foto de 400, empezar la banda en 100 en vez de en 250
+        // pasa de encoger a la mitad a no encoger casi.
+        val estrecha = ViewportMath.fitScale(400f, 500f - 250f)
+        val ancha = ViewportMath.fitScale(400f, 500f - 100f)
+        assertTrue(ancha > estrecha, "ancha=$ancha estrecha=$estrecha")
+        assertEquals(1f, ancha, 0.001f)
+    }
+
+    @Test
+    fun `centrar en la banda coincide con el metodo viejo cuando la banda empieza en la foto`() {
+        // MUTACION: fija la equivalencia que justifica el cambio. Si la banda empieza
+        // justo en el borde de arriba de la foto, centrarla en la banda es exactamente
+        // devolverle el borde superior, que es lo que se hacia antes.
+        val alto = 400f
+        val centro = 500f
+        val bandaTop = centro - alto / 2f
+        val bandaBottom = bandaTop + alto * 0.6f
+        val escala = ViewportMath.fitScale(alto, bandaBottom - bandaTop)
+        assertEquals(
+            ViewportMath.fitShift(alto, escala),
+            ViewportMath.fitShiftCentered(centro, bandaTop, bandaBottom),
+            0.001f
+        )
+    }
 }
