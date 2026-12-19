@@ -24,6 +24,8 @@ object ColorMath {
         val tonalShadows: Float = 0f,    // -1..1 (contraste tonal por zonas)
         val tonalMidtones: Float = 0f,   // -1..1
         val tonalHighlights: Float = 0f, // -1..1
+        val tonalShadowProtect: Float = 0f,    // 0..1 (frena el contraste tonal en el negro)
+        val tonalHighlightProtect: Float = 0f, // 0..1 (idem en el blanco)
         val highlights: Float = 0f,      // -1..1 (recuperar / abrir luces)
         val shadows: Float = 0f,         // -1..1 (hundir / levantar sombras)
         val ambiance: Float = 0f,        // -1..1 (relleno de luz + color en zonas apagadas)
@@ -48,7 +50,10 @@ object ColorMath {
         val lutCR = CurveMath.lutOrNull(a.curveR)
         val lutCG = CurveMath.lutOrNull(a.curveG)
         val lutCB = CurveMath.lutOrNull(a.curveB)
-        val tonal = tonalDelta(a.tonalShadows, a.tonalMidtones, a.tonalHighlights)
+        val tonal = tonalDelta(
+            a.tonalShadows, a.tonalMidtones, a.tonalHighlights,
+            a.tonalShadowProtect, a.tonalHighlightProtect
+        )
         val ends = endsDelta(a.shadows, a.highlights)
         return listOf(
             lutFor(mulR, contrastMul, curveLut, tonal, ends, lutCR),
@@ -137,7 +142,13 @@ object ColorMath {
     /** Deltas de nivel (0..255) por zona tonal; 0 = sin cambio. */
     data class TonalDelta(val delta: FloatArray)
 
-    fun tonalDelta(shadows: Float, midtones: Float, highlights: Float): TonalDelta? {
+    fun tonalDelta(
+        shadows: Float,
+        midtones: Float,
+        highlights: Float,
+        shadowProtect: Float = 0f,
+        highlightProtect: Float = 0f
+    ): TonalDelta? {
         if (shadows == 0f && midtones == 0f && highlights == 0f) return null
         val d = FloatArray(LUT_SIZE)
         for (i in 0 until LUT_SIZE) {
@@ -146,9 +157,28 @@ object ColorMath {
             val wS = zoneWeight(v, 0.0f, 0.5f)
             val wM = zoneWeight(v, 0.5f, 0.5f)
             val wH = zoneWeight(v, 1.0f, 0.5f)
-            d[i] = (shadows * wS + midtones * wM + highlights * wH) * 60f
+            d[i] = (shadows * wS + midtones * wM + highlights * wH) * 60f * protection(
+                v, shadowProtect, highlightProtect
+            )
         }
         return TonalDelta(d)
+    }
+
+    /**
+     * Freno del contraste tonal en los extremos (#40).
+     *
+     * Las zonas de [tonalDelta] se solapan a proposito, asi que un ajuste de sombras
+     * tambien empuja el negro y uno de luces tambien empuja el blanco, que es justo
+     * donde se recorta. La proteccion multiplica el delta por un peso cuadratico contra
+     * su extremo: al maximo deja el extremo clavado y suelta el efecto hacia el centro.
+     */
+    fun protection(v: Float, shadowProtect: Float, highlightProtect: Float): Float {
+        if (shadowProtect == 0f && highlightProtect == 0f) return 1f
+        val wS = (1f - v) * (1f - v)
+        val wH = v * v
+        val f = (1f - shadowProtect.coerceIn(0f, 1f) * wS) *
+            (1f - highlightProtect.coerceIn(0f, 1f) * wH)
+        return f.coerceIn(0f, 1f)
     }
 
     private fun zoneWeight(v: Float, center: Float, halfSpan: Float): Float {

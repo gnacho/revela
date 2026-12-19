@@ -38,7 +38,9 @@ object EffectiveAdjustments {
                 is Edit.TonalContrast -> a.copy(
                     tonalShadows = edit.shadows,
                     tonalMidtones = edit.midtones,
-                    tonalHighlights = edit.highlights
+                    tonalHighlights = edit.highlights,
+                    tonalShadowProtect = edit.shadowProtect,
+                    tonalHighlightProtect = edit.highlightProtect
                 )
                 is Edit.Heal, is Edit.Selective, is Edit.Vignette, is Edit.Bnw,
                 is Edit.Details, is Edit.Hdr, is Edit.Grain, is Edit.Glow, is Edit.LensBlur,
@@ -70,7 +72,9 @@ object EffectiveAdjustments {
             Tool.TONAL -> base.copy(
                 tonalShadows = working.tonalShadows,
                 tonalMidtones = working.tonalMidtones,
-                tonalHighlights = working.tonalHighlights
+                tonalHighlights = working.tonalHighlights,
+                tonalShadowProtect = working.tonalShadowProtect,
+                tonalHighlightProtect = working.tonalHighlightProtect
             )
             else -> base
         }
@@ -95,7 +99,10 @@ object EffectiveAdjustments {
             Edit.Curves(a.curve ?: defaultCurvePoints(), a.curveR, a.curveG, a.curveB, a.curveLuma)
         )
         Tool.TONAL -> listOf(
-            Edit.TonalContrast(a.tonalShadows, a.tonalMidtones, a.tonalHighlights)
+            Edit.TonalContrast(
+                a.tonalShadows, a.tonalMidtones, a.tonalHighlights,
+                a.tonalShadowProtect, a.tonalHighlightProtect
+            )
         )
         else -> emptyList()
     }

@@ -392,11 +392,34 @@ object FrameMath {
      * HDR-scape: refuerzo del contraste local (diferencia con un blur grande) + ligera
      * subida de sombras. strength 0..1.
      */
-    fun applyHdr(pixels: IntArray, w: Int, h: Int, strength: Float) {
+    fun applyHdr(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        strength: Float,
+        brightness: Float = 0f,
+        saturation: Float = 0f,
+        smoothing: Float = 0f,
+        style: String = HdrStyle.DEFAULT
+    ) {
         if (strength <= 0f) return
-        val radius = max(2, min(w, h) / 15)
+        val spec = HdrStyle.spec(style)
+        val radius = max(2, (min(w, h) / 15f * spec.radiusScale).toInt())
         val blurred = boxBlur(pixels, w, h, radius)
-        val k = 0.6f
+        // El suavizado parte el refuerzo en dos bandas y baja SOLO la fina.
+        //
+        // Agrandar el radio no sirve: medido sobre un damero de 1 px, pasar de radio 3 a
+        // radio 12 dejaba la energia de alta frecuencia igual (86,1 contra 86,3), porque
+        // a partir de un radio pequeno el difuminado ya se ha comido el detalle entero y
+        // la diferencia conserva su amplitud completa. Lo que hay que atenuar es la banda,
+        // no la escala a la que se mide.
+        val smooth = smoothing.coerceIn(0f, 1f)
+        val fineBlur = if (smooth > 0f) boxBlur(pixels, w, h, max(1, radius / HDR_FINE_DIV)) else null
+        val fineGain = 1f - smooth
+        val k = 0.6f * spec.gainScale
+        val lightShift = brightness * HDR_BRIGHTNESS_RANGE * 255f
+        val satMul = 1f + saturation
+        val useSat = abs(satMul - 1f) > 1e-4f
         for (i in pixels.indices) {
             val p = pixels[i]
             val b = blurred[i]
@@ -406,18 +429,49 @@ object FrameMath {
             val br = (b ushr 16) and 0xFF
             val bg = (b ushr 8) and 0xFF
             val bb = b and 0xFF
-            r = (r + strength * k * (r - br)).toInt().coerceIn(0, 255)
-            g = (g + strength * k * (g - bg)).toInt().coerceIn(0, 255)
-            bl = (bl + strength * k * (bl - bb)).toInt().coerceIn(0, 255)
+            if (fineBlur == null) {
+                // Sin suavizado es la banda unica de siempre: fina + masas sumadas.
+                r = (r + strength * k * (r - br)).toInt().coerceIn(0, 255)
+                g = (g + strength * k * (g - bg)).toInt().coerceIn(0, 255)
+                bl = (bl + strength * k * (bl - bb)).toInt().coerceIn(0, 255)
+            } else {
+                val f = fineBlur[i]
+                val fr = (f ushr 16) and 0xFF
+                val fg = (f ushr 8) and 0xFF
+                val fb = f and 0xFF
+                // detalle = pixel - difuminado corto; masas = difuminado corto - largo.
+                // Sumadas dan exactamente (pixel - difuminado largo), que es la banda
+                // unica, asi que con suavizado 0 el render no se mueve ni un nivel.
+                r = (r + strength * k * ((fr - br) + (r - fr) * fineGain)).toInt().coerceIn(0, 255)
+                g = (g + strength * k * ((fg - bg) + (g - fg) * fineGain)).toInt().coerceIn(0, 255)
+                bl = (bl + strength * k * ((fb - bb) + (bl - fb) * fineGain)).toInt().coerceIn(0, 255)
+            }
             // subida de sombras leve: mas en las zonas oscuras
             val luma = (r * 54 + g * 183 + bl * 19) / 256
-            val lift = strength * 0.10f * (1f - luma / 255f) * 255f
-            r = (r + lift).toInt().coerceIn(0, 255)
-            g = (g + lift).toInt().coerceIn(0, 255)
-            bl = (bl + lift).toInt().coerceIn(0, 255)
-            pixels[i] = (p and 0xFF000000.toInt()) or (r shl 16) or (g shl 8) or bl
+            val lift = strength * 0.10f * spec.liftScale * (1f - luma / 255f) * 255f
+            var rf = r + lift + lightShift
+            var gf = g + lift + lightShift
+            var bf = bl + lift + lightShift
+            if (useSat) {
+                // La saturacion del HDR va DESPUES del refuerzo local: el tono mapeado es
+                // el que hay que saturar, no el de partida.
+                val y = 0.2126f * rf + 0.7152f * gf + 0.0722f * bf
+                rf = y + (rf - y) * satMul
+                gf = y + (gf - y) * satMul
+                bf = y + (bf - y) * satMul
+            }
+            pixels[i] = (p and 0xFF000000.toInt()) or
+                (rf.toInt().coerceIn(0, 255) shl 16) or
+                (gf.toInt().coerceIn(0, 255) shl 8) or
+                bf.toInt().coerceIn(0, 255)
         }
     }
+
+    /** Cuanto puede desplazar el brillo del HDR, en fraccion del rango. */
+    const val HDR_BRIGHTNESS_RANGE = 0.30f
+
+    /** Divisor del radio largo que da el radio con el que se separa el detalle fino. */
+    const val HDR_FINE_DIV = 4
 
     /** Grano determinista: ruido de hash entero sobre la luminancia. strength 0..1. */
     fun applyGrain(
@@ -485,36 +539,98 @@ object FrameMath {
      * Brillo glamuroso (glamour glow): screen-blend con una copia difuminada,
      * mezclado por strength. v' = 255 - (255-v)*(255-blur(v))/255.
      */
-    fun applyGlow(pixels: IntArray, w: Int, h: Int, strength: Float) {
+    fun applyGlow(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        strength: Float,
+        saturation: Float = 0f,
+        warmth: Float = 0f,
+        style: String = GlowStyle.DEFAULT
+    ) {
         if (strength <= 0f) return
-        val radius = max(2, min(w, h) / 25)
+        val spec = GlowStyle.spec(style)
+        val radius = max(2, (min(w, h) / 25f * spec.radiusScale).toInt())
         val blurred = boxBlur(pixels, w, h, radius)
+        val satMul = 1f + saturation
+        val useSat = abs(satMul - 1f) > 1e-4f
+        // El calor se aplica al resultado entero, no solo al halo: un retrato glamuroso
+        // se calienta en la copia, no solo en las luces.
+        val warmR = 1f + warmth * GLOW_WARMTH_RANGE
+        val warmB = 1f - warmth * GLOW_WARMTH_RANGE
+        val useWarm = abs(warmth) > 1e-4f
         for (i in pixels.indices) {
             val p = pixels[i]
             val b = blurred[i]
             val r = (p ushr 16) and 0xFF
             val g = (p ushr 8) and 0xFF
             val bl = p and 0xFF
-            val br = (b ushr 16) and 0xFF
+            // El tinte del estilo va sobre la capa difuminada ANTES de mezclar: asi tine
+            // el halo y deja en paz lo que ya estaba nitido.
+            val br = (((b ushr 16) and 0xFF) * spec.tintR).toInt().coerceIn(0, 255)
             val bg = (b ushr 8) and 0xFF
-            val bb = b and 0xFF
+            val bb = ((b and 0xFF) * spec.tintB).toInt().coerceIn(0, 255)
             val sr = 255 - (255 - r) * (255 - br) / 255
             val sg = 255 - (255 - g) * (255 - bg) / 255
             val sb = 255 - (255 - bl) * (255 - bb) / 255
-            val nr = (r + (sr - r) * strength).toInt().coerceIn(0, 255)
-            val ng = (g + (sg - g) * strength).toInt().coerceIn(0, 255)
-            val nb = (bl + (sb - bl) * strength).toInt().coerceIn(0, 255)
-            pixels[i] = (p and 0xFF000000.toInt()) or (nr shl 16) or (ng shl 8) or nb
+            var rf = r + (sr - r) * strength
+            var gf = g + (sg - g) * strength
+            var bf = bl + (sb - bl) * strength
+            if (useSat) {
+                val y = 0.2126f * rf + 0.7152f * gf + 0.0722f * bf
+                rf = y + (rf - y) * satMul
+                gf = y + (gf - y) * satMul
+                bf = y + (bf - y) * satMul
+            }
+            if (useWarm) {
+                rf *= warmR
+                bf *= warmB
+            }
+            pixels[i] = (p and 0xFF000000.toInt()) or
+                (rf.toInt().coerceIn(0, 255) shl 16) or
+                (gf.toInt().coerceIn(0, 255) shl 8) or
+                bf.toInt().coerceIn(0, 255)
         }
     }
 
-    /** Desenfoque radial (lens blur): radio de blur crece con la distancia al centro del marco. */
-    fun applyLensBlur(pixels: IntArray, w: Int, h: Int, strength: Float) {
-        if (strength <= 0f) return
-        val cx = (w - 1) / 2f
-        val cy = (h - 1) / 2f
-        val maxDist = sqrt(cx * cx + cy * cy)
+    /** Cuanto mueve el calor del brillo glamuroso los canales rojo y azul. */
+    const val GLOW_WARMTH_RANGE = 0.25f
+
+    /**
+     * Desenfoque de lente: una zona nitida con la forma elegida y desenfoque creciente
+     * alrededor.
+     *
+     * Con [radius] 0 y [transition] 1 la caida es la rampa lineal que habia antes de #40,
+     * sin zona nitida, asi que una sesion guardada entonces se revela igual.
+     */
+    fun applyLensBlur(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        strength: Float,
+        shape: String = BlurShape.CIRCULAR,
+        centerX: Float = 0.5f,
+        centerY: Float = 0.5f,
+        radius: Float = 0f,
+        transition: Float = 1f,
+        angleDeg: Float = 0f,
+        vignette: Float = 0f
+    ) {
+        if (strength <= 0f) {
+            if (vignette > 0f) applyVignette(pixels, w, h, vignette, 0f, centerX, centerY)
+            return
+        }
+        val cx = centerX * (w - 1)
+        val cy = centerY * (h - 1)
+        // Como en la vineta: con el centro movido se normaliza contra la esquina mas
+        // lejana, para que la transicion acabe de cubrir el marco y no deje una banda.
+        val maxDist = sqrt(
+            max(cx, w - 1 - cx).let { it * it } + max(cy, h - 1 - cy).let { it * it }
+        )
         if (maxDist <= 0f) return
+        val rad = Math.toRadians(angleDeg.toDouble())
+        val cos = kotlin.math.cos(rad).toFloat()
+        val sin = kotlin.math.sin(rad).toFloat()
         val maxR = max(2, min(w, h) / 12)
         val levels = 4
         val blurs = Array(levels + 1) { k ->
@@ -525,8 +641,8 @@ object FrameMath {
             for (x in 0 until w) {
                 val dx = x - cx
                 val dy = y - cy
-                val d = sqrt(dx * dx + dy * dy) / maxDist
-                val r = strength * maxR * d
+                val d = shapeDistance(dx, dy, cos, sin, shape) / maxDist
+                val r = strength * maxR * blurProfile(d, radius, transition)
                 val kf = (r / step).coerceIn(0f, levels.toFloat())
                 val k0 = kf.toInt()
                 val k1 = min(k0 + 1, levels)
@@ -547,6 +663,38 @@ object FrameMath {
                 pixels[i] = (p and 0xFF000000.toInt()) or (nr shl 16) or (ng shl 8) or nb
             }
         }
+        // La vineta del desenfoque va DESPUES: oscurecer antes y difuminar luego
+        // emborronaria el propio oscurecido y el borde dejaria de verse limpio.
+        if (vignette > 0f) applyVignette(pixels, w, h, vignette, 0f, centerX, centerY)
+    }
+
+    /**
+     * Distancia a la zona nitida segun la forma, en pixeles y sin normalizar.
+     *
+     * La lineal mide solo la distancia PERPENDICULAR a la banda, asi que a lo largo de
+     * ella todo queda nitido hasta el borde del marco: es el plano inclinado de una
+     * basculante, no un circulo estirado.
+     */
+    fun shapeDistance(dx: Float, dy: Float, cos: Float, sin: Float, shape: String): Float {
+        val u = dx * cos + dy * sin
+        val v = -dx * sin + dy * cos
+        return when (shape) {
+            BlurShape.LINEAR -> abs(v)
+            BlurShape.ELLIPTICAL -> sqrt((u / BlurShape.ELLIPSE_ASPECT).let { it * it } + v * v)
+            else -> sqrt(u * u + v * v)
+        }
+    }
+
+    /**
+     * Cuanto desenfoque toca a una distancia normalizada: 0 dentro de la zona nitida y 1
+     * pasada la transicion.
+     *
+     * La rampa es lineal a proposito. Con radio 0 y transicion 1 sale la identidad, que
+     * es exactamente la formula anterior a #40.
+     */
+    fun blurProfile(d: Float, radius: Float, transition: Float): Float {
+        val width = max(transition, 1e-3f)
+        return ((d - radius) / width).coerceIn(0f, 1f)
     }
 
     /**
