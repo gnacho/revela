@@ -218,3 +218,116 @@ object VintageStyle {
     /** Grano de la receta original a fuerza plena. */
     const val BASE_GRAIN = 0.25f
 }
+
+/**
+ * Estilos de Pelicula granulada.
+ *
+ * Lo que hace que una foto se lea como pelicula no es el ruido, es la respuesta de la
+ * emulsion: los negros no cierran del todo, las luces se frenan antes de llegar al
+ * blanco y cada emulsion tiene su viraje. El ruido encima de una foto digital sin tocar
+ * sigue pareciendo una foto digital con ruido.
+ *
+ * Las escalas estan referidas a la receta anterior a #56 (saturacion -0,25, contraste
+ * 0,1, grano 0,6).
+ */
+object GrainyFilmStyle {
+    const val CLASSIC = "classic"
+    const val WARM = "warm"
+    const val COOL = "cool"
+    const val FADED = "faded"
+    const val PUNCH = "punch"
+    const val GREEN = "green"
+    const val AMBER = "amber"
+    const val PUSHED = "pushed"
+
+    /** El de fabrica deja el color donde lo dejaba la receta anterior a #56. */
+    const val DEFAULT = CLASSIC
+
+    val ids = listOf(CLASSIC, WARM, COOL, FADED, PUNCH, GREEN, AMBER, PUSHED)
+
+    /**
+     * @param contrast escala del contraste de la receta.
+     * @param saturation escala de la bajada de saturacion.
+     * @param grainSize tamano del grumo, 0..1.
+     * @param grainScale cuanto grano trae el estilo de serie. Sin esto, el estilo solo
+     *   decidia el TAMANO del grumo y una pelicula forzada salia tan limpia como una
+     *   diapositiva de 50 ISO, que es justo lo contrario de lo que pasa al forzarla.
+     * @param colourGrain grano moteado de color, de emulsion en color forzada.
+     */
+    data class Spec(
+        val contrast: Float,
+        val saturation: Float,
+        val shadows: Cast,
+        val mids: Cast,
+        val highs: Cast,
+        val fade: Float,
+        val grainSize: Float,
+        val grainScale: Float,
+        val colourGrain: Boolean
+    )
+
+    @Suppress("MagicNumber")
+    fun spec(id: String): Spec = when (id) {
+        // Calido: negativo de consumo, con los medios hacia el amarillo.
+        WARM -> Spec(
+            contrast = 1.5f, saturation = 0.7f,
+            shadows = Cast(r = 0.10f, b = -0.10f), mids = Cast(r = 0.20f, g = 0.08f, b = -0.22f),
+            highs = Cast(r = 0.15f, b = -0.15f), fade = 0.18f, grainSize = 0.2f, grainScale = 1f, colourGrain = false
+        )
+        // Frio: diapositiva, sombras azules y luces limpias.
+        COOL -> Spec(
+            contrast = 2f, saturation = 0.5f,
+            shadows = Cast(r = -0.18f, b = 0.28f), mids = Cast(b = 0.10f),
+            highs = Cast(r = -0.05f, b = 0.08f), fade = 0.12f, grainSize = 0.1f, grainScale = 0.7f, colourGrain = false
+        )
+        // Lavado: el negro no cierra, que es el defecto clasico de un negativo viejo.
+        FADED -> Spec(
+            contrast = 0.3f, saturation = 1.6f,
+            shadows = Cast(r = -0.20f, g = 0.05f, b = 0.25f), mids = Cast(),
+            highs = Cast(r = 0.12f, g = 0.05f), fade = 0.60f, grainSize = 0.45f, grainScale = 1.3f,
+            colourGrain = false
+        )
+        // Contrastada: emulsion dura, poco grano y los dos extremos cerrados.
+        PUNCH -> Spec(
+            contrast = 4f, saturation = 0.2f,
+            shadows = Cast(b = 0.08f), mids = Cast(), highs = Cast(r = 0.06f),
+            fade = 0f, grainSize = 0.05f, grainScale = 0.35f, colourGrain = false
+        )
+        // Verde: el viraje de un negativo de cine, verde en las sombras.
+        GREEN -> Spec(
+            contrast = 1.2f, saturation = 1.1f,
+            shadows = Cast(r = -0.22f, g = 0.22f, b = -0.05f), mids = Cast(g = 0.10f, b = -0.08f),
+            highs = Cast(r = 0.10f, g = 0.10f, b = -0.15f), fade = 0.30f,
+            grainSize = 0.3f, grainScale = 1.1f, colourGrain = false
+        )
+        // Ambar: todo hacia el naranja quemado, con el grano grueso.
+        AMBER -> Spec(
+            contrast = 1.8f, saturation = 2.2f,
+            shadows = Cast(r = 0.28f, b = -0.20f), mids = Cast(r = 0.35f, g = 0.12f, b = -0.35f),
+            highs = Cast(r = 0.30f, g = 0.15f, b = -0.28f), fade = 0.25f,
+            grainSize = 0.55f, grainScale = 1.4f, colourGrain = false
+        )
+        // Forzada: la que de verdad tiene grano, y ademas de color, que es lo que sale
+        // al revelar una pelicula por encima de su sensibilidad.
+        PUSHED -> Spec(
+            contrast = 3f, saturation = 0.8f,
+            shadows = Cast(g = 0.10f, b = 0.10f), mids = Cast(), highs = Cast(r = 0.08f),
+            fade = 0.35f, grainSize = 0.7f, grainScale = 2f, colourGrain = true
+        )
+        // Clasica: el color de la receta de siempre, sin viraje por rangos.
+        else -> Spec(
+            contrast = 1f, saturation = 1f,
+            shadows = Cast(), mids = Cast(), highs = Cast(), fade = 0f,
+            grainSize = 0f, grainScale = 1f, colourGrain = false
+        )
+    }
+
+    /** Contraste de la receta original a fuerza plena. */
+    const val BASE_CONTRAST = 0.1f
+
+    /** Bajada de saturacion de la receta original a fuerza plena. */
+    const val BASE_SATURATION = -0.25f
+
+    /** Grano de la receta original a fuerza plena (y valor de fabrica del deslizador). */
+    const val BASE_GRAIN = 0.6f
+}

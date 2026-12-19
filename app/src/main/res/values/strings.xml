@@ -417,4 +417,12 @@
     <string name="vintage_sepia">Sepia</string>
     <string name="vintage_magenta">Magenta</string>
     <string name="vignette_strength">Vignette</string>
+    <string name="film_classic">Classic</string>
+    <string name="film_warm">Warm</string>
+    <string name="film_cool">Cool</string>
+    <string name="film_faded">Faded</string>
+    <string name="film_punch">Punchy</string>
+    <string name="film_green">Cine green</string>
+    <string name="film_amber">Amber</string>
+    <string name="film_pushed">Pushed</string>
 </resources>

@@ -489,6 +489,36 @@ object FrameMath {
         }
     }
 
+    /**
+     * Pelicula granulada (#56): respuesta de color de una emulsion + su grano.
+     *
+     * El grano va AL FINAL y no entre el color, que es donde lo dejaba la receta. En una
+     * pelicula el grano es la propia emulsion: lo que se revela encima pasa por el, no
+     * antes que el.
+     */
+    fun applyGrainyFilm(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        strength: Float,
+        grain: Float,
+        style: String
+    ) {
+        if (strength <= 0f) return
+        val sp = GrainyFilmStyle.spec(style)
+        val t = strength.coerceIn(0f, 1f)
+        val adj = ColorMath.Adjustments(
+            contrast = (GrainyFilmStyle.BASE_CONTRAST * sp.contrast * t).coerceIn(-1f, 1f),
+            saturation = (GrainyFilmStyle.BASE_SATURATION * sp.saturation * t).coerceIn(-1f, 1f)
+        )
+        ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
+        applyToneCast(pixels, sp.shadows, sp.mids, sp.highs, sp.fade, t)
+        applyGrain(
+            pixels, w, h, (grain.coerceIn(0f, 1f) * sp.grainScale * t).coerceIn(0f, 1f), sp.grainSize,
+            colour = sp.colourGrain, modulate = true
+        )
+    }
+
     /** v' = v + amount * (v - blur(v)); conserva el alpha. */
     private fun unsharp(pixels: IntArray, blurred: IntArray, w: Int, h: Int, amount: Float) {
         for (i in pixels.indices) {
@@ -593,13 +623,19 @@ object FrameMath {
     const val HDR_FINE_DIV = 4
 
     /** Grano determinista: ruido de hash entero sobre la luminancia. strength 0..1. */
+    /**
+     * @param modulate grano de pelicula en vez de ruido parejo (#56): la cantidad de
+     *   grano depende de lo expuesto que este el pixel. Apagado por defecto, que es
+     *   como lo quiere la herramienta Grano.
+     */
     fun applyGrain(
         pixels: IntArray,
         w: Int,
         h: Int,
         strength: Float,
         size: Float = 0f,
-        colour: Boolean = false
+        colour: Boolean = false,
+        modulate: Boolean = false
     ) {
         if (strength <= 0f) return
         val amplitude = 60f
@@ -615,17 +651,22 @@ object FrameMath {
                 val bl = p and 0xFF
                 val gx = x / block
                 val gy = y / block
+                val gain = if (modulate) {
+                    filmGrainWeight((r * 77 + g * 150 + bl * 29) / 256f / 255f)
+                } else {
+                    1f
+                }
                 if (colour) {
                     // Un hash por canal: el grano deja de ser una sombra gris y pasa a
                     // ser moteado de color, como una emulsion en color revelada forzada.
-                    val nr = (r + (hashNoise(gx, gy, 0) * strength * amplitude).toInt()).coerceIn(0, 255)
-                    val ng = (g + (hashNoise(gx, gy, 1) * strength * amplitude).toInt()).coerceIn(0, 255)
-                    val nb = (bl + (hashNoise(gx, gy, 2) * strength * amplitude).toInt()).coerceIn(0, 255)
+                    val nr = (r + (hashNoise(gx, gy, 0) * strength * gain * amplitude).toInt()).coerceIn(0, 255)
+                    val ng = (g + (hashNoise(gx, gy, 1) * strength * gain * amplitude).toInt()).coerceIn(0, 255)
+                    val nb = (bl + (hashNoise(gx, gy, 2) * strength * gain * amplitude).toInt()).coerceIn(0, 255)
                     pixels[i] = (p and 0xFF000000.toInt()) or (nr shl 16) or (ng shl 8) or nb
                 } else {
                     val luma = (r * 54 + g * 183 + bl * 19) / 256
                     val n = hashNoise(gx, gy, 0)
-                    val delta = (n * strength * amplitude).toInt()
+                    val delta = (n * strength * gain * amplitude).toInt()
                     val nl = (luma + delta).coerceIn(0, 255)
                     val diff = nl - luma
                     val nr = (r + diff).coerceIn(0, 255)
@@ -634,6 +675,28 @@ object FrameMath {
                     pixels[i] = (p and 0xFF000000.toInt()) or (nr shl 16) or (ng shl 8) or nb
                 }
             }
+        }
+    }
+
+    /** Donde tiene el grano de pelicula su maximo, en luminancia 0..1. */
+    private const val GRAIN_PEAK = 0.45f
+
+    /**
+     * Cuanto grano le toca a un pixel segun lo expuesto que este (#56).
+     *
+     * El ruido parejo delata que es digital: en una pelicula el grano es plata
+     * revelada, asi que no hay nada que granular donde no se expuso (el negro) ni donde
+     * se expuso del todo (una luz quemada), y el maximo cae algo por debajo del medio.
+     * La caida hacia el blanco es mas rapida que hacia el negro porque una alta luz
+     * quemada se queda lisa de golpe, mientras que una sombra densa todavia conserva
+     * algo de estructura.
+     */
+    fun filmGrainWeight(v: Float): Float {
+        val x = v.coerceIn(0f, 1f)
+        return if (x <= GRAIN_PEAK) {
+            (x / GRAIN_PEAK).pow(0.75f)
+        } else {
+            ((1f - x) / (1f - GRAIN_PEAK)).pow(1.5f)
         }
     }
 
