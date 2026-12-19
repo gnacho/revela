@@ -296,6 +296,13 @@
     <string name="layers_redo">Rehacer</string>
     <string name="layers_revert">Revertir todo</string>
     <string name="layer_delete">Eliminar capa</string>
+    <string name="layer_mask">Enmascarar capa</string>
+    <string name="layer_mask_edit">Editar la mascara de la capa</string>
+    <string name="mask_editing">Mascara: %1$s</string>
+    <string name="mask_hint">Pinta donde se aplica esta capa. Sin trazos se aplica a toda la foto.</string>
+    <string name="mask_hint_inverted">Pinta donde NO se aplica esta capa.</string>
+    <string name="mask_invert">Invertir</string>
+    <string name="mask_clear">Borrar mascara</string>
 
     <!-- Formatos de exportacion y valores con unidad -->
     <string name="format_jpeg" translatable="false">JPEG</string>

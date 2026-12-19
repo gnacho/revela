@@ -15,6 +15,10 @@ data class OverlayFrame(val pixels: IntArray, val w: Int, val h: Int)
  * conmutativos entre si y asi se evita acumular redondeo de 8 bits en cada paso). Una
  * pila que solo lleve color produce exactamente el mismo resultado que antes de #8.
  *
+ * Cada capa puede llevar su MASCARA (#21): se aplica sobre una copia y se mezcla con lo
+ * que habia segun la densidad pintada. Una capa de color con mascara no se puede plegar
+ * con sus vecinas, asi que corta la pasada y va por su cuenta.
+ *
  * El recorte, el enderezado fino, el texto y el marco se aplican fuera.
  */
 object FramePipeline {
@@ -26,6 +30,16 @@ object FramePipeline {
         else -> false
     }
 
+    /**
+     * Capas que admiten mascara: las que pinta este pase. Geometria, texto y marco se
+     * aplican fuera y cambian el tamano del lienzo, asi que una mascara del marco no
+     * tendria donde encajar.
+     */
+    fun isMaskable(e: Edit): Boolean = when (e) {
+        is Edit.Perspective, is Edit.Expand, is Edit.TextOverlay, is Edit.Frame, is Edit.HeadPose -> false
+        else -> true
+    }
+
     fun apply(
         pixels: IntArray,
         w: Int,
@@ -33,7 +47,8 @@ object FramePipeline {
         stack: EditStack,
         edits: List<Edit> = stack.edits,
         identity: Boolean = false,
-        overlay: OverlayFrame? = null
+        overlay: OverlayFrame? = null,
+        masks: Map<String, LayerMask> = stack.masks
     ) {
         if (identity) return
 
@@ -47,12 +62,26 @@ object FramePipeline {
         }
 
         for (e in edits) {
-            if (isGlobalColour(e)) {
+            val density = MaskMath.density(masks[e.toolId], w, h)
+
+            if (isGlobalColour(e) && density == null) {
                 colourRun.add(e)
                 continue
             }
-            // Lo que viene no es color: hay que materializar el color pendiente antes.
+            // Lo que viene no se puede plegar con el color pendiente: o no es color, o
+            // lleva su propia mascara y necesita una pasada para ella sola.
             flushColour()
+
+            // Con mascara hay que guardar como estaba el marco para poder mezclar despues.
+            val before = if (density != null) pixels.copyOf() else null
+
+            if (isGlobalColour(e)) {
+                val adj = EffectiveAdjustments.fromEdits(listOf(e))
+                ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
+                if (before != null && density != null) MaskMath.blendInPlace(pixels, before, density)
+                continue
+            }
+
             when (e) {
                 is Edit.Heal ->
                     if (e.strokes.isNotEmpty()) {
@@ -90,6 +119,8 @@ object FramePipeline {
                 // GeometryPass y TextCompositor despues.
                 else -> {}
             }
+
+            if (before != null && density != null) MaskMath.blendInPlace(pixels, before, density)
         }
         flushColour()
     }

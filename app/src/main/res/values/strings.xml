@@ -296,6 +296,13 @@
     <string name="layers_redo">Redo</string>
     <string name="layers_revert">Revert all</string>
     <string name="layer_delete">Delete layer</string>
+    <string name="layer_mask">Mask layer</string>
+    <string name="layer_mask_edit">Edit layer mask</string>
+    <string name="mask_editing">Mask: %1$s</string>
+    <string name="mask_hint">Paint where this layer applies. Without strokes it applies to the whole photo.</string>
+    <string name="mask_hint_inverted">Paint where this layer does NOT apply.</string>
+    <string name="mask_invert">Invert</string>
+    <string name="mask_clear">Clear mask</string>
 
     <!-- Formatos de exportacion y valores con unidad -->
     <string name="format_jpeg" translatable="false">JPEG</string>

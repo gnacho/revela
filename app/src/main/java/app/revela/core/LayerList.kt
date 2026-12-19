@@ -9,19 +9,30 @@ data class LayerRow(
     val toolId: String,
     val label: String,
     val hidden: Boolean,
-    val tool: String
+    val tool: String,
+    /** Hay una mascara pintada para esta capa. */
+    val masked: Boolean = false,
+    /** La capa admite mascara (ver [FramePipeline.isMaskable]). */
+    val maskable: Boolean = true
 )
 
 object LayerList {
 
     /** Orden de presentacion: el orden real del stack (de la primera a la ultima aplicada). */
-    fun rows(edits: List<Edit>, hidden: Set<String>, labelFor: (Edit) -> String): List<LayerRow> =
+    fun rows(
+        edits: List<Edit>,
+        hidden: Set<String>,
+        masks: Map<String, LayerMask> = emptyMap(),
+        labelFor: (Edit) -> String
+    ): List<LayerRow> =
         edits.map { edit ->
             LayerRow(
                 toolId = edit.toolId,
                 label = labelFor(edit),
                 hidden = edit.toolId in hidden,
-                tool = edit.toolId
+                tool = edit.toolId,
+                masked = masks[edit.toolId]?.isEmpty == false,
+                maskable = FramePipeline.isMaskable(edit)
             )
         }
 
