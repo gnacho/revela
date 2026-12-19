@@ -3,7 +3,8 @@ package app.revela
 import androidx.annotation.StringRes
 import app.revela.core.Tool
 import app.revela.core.WbParam
-import app.revela.core.Presets
+import app.revela.core.Edit
+import app.revela.core.PortraitMath
 
 /**
  * Catalogo de herramientas del editor: identidades, presets y los parametros que
@@ -35,6 +36,7 @@ fun toolLabelRes(toolId: String): Int = when (toolId.substringBefore(':')) {
     Tool.RETROLUX -> R.string.tool_retrolux
     Tool.GRUNGE -> R.string.tool_grunge
     Tool.NOIR -> R.string.tool_noir
+    Tool.PORTRAIT -> R.string.tool_portrait
     Tool.HDR -> R.string.tool_hdr
     Tool.GRAIN -> R.string.tool_grain
     Tool.GLOW -> R.string.tool_glow
@@ -72,7 +74,7 @@ enum class EditorTool(val id: String) {
     RETROLUX(Tool.RETROLUX),
     GRUNGE(Tool.GRUNGE),
     NOIR(Tool.NOIR),
-    PORTRAIT("portrait"),
+    PORTRAIT(Tool.PORTRAIT),
     DOUBLE_EXPO(Tool.DOUBLE_EXPO),
     TEXT(Tool.TEXT),
     FRAME(Tool.FRAME),
@@ -82,12 +84,6 @@ enum class EditorTool(val id: String) {
      * favoritos: se entra desde la hoja de capas, sobre una capa concreta.
      */
     MASK("mask")
-}
-
-/** Receta de preset asociada a una herramienta (las que siguen siendo un atajo). */
-fun EditorTool.presetKind(): Presets.Kind? = when (this) {
-    EditorTool.PORTRAIT -> Presets.Kind.PORTRAIT
-    else -> null
 }
 
 /** Pestañas inferiores disponibles. */
@@ -117,6 +113,19 @@ fun hdrStyleLabel(id: String): Int = when (id) {
     app.revela.core.HdrStyle.FINE -> R.string.hdr_fine
     app.revela.core.HdrStyle.STRONG -> R.string.hdr_strong
     else -> R.string.hdr_nature
+}
+
+/** Etiqueta de cada estilo de Retrato (#66). */
+@StringRes
+fun portraitStyleLabel(id: String): Int = when (id) {
+    app.revela.core.PortraitStyle.SMOOTH -> R.string.portrait_smooth
+    app.revela.core.PortraitStyle.BRIGHT -> R.string.portrait_bright
+    app.revela.core.PortraitStyle.GLOW -> R.string.portrait_glow
+    app.revela.core.PortraitStyle.MATTE -> R.string.portrait_matte
+    app.revela.core.PortraitStyle.WARM -> R.string.portrait_warm
+    app.revela.core.PortraitStyle.COOL -> R.string.portrait_cool
+    app.revela.core.PortraitStyle.STUDIO -> R.string.portrait_studio
+    else -> R.string.portrait_natural
 }
 
 /** Etiqueta de cada estilo de Noir (#59). */
@@ -258,4 +267,21 @@ fun expandFillLabel(id: String): Int = when (id) {
     app.revela.core.ExpandFill.MIRROR -> R.string.mirror_fill
     app.revela.core.ExpandFill.SMART -> R.string.smart_fill
     else -> R.string.edge_fill
+}
+
+/**
+ * Mete en el edit la cara que encontro el detector (#66).
+ *
+ * Si no hay cara, se queda la de fabrica: el centro del encuadre, con `faceFound` en
+ * falso para que el panel pueda decirlo en vez de disimularlo.
+ */
+fun Edit.Portrait.withFace(face: PortraitMath.Face?): Edit.Portrait {
+    if (face == null || !face.found) return this
+    return copy(
+        faceX = face.x,
+        faceY = face.y,
+        faceRadius = face.radius,
+        eyeDistance = face.eyeDistance,
+        faceFound = true
+    )
 }

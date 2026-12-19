@@ -131,11 +131,13 @@ import app.revela.core.EditStack
 import app.revela.core.GeometryModel
 import app.revela.core.Look
 import app.revela.core.Tool
+import app.revela.core.PortraitMath
 import app.revela.render.BaseImage
 import app.revela.core.EffectiveAdjustments
 import app.revela.core.HiddenLayers
 import app.revela.core.LayerList
 import app.revela.render.ExportProcessor
+import app.revela.render.FaceFinder
 import app.revela.render.PreviewRender
 import app.revela.render.SessionIndexStore
 import app.revela.render.SessionStore
@@ -546,7 +548,10 @@ fun EditorScreen(
 
     // Herramientas nuevas: estado de trabajo generico (un solo edit) + intensidad de preset
     var workingEdit by remember { mutableStateOf<Edit?>(null) }
-    var workingPresetIntensity by remember { mutableFloatStateOf(Float.NaN) }
+    // Retrato (#66): donde cae la cara. Se busca UNA vez por foto, no en cada render: el
+    // detector cuesta y, sobre todo, puede dar un resultado distinto sobre la vista previa
+    // y sobre la foto entera, con lo que lo exportado tendria el foco en otro sitio.
+    var detectedFace by remember { mutableStateOf<PortraitMath.Face?>(null) }
 
     // Perspectiva / Expandir / Pincel / Pose: estado de trabajo
     var perspMode by remember { mutableStateOf("free") }
@@ -750,11 +755,6 @@ fun EditorScreen(
                 EffectiveAdjustments.workingEditsFor(activeColourToolId(), adj)
             )
         }
-        val pk = activeTool?.presetKind()
-        if (pk != null && !workingPresetIntensity.isNaN()) {
-            val toolIds = pk.toolIds()
-            list = list.filterNot { it.toolId in toolIds } + pk.edits(workingPresetIntensity)
-        }
         // Capas ocultas: se conservan en la pila (y en el JSON) pero no se pintan
         return list.filterNot { it.toolId in hiddenLayers }
     }
@@ -863,7 +863,6 @@ fun EditorScreen(
                 strokeX.clear()
                 strokeY.clear()
                 workingEdit = null
-                workingPresetIntensity = Float.NaN
                 overlayImage = null
                 val restored = loaded?.let { SessionStore.load(context, uri) }
                 stack = restored?.first ?: EditStack()
@@ -909,7 +908,28 @@ fun EditorScreen(
         stackVersion++
     }
 
-    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingPresetIntensity, overlayImage, maskTarget, maskInverted, maskStrokes) {
+    // La cara se busca al abrir Retrato, no al abrir la foto: es trabajo que la mayoria
+    // de las sesiones no necesita, y el detector tarda decimas sobre una foto grande.
+    LaunchedEffect(base, activeTool) {
+        if (activeTool != EditorTool.PORTRAIT || base == null || detectedFace != null) {
+            return@LaunchedEffect
+        }
+        val b = base ?: return@LaunchedEffect
+        val found = withContext(Dispatchers.Default) {
+            val bmp = b.toBitmap()
+            try {
+                FaceFinder.find(bmp)
+            } finally {
+                bmp.recycle()
+            }
+        }
+        detectedFace = found
+        // Si el usuario ya habia tocado un deslizador antes de que terminase la busqueda,
+        // ese edit lleva la cara de apano: se le mete la de verdad en cuanto se sabe.
+        (workingEdit as? Edit.Portrait)?.let { if (!it.faceFound) workingEdit = it.withFace(found) }
+    }
+
+    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, overlayImage, maskTarget, maskInverted, maskStrokes) {
         val b = base ?: return@LaunchedEffect
         renderJob?.cancel()
         val snapshotEdits = effectiveEdits()
@@ -3052,29 +3072,18 @@ fun EditorScreen(
                                 )
 
                                 EditorTool.PORTRAIT -> {
-                                    val kind = activeTool?.presetKind()
-                                    if (kind != null) {
-                                        val current = if (workingPresetIntensity.isNaN()) 0f else workingPresetIntensity
-                                        StrengthPanel(
-                                            label = stringResource(kind.labelRes),
-                                            value = current,
-                                            onValueChange = { workingPresetIntensity = it },
-                                            onReset = {
-                                                workingPresetIntensity = Float.NaN
-                                                kind.toolIds().forEach { stack.removeTool(it) }
-                                                stackVersion++
-                                                persistSession()
-                                            },
-                                            onApply = {
-                                                val t = if (workingPresetIntensity.isNaN()) current else workingPresetIntensity
-                                                kind.edits(t).forEach { stack.apply(it) }
-                                                stackVersion++
-                                                workingPresetIntensity = Float.NaN
-                                                persistSession()
-                                                activeTool = null
-                                            }
-                                        )
-                                    }
+                                    val cur = (workingEdit as? Edit.Portrait)
+                                        ?: stack.edits.filterIsInstance<Edit.Portrait>().firstOrNull()
+                                        ?: Edit.Portrait().withFace(detectedFace)
+                                    PortraitPanel(
+                                        cur = cur,
+                                        onEdit = { workingEdit = it },
+                                        onReset = { resetTool(Tool.PORTRAIT) },
+                                        onApply = {
+                                            commitWorkingEdit(cur)
+                                            activeTool = null
+                                        }
+                                    )
                                 }
 
                                 EditorTool.DOUBLE_EXPO -> {
@@ -3674,7 +3683,6 @@ fun EditorScreen(
                 strokeX.clear()
                 strokeY.clear()
                 workingEdit = null
-                workingPresetIntensity = Float.NaN
                 // La mascara en curso se descarta; la que ya estaba guardada no se toca.
                 maskTarget = null
                 maskStrokes = emptyList()
@@ -3741,7 +3749,6 @@ fun EditorScreen(
                 activePoint = -1
                 activeTool = null
                 workingEdit = null
-                workingPresetIntensity = Float.NaN
             }) { Icon(Icons.Outlined.Check, stringResource(R.string.done), tint = Ui.icon) }
         }
     }

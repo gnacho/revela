@@ -691,6 +691,44 @@ object FrameMath {
         }
     }
 
+    /**
+     * Retrato (#66).
+     *
+     * El orden de la receta se respeta (estructura -> saturacion -> brillo) y lo nuevo
+     * va detras: primero se alisa la piel, luego se aclaran los ojos y al final el foco.
+     * Los ojos despues del alisado a proposito, porque el alisado es justo lo que se los
+     * come si se deja suelto.
+     */
+    @Suppress("LongParameterList")
+    fun applyPortrait(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        strength: Float,
+        smoothing: Float,
+        eyes: Float,
+        spotlight: Float,
+        face: PortraitMath.Face,
+        style: String
+    ) {
+        if (strength <= 0f) return
+        val sp = PortraitStyle.spec(style)
+        val t = strength.coerceIn(0f, 1f)
+        applyDetails(pixels, w, h, PortraitStyle.BASE_STRUCTURE * sp.structure * t, 0f)
+        val adj = ColorMath.Adjustments(
+            saturation = (PortraitStyle.BASE_SATURATION * sp.saturation * t).coerceIn(-1f, 1f)
+        )
+        ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
+        applyGlow(pixels, w, h, (PortraitStyle.BASE_GLOW * sp.glow * t).coerceIn(0f, 1f))
+        PortraitMath.smoothSkin(pixels, w, h, smoothing.coerceIn(0f, 1f) * sp.smoothing * t, face)
+        PortraitMath.tintSkin(pixels, w, h, t, face, sp.skin)
+        PortraitMath.clarifyEyes(pixels, w, h, eyes.coerceIn(0f, 1f) * t, face)
+        PortraitMath.spotlight(
+            pixels, w, h,
+            ((spotlight.coerceIn(0f, 1f) + sp.spotlight * 0.35f) * t).coerceIn(0f, 1f), face
+        )
+    }
+
     /** v' = v + amount * (v - blur(v)); conserva el alpha. */
     private fun unsharp(pixels: IntArray, blurred: IntArray, w: Int, h: Int, amount: Float) {
         for (i in pixels.indices) {

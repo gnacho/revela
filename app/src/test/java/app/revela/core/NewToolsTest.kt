@@ -153,19 +153,17 @@ class NewToolsTest {
     }
 
     @Test
-    fun `preset retrato es no-op a intensidad cero`() {
-        assertTrue(Presets.Kind.PORTRAIT.edits(0f).isEmpty())
-        assertTrue(Presets.Kind.PORTRAIT.edits(1f).isNotEmpty())
-    }
-
-    @Test
-    fun `preset retrato escala con la intensidad`() {
-        // Drama (#54), Vintage (#55), Pelicula granulada (#56), Retrolux (#57), Grunge
-        // (#58) y Noir (#59) dejaron de ser recetas: ahora son capas propias, con su
-        // test aparte. Retrato es la ultima que queda (#23).
-        val half = Presets.Kind.PORTRAIT.edits(0.5f)
-        val d = half.filterIsInstance<Edit.Details>().first()
-        assertEquals(-0.3f * 0.5f, d.structure, 1e-4f)
+    fun `ya no queda ninguna receta`() {
+        // Los seis filtros (#54-#59) y Retrato (#66) eran recetas de `Presets`: escribian
+        // edits que ya existian en vez de tener render propio. Al salir el ultimo,
+        // `Presets.kt` se fue con el, y cada uno tiene ahora su test aparte.
+        val capas = listOf<Edit>(
+            Edit.Drama(strength = 1f), Edit.Vintage(strength = 1f),
+            Edit.GrainyFilm(strength = 1f), Edit.Retrolux(strength = 1f),
+            Edit.Grunge(strength = 1f), Edit.Noir(strength = 1f),
+            Edit.Portrait(strength = 1f)
+        )
+        assertEquals(7, capas.map { it.toolId }.distinct().size, "cada filtro es una capa")
     }
 
     @Test

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import app.revela.core.Edit
 import app.revela.core.GrainyFilmStyle
 import app.revela.core.GrungeStyle
 import app.revela.core.NoirStyle
+import app.revela.core.PortraitStyle
 import app.revela.core.RetroluxStyle
 import app.revela.core.VintageStyle
 
@@ -141,6 +143,48 @@ fun GrainyFilmPanel(
         }
         ParamSlider(stringResource(R.string.tool_grain), cur.grain) {
             onEdit(cur.copy(grain = it))
+        }
+        FilterActions(onReset, onApply)
+    }
+}
+
+/**
+ * Retrato (#66): estilos, alisado de piel, claridad de ojos y foco.
+ *
+ * Se dice si la cara se encontro o no. Es la diferencia entre tocar un deslizador que
+ * actua donde se ve la cara y tocar uno que actua en el centro del encuadre por si acaso,
+ * y el usuario tiene derecho a saber cual de las dos cosas esta haciendo.
+ */
+@Composable
+fun PortraitPanel(
+    cur: Edit.Portrait,
+    onEdit: (Edit.Portrait) -> Unit,
+    onReset: () -> Unit,
+    onApply: () -> Unit
+) {
+    FilterPanel(scrollable = true) {
+        Text(
+            text = stringResource(
+                if (cur.faceFound) R.string.face_found else R.string.face_not_found
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp)
+        )
+        StyleChips(
+            ids = PortraitStyle.ids,
+            selected = cur.style,
+            label = { portraitStyleLabel(it) }
+        ) { onEdit(cur.copy(style = it)) }
+        ParamSlider(stringResource(R.string.intensity), cur.strength) {
+            onEdit(cur.copy(strength = it))
+        }
+        ParamSlider(stringResource(R.string.skin_smoothing), cur.smoothing) {
+            onEdit(cur.copy(smoothing = it))
+        }
+        ParamSlider(stringResource(R.string.eye_clarity), cur.eyes) { onEdit(cur.copy(eyes = it)) }
+        ParamSlider(stringResource(R.string.face_spotlight), cur.spotlight) {
+            onEdit(cur.copy(spotlight = it))
         }
         FilterActions(onReset, onApply)
     }

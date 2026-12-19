@@ -39,6 +39,7 @@ object Tool {
     const val RETROLUX = "retrolux"
     const val GRUNGE = "grunge"
     const val NOIR = "noir"
+    const val PORTRAIT = "portrait"
 }
 
 /** Punto de control selectivo (coordenadas normalizadas al marco). */
@@ -167,6 +168,34 @@ sealed interface Edit {
     @SerialName("details")
     data class Details(val structure: Float = 0f, val sharpening: Float = 0f) : Edit {
         override val toolId: String get() = Tool.DETAILS
+    }
+
+    /**
+     * Retrato (#66): alisado de piel, claridad de ojos y foco, sobre la cara.
+     *
+     * Donde cae la cara se guarda en la pila, no se vuelve a buscar en cada render: la
+     * busqueda cuesta y, sobre todo, un detector puede dar un resultado distinto sobre
+     * la vista previa reducida y sobre la foto entera, con lo que la foto exportada
+     * tendria el foco en otro sitio. Se busca una vez, al abrir la herramienta.
+     */
+    @Serializable
+    @SerialName("portrait")
+    data class Portrait(
+        val strength: Float = 0f,    // 0..1
+        val smoothing: Float = 0f,   // 0..1
+        val eyes: Float = 0f,        // 0..1
+        val spotlight: Float = 0f,   // 0..1
+        val faceX: Float = 0.5f,
+        val faceY: Float = 0.45f,
+        val faceRadius: Float = 0.3f,
+        val eyeDistance: Float = 0f,
+        val faceFound: Boolean = false,
+        val style: String = PortraitStyle.DEFAULT
+    ) : Edit {
+        override val toolId: String get() = Tool.PORTRAIT
+
+        val face: PortraitMath.Face
+            get() = PortraitMath.Face(faceX, faceY, faceRadius, eyeDistance, faceFound)
     }
 
     /**

@@ -2,7 +2,6 @@ package app.revela
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -14,9 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -105,34 +102,6 @@ internal val textColorChips = listOf(
     R.string.red to 0xFFFF0000L,
     R.string.yellow to 0xFFFFFF00L
 )
-
-/** Panel de intensidad 0..1 generico (HDR, grano, brillo, desenfoque y presets). */
-@Composable
-fun StrengthPanel(
-    label: String,
-    value: Float,
-    onValueChange: (Float) -> Unit,
-    onReset: () -> Unit,
-    onApply: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Ui.panel)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        Text(stringResource(R.string.value_percent, label, (value * 100).toInt()), color = Ui.text, fontSize = 13.sp)
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = 0f..1f
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onReset) { Text(stringResource(R.string.reset)) }
-            Button(onClick = onApply) { Text(stringResource(R.string.apply)) }
-        }
-    }
-}
 
 /**
  * Fila de estilos de una herramienta (#40).
