@@ -1084,14 +1084,14 @@ fun EditorScreen(
         val toolFitScaleTarget = if (!toolFitActive) {
             1f
         } else {
-            ((fitBandBottomPx - fitBandTopPx) / photoVisibleHpx).coerceIn(0.2f, 1f)
+            app.revela.core.ViewportMath.fitScale(photoVisibleHpx, fitBandBottomPx - fitBandTopPx)
         }
         // La capa escala respecto al centro de la caja, asi que al encoger la foto su
         // borde superior BAJA. El desplazamiento lo devuelve a donde estaba.
         val toolFitShiftTarget = if (!toolFitActive) {
             0f
         } else {
-            (photoVisibleHpx - photoVisibleHpx * toolFitScaleTarget) / 2f
+            app.revela.core.ViewportMath.fitShift(photoVisibleHpx, toolFitScaleTarget)
         }
         val toolFitScale by animateFloatAsState(
             targetValue = toolFitScaleTarget,
@@ -1278,8 +1278,13 @@ fun EditorScreen(
                                     .pointerInput(g, ptsNow.size, activePoint) {
                                         detectTapGestures(
                                             onTap = { pos ->
-                                                val fx = g.cropLeft + pos.x / photoBoxW * g.cropWidthNorm
-                                                val fy = g.cropTop + pos.y / photoBoxH * g.cropHeightNorm
+                                                val (fx, fy) = app.revela.core.ViewportMath.normalized(
+
+                                                    pos.x, pos.y, photoBoxW, photoBoxH,
+
+                                                    g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
+
+                                                )
                                                 val pts = ptsNowRef.value
                                                 val near = pts.indexOfFirst {
                                                     abs(it.x - fx) < 0.04f && abs(it.y - fy) < 0.06f
@@ -1294,8 +1299,13 @@ fun EditorScreen(
                                                 }
                                             },
                                             onLongPress = { pos ->
-                                                val fx = g.cropLeft + pos.x / photoBoxW * g.cropWidthNorm
-                                                val fy = g.cropTop + pos.y / photoBoxH * g.cropHeightNorm
+                                                val (fx, fy) = app.revela.core.ViewportMath.normalized(
+
+                                                    pos.x, pos.y, photoBoxW, photoBoxH,
+
+                                                    g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
+
+                                                )
                                                 val pts = ptsNowRef.value
                                                 val near = pts.indexOfFirst {
                                                     abs(it.x - fx) < 0.05f && abs(it.y - fy) < 0.07f
@@ -1316,8 +1326,13 @@ fun EditorScreen(
                                         var moveMode = false
                                         detectDragGestures(
                                             onDragStart = { pos ->
-                                                val fx = g.cropLeft + pos.x / photoBoxW * g.cropWidthNorm
-                                                val fy = g.cropTop + pos.y / photoBoxH * g.cropHeightNorm
+                                                val (fx, fy) = app.revela.core.ViewportMath.normalized(
+
+                                                    pos.x, pos.y, photoBoxW, photoBoxH,
+
+                                                    g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
+
+                                                )
                                                 val pts = ptsNowRef.value
                                                 val near = pts.indexOfFirst {
                                                     abs(it.x - fx) < 0.05f && abs(it.y - fy) < 0.08f
@@ -1714,8 +1729,13 @@ fun EditorScreen(
                                     .matchParentSize()
                                     .pointerInput(g) {
                                         detectTapGestures { pos ->
-                                            val fx = g.cropLeft + pos.x / photoBoxW * g.cropWidthNorm
-                                            val fy = g.cropTop + pos.y / photoBoxH * g.cropHeightNorm
+                                            val (fx, fy) = app.revela.core.ViewportMath.normalized(
+
+                                                pos.x, pos.y, photoBoxW, photoBoxH,
+
+                                                g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
+
+                                            )
                                             workingVignette = curV.copy(
                                                 centerX = fx.coerceIn(0f, 1f),
                                                 centerY = fy.coerceIn(0f, 1f)
@@ -1742,8 +1762,13 @@ fun EditorScreen(
                                     .matchParentSize()
                                     .pointerInput(g) {
                                         detectTapGestures { pos ->
-                                            val fx = g.cropLeft + pos.x / photoBoxW * g.cropWidthNorm
-                                            val fy = g.cropTop + pos.y / photoBoxH * g.cropHeightNorm
+                                            val (fx, fy) = app.revela.core.ViewportMath.normalized(
+
+                                                pos.x, pos.y, photoBoxW, photoBoxH,
+
+                                                g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
+
+                                            )
                                             workingEdit = curL.copy(
                                                 centerX = fx.coerceIn(0f, 1f),
                                                 centerY = fy.coerceIn(0f, 1f)
