@@ -367,7 +367,9 @@ fun LooksCarousel(
         modifier = modifier
             .background(Ui.bg)
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            // El aire vertical sale de LooksStrip: la banda tiene alto fijo y lo que
+            // no cabe se recorta por abajo, o sea los nombres (#83).
+            .padding(horizontal = 10.dp, vertical = app.revela.core.LooksStrip.ROW_PAD_V_DP.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Look.entries.forEach { look ->
@@ -393,7 +395,7 @@ fun LooksCarousel(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
                     .clickable { onSelect(look) }
-                    .padding(4.dp)
+                    .padding(horizontal = 4.dp, vertical = app.revela.core.LooksStrip.ITEM_PAD_V_DP.dp)
             ) {
                 val th = thumbs[look.id]
                 if (th != null) {
@@ -402,7 +404,7 @@ fun LooksCarousel(
                         contentDescription = stringResource(look.labelRes),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(app.revela.core.LooksStrip.THUMB_DP.dp)
                             .graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -417,7 +419,7 @@ fun LooksCarousel(
                 } else {
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(app.revela.core.LooksStrip.THUMB_DP.dp)
                             .background(Ui.panel, RoundedCornerShape(8.dp))
                     )
                 }
@@ -427,7 +429,7 @@ fun LooksCarousel(
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp)
+                    modifier = Modifier.padding(top = app.revela.core.LooksStrip.LABEL_TOP_DP.dp)
                 )
             }
         }
@@ -456,7 +458,7 @@ fun LooksCarousel(
                         onClick = { onSelectCustom(cs) },
                         onLongClick = { onManageCustom(cs) }
                     )
-                    .padding(4.dp)
+                    .padding(horizontal = 4.dp, vertical = app.revela.core.LooksStrip.ITEM_PAD_V_DP.dp)
             ) {
                 Box {
                     val th = customThumbs[cs.id]
@@ -466,7 +468,7 @@ fun LooksCarousel(
                             contentDescription = cs.name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(64.dp)
+                                .size(app.revela.core.LooksStrip.THUMB_DP.dp)
                                 .graphicsLayer {
                                     scaleX = scale
                                     scaleY = scale
@@ -481,7 +483,7 @@ fun LooksCarousel(
                     } else {
                         Box(
                             modifier = Modifier
-                                .size(64.dp)
+                                .size(app.revela.core.LooksStrip.THUMB_DP.dp)
                                 .background(Ui.panel, RoundedCornerShape(8.dp))
                         )
                     }
@@ -508,7 +510,7 @@ fun LooksCarousel(
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp)
+                    modifier = Modifier.padding(top = app.revela.core.LooksStrip.LABEL_TOP_DP.dp)
                 )
             }
         }
@@ -517,11 +519,11 @@ fun LooksCarousel(
             modifier = Modifier
                 .clip(RoundedCornerShape(10.dp))
                 .clickable { onSaveNew() }
-                .padding(4.dp)
+                .padding(horizontal = 4.dp, vertical = app.revela.core.LooksStrip.ITEM_PAD_V_DP.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(app.revela.core.LooksStrip.THUMB_DP.dp)
                     .background(Ui.panel, RoundedCornerShape(8.dp))
                     .border(1.dp, Ui.line, RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center
@@ -539,7 +541,7 @@ fun LooksCarousel(
                 fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 4.dp)
+                modifier = Modifier.padding(top = app.revela.core.LooksStrip.LABEL_TOP_DP.dp)
             )
         }
     }
