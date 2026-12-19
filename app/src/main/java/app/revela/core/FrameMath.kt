@@ -38,6 +38,21 @@ object FrameMath {
         return Triple(out, outW, outH)
     }
 
+    /** Espejo horizontal en el sitio (columna x <-> columna w-1-x). */
+    fun mirrorHorizontalInPlace(pixels: IntArray, w: Int, h: Int) {
+        val half = w / 2
+        for (y in 0 until h) {
+            val row = y * w
+            for (x in 0 until half) {
+                val a = row + x
+                val b = row + (w - 1 - x)
+                val tmp = pixels[a]
+                pixels[a] = pixels[b]
+                pixels[b] = tmp
+            }
+        }
+    }
+
     /**
      * Aplica sobre pixels la lista de puntos de control selectivos (espacio de marco).
      * Cada punto ajusta brillo/contraste/saturacion en su zona por similitud de color

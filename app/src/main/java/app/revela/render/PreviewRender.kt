@@ -70,7 +70,30 @@ object PreviewRender {
         val w = bmp.width
         val h = bmp.height
         bmp.recycle()
-        BaseImage(pixels, w, h)
+
+        // La orientacion EXIF se endereza aqui: a partir de este punto el resto de la
+        // app (recorte, vineta, perspectiva, texto) trabaja sobre el lienzo ya correcto.
+        val transform = readExifTransform(resolver, uri)
+        if (transform.isIdentity) return@withContext BaseImage(pixels, w, h)
+        val (ox, ow, oh) = app.revela.core.ExifOrientation.apply(pixels, w, h, transform)
+        android.util.Log.i(
+            "revela",
+            "decode exif turns=${transform.quarterTurns} mirror=${transform.mirrorX} -> ${ow}x$oh"
+        )
+        BaseImage(ox, ow, oh)
+    }
+
+    /** Lee la etiqueta EXIF Orientation del origen; identidad si no se puede leer. */
+    fun readExifTransform(resolver: ContentResolver, uri: Uri): app.revela.core.ExifTransform {
+        val tag = runCatching {
+            resolver.openInputStream(uri)?.use {
+                androidx.exifinterface.media.ExifInterface(it).getAttributeInt(
+                    androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                    app.revela.core.ExifOrientation.NORMAL
+                )
+            }
+        }.getOrNull() ?: app.revela.core.ExifOrientation.NORMAL
+        return app.revela.core.ExifOrientation.transformOf(tag)
     }
 
     /** Renderiza el marco con TODA la pila (sanar->color->selectivo->vineta) o la original. */
