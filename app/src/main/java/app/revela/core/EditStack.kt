@@ -107,7 +107,12 @@ sealed interface Edit {
 
     @Serializable
     @SerialName("vignette")
-    data class Vignette(val strength: Float = 0f) : Edit {
+    data class Vignette(
+        val strength: Float = 0f,
+        val inner: Float = 0f,       // -1..1 (brillo del centro)
+        val centerX: Float = 0.5f,   // 0..1 sobre el marco
+        val centerY: Float = 0.5f
+    ) : Edit {
         override val toolId: String get() = Tool.VIGNETTE
     }
 
@@ -125,7 +130,12 @@ sealed interface Edit {
 
     @Serializable
     @SerialName("bnw")
-    data class Bnw(val filter: String = "neutral") : Edit {
+    data class Bnw(
+        val filter: String = "neutral",
+        val brightness: Float = 0f,  // -1..1 sobre el gris ya convertido
+        val contrast: Float = 0f,    // -1..1
+        val grain: Float = 0f        // 0..1
+    ) : Edit {
         override val toolId: String get() = Tool.BNW
     }
 
@@ -153,7 +163,11 @@ sealed interface Edit {
 
     @Serializable
     @SerialName("grain")
-    data class Grain(val strength: Float = 0f) : Edit {
+    data class Grain(
+        val strength: Float = 0f,
+        val size: Float = 0f,        // 0..1 (fino -> grueso)
+        val colour: Boolean = false  // grano de color en vez de monocromo
+    ) : Edit {
         override val toolId: String get() = Tool.GRAIN
     }
 

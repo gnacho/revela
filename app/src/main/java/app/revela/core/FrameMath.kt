@@ -236,19 +236,34 @@ object FrameMath {
     }
 
     /** Aplica vineta radial centrada en el marco (strength 0..1). */
-    fun applyVignette(pixels: IntArray, w: Int, h: Int, strength: Float) {
-        if (strength <= 0f) return
-        val cx = w / 2f
-        val cy = h / 2f
-        val maxD = sqrt(cx * cx + cy * cy)
+    fun applyVignette(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        strength: Float,
+        inner: Float = 0f,
+        centerX: Float = 0.5f,
+        centerY: Float = 0.5f
+    ) {
+        if (strength == 0f && inner == 0f) return
+        val cx = centerX * w
+        val cy = centerY * h
+        // Con el centro movido las cuatro esquinas ya no equidistan: se normaliza contra
+        // la mas lejana para que d siga acabando en 1 y el borde del marco quede cubierto.
+        val maxD = sqrt(
+            max(cx, w - cx).let { it * it } + max(cy, h - cy).let { it * it }
+        )
         for (y in 0 until h) {
             for (x in 0 until w) {
                 val dx = x - cx
                 val dy = y - cy
                 val d = sqrt(dx * dx + dy * dy) / maxD
                 val fall = smoothstep(VIGNETTE_START, 1f, d)
-                if (fall <= 0f) continue
-                val factor = 1f - strength * fall
+                // El interior es el complementario: manda donde la caida exterior aun no
+                // ha empezado, asi que los dos controles no se pisan en la misma zona.
+                val core = 1f - smoothstep(0f, VIGNETTE_START, d)
+                if (fall <= 0f && core <= 0f) continue
+                val factor = (1f - strength * fall) * (1f + inner * core * INNER_RANGE)
                 val i = y * w + x
                 val p = pixels[i]
                 var r = ((p ushr 16) and 0xFF) * factor
@@ -266,6 +281,9 @@ object FrameMath {
     }
 
     const val VIGNETTE_START = 0.35f
+
+    /** Cuanto puede aclarar u oscurecer el centro el brillo interior, como factor. */
+    const val INNER_RANGE = 0.60f
 
     fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
         val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
@@ -402,9 +420,19 @@ object FrameMath {
     }
 
     /** Grano determinista: ruido de hash entero sobre la luminancia. strength 0..1. */
-    fun applyGrain(pixels: IntArray, w: Int, h: Int, strength: Float) {
+    fun applyGrain(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        strength: Float,
+        size: Float = 0f,
+        colour: Boolean = false
+    ) {
         if (strength <= 0f) return
         val amplitude = 60f
+        // El tamano es el lado del grumo en pixeles: el ruido se muestrea en una rejilla
+        // mas gruesa, que es lo que separa un grano fino de pelicula de uno de 400 ISO.
+        val block = grainBlock(size)
         for (y in 0 until h) {
             for (x in 0 until w) {
                 val i = y * w + x
@@ -412,22 +440,39 @@ object FrameMath {
                 val r = (p ushr 16) and 0xFF
                 val g = (p ushr 8) and 0xFF
                 val bl = p and 0xFF
-                val luma = (r * 54 + g * 183 + bl * 19) / 256
-                val n = hashNoise(x, y)
-                val delta = (n * strength * amplitude).toInt()
-                val nl = (luma + delta).coerceIn(0, 255)
-                val diff = nl - luma
-                val nr = (r + diff).coerceIn(0, 255)
-                val ng = (g + diff).coerceIn(0, 255)
-                val nb = (bl + diff).coerceIn(0, 255)
-                pixels[i] = (p and 0xFF000000.toInt()) or (nr shl 16) or (ng shl 8) or nb
+                val gx = x / block
+                val gy = y / block
+                if (colour) {
+                    // Un hash por canal: el grano deja de ser una sombra gris y pasa a
+                    // ser moteado de color, como una emulsion en color revelada forzada.
+                    val nr = (r + (hashNoise(gx, gy, 0) * strength * amplitude).toInt()).coerceIn(0, 255)
+                    val ng = (g + (hashNoise(gx, gy, 1) * strength * amplitude).toInt()).coerceIn(0, 255)
+                    val nb = (bl + (hashNoise(gx, gy, 2) * strength * amplitude).toInt()).coerceIn(0, 255)
+                    pixels[i] = (p and 0xFF000000.toInt()) or (nr shl 16) or (ng shl 8) or nb
+                } else {
+                    val luma = (r * 54 + g * 183 + bl * 19) / 256
+                    val n = hashNoise(gx, gy, 0)
+                    val delta = (n * strength * amplitude).toInt()
+                    val nl = (luma + delta).coerceIn(0, 255)
+                    val diff = nl - luma
+                    val nr = (r + diff).coerceIn(0, 255)
+                    val ng = (g + diff).coerceIn(0, 255)
+                    val nb = (bl + diff).coerceIn(0, 255)
+                    pixels[i] = (p and 0xFF000000.toInt()) or (nr shl 16) or (ng shl 8) or nb
+                }
             }
         }
     }
 
-    /** Hash entero determinista (x, y) -> ruido -1..1 con semilla fija. */
-    private fun hashNoise(x: Int, y: Int): Float {
-        var h = x * 374761393 + y * 668265263 + GRAIN_SEED
+    /** Lado del grumo de grano en pixeles para un tamano 0..1. */
+    fun grainBlock(size: Float): Int = 1 + (size.coerceIn(0f, 1f) * GRAIN_MAX_BLOCK).toInt()
+
+    /** Grumo maximo que puede pedir el tamano, en pixeles menos uno. */
+    const val GRAIN_MAX_BLOCK = 5f
+
+    /** Hash entero determinista (x, y, canal) -> ruido -1..1 con semilla fija. */
+    private fun hashNoise(x: Int, y: Int, channel: Int): Float {
+        var h = x * 374761393 + y * 668265263 + channel * 2147483647 + GRAIN_SEED
         h = (h xor (h ushr 13)) * 1274126177
         h = h xor (h ushr 16)
         val u = (h and 0x7FFFFFFF).toDouble() / 2147483647.0
@@ -593,18 +638,47 @@ object BnwFilters {
     }
 }
 
-/** Convierte el marco a blanco y negro con los pesos del filtro elegido. */
-fun applyBnw(pixels: IntArray, filter: String) {
+/**
+ * Convierte el marco a blanco y negro con los pesos del filtro elegido y, despues,
+ * aplica el brillo, el contraste y el grano propios de la herramienta.
+ *
+ * El orden importa: brillo y contraste van SOBRE el gris, no sobre el color de
+ * partida, porque en una copia en papel el filtro va en la camara y el revelado
+ * despues. Si se hicieran antes serian los de Ajustar, que ya existen aparte.
+ */
+fun applyBnw(
+    pixels: IntArray,
+    filter: String,
+    brightness: Float = 0f,
+    contrast: Float = 0f,
+    grain: Float = 0f,
+    w: Int = 0,
+    h: Int = 0
+) {
     val wts = BnwFilters.byName(filter)
     val wr = wts[0]
     val wg = wts[1]
     val wb = wts[2]
+    val lift = brightness * BNW_BRIGHTNESS_RANGE
+    val contrastMul = 1f + contrast
+    val plain = brightness == 0f && contrast == 0f
     for (i in pixels.indices) {
         val p = pixels[i]
         val r = (p shr 16) and 0xFF
         val g = (p shr 8) and 0xFF
         val b = p and 0xFF
-        val gray = (r * wr + g * wg + b * wb).toInt().coerceIn(0, 255)
+        var v = (r * wr + g * wg + b * wb) / 255f
+        if (!plain) {
+            v += lift
+            v = (v - 0.5f) * contrastMul + 0.5f
+        }
+        val gray = (v * 255f).toInt().coerceIn(0, 255)
         pixels[i] = (p and 0xFF000000.toInt()) or (gray shl 16) or (gray shl 8) or gray
     }
+    if (grain > 0f && w > 0 && h > 0) {
+        FrameMath.applyGrain(pixels, w, h, grain)
+    }
 }
+
+/** Cuanto sube o baja el nivel el brillo del blanco y negro al maximo, en 0..1. */
+const val BNW_BRIGHTNESS_RANGE = 0.35f

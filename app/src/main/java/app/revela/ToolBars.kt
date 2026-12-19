@@ -100,6 +100,7 @@ import androidx.compose.material.icons.outlined.Flare
 import androidx.compose.material.icons.outlined.HdrStrong
 import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.RotateRight
@@ -209,6 +210,7 @@ fun toolCatalog(): List<Triple<EditorTool, androidx.compose.ui.graphics.vector.I
     Triple(EditorTool.DRAMA, Icons.Outlined.Bolt, R.string.tool_drama),
     Triple(EditorTool.VINTAGE, Icons.Outlined.PhotoCamera, R.string.tool_vintage),
     Triple(EditorTool.GRAINY_FILM, Icons.Outlined.Movie, R.string.tool_grainy_film),
+    Triple(EditorTool.GRAIN, Icons.Outlined.Grain, R.string.tool_grain),
     Triple(EditorTool.RETROLUX, Icons.Outlined.Flare, R.string.tool_retrolux),
     Triple(EditorTool.GRUNGE, Icons.Outlined.Texture, R.string.tool_grunge),
     Triple(EditorTool.BNW, Icons.Outlined.FilterBAndW, R.string.tool_bnw),

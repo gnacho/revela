@@ -101,7 +101,6 @@
     <string name="selective_hint">Toca para añadir punto (máx 8) - arrastra el punto para moverlo - pulsación larga para borrar - desliza en horizontal para ajustar</string>
 
     <!-- Vignette / heal / brush percentages -->
-    <string name="intensity_percent">Intensidad: %1$d%%</string>
     <string name="brush_size_percent">Brocha: %1$d%%</string>
     <string name="heal_area">Sanar zona</string>
     <string name="discard_stroke">Descartar trazo</string>
@@ -147,6 +146,12 @@
     <string name="green">Verde</string>
     <string name="blue">Azul</string>
     <string name="color">Color</string>
+    <string name="outer_brightness">Brillo exterior</string>
+    <string name="inner_brightness">Brillo interior</string>
+    <string name="grain_size">Tamaño del grano</string>
+    <string name="coloured_grain">Grano de color</string>
+    <string name="grain">Grano</string>
+    <string name="vignette_center_hint">Toca la foto para mover el centro de la viñeta.</string>
     <string name="bnw_hint">Cada filtro pondera los canales al pasar a blanco y negro.</string>
 
     <!-- Double exposure -->
