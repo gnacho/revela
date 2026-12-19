@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- The in-app updater checks this app's own releases on GitHub (the app's only network use). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The in-app updater hands the downloaded APK to the system installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <application
+        android:name=".RevelaApp"
         android:label="revela"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Revela"
@@ -36,6 +42,17 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+
+        <!-- The downloaded update APK, read only by the system installer. -->
+        <provider
+            android:name=".update.UpdateFileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
     </application>
 
 </manifest>

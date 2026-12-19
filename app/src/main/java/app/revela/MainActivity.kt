@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
@@ -149,6 +150,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.revela.update.InstallPermissionDialog
+import app.revela.update.UpdateDialog
+import app.revela.update.UpdateMessage
+import app.revela.update.UpdateViewModel
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.filled.Brush
@@ -203,6 +209,16 @@ class MainActivity : ComponentActivity() {
 
     /** URI que nos manda otra app ("Editar con", "Compartir"); null en arranque normal. */
     private val incomingUri = mutableStateOf<Uri?>(null)
+
+    /** Actualizador in-app: comprueba releases de GitHub y ofrece instalar la versión nueva. */
+    private val updateViewModel: UpdateViewModel by viewModels {
+        val app = application as RevelaApp
+        UpdateViewModel.factory(
+            app.updateRepository,
+            app.updateInstaller,
+            BuildConfig.VERSION_NAME,
+        )
+    }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
@@ -301,6 +317,23 @@ class MainActivity : ComponentActivity() {
                         mutableStateOf(!WelcomeStore.isSeen(context.filesDir))
                     }
 
+                    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+
+                    // Anuncia una versión nueva al arrancar (a lo sumo una vez al día).
+                    LaunchedEffect(Unit) { updateViewModel.checkOnStart() }
+                    // El resultado de "Buscar actualizaciones" se comunica con un toast.
+                    LaunchedEffect(updateState.message) {
+                        val message = updateState.message ?: return@LaunchedEffect
+                        val text = when (message) {
+                            UpdateMessage.UpToDate -> getString(R.string.update_up_to_date)
+                            is UpdateMessage.RateLimited -> getString(R.string.update_rate_limited)
+                            UpdateMessage.CheckFailed -> getString(R.string.update_check_failed)
+                            UpdateMessage.DownloadFailed -> getString(R.string.update_download_failed)
+                        }
+                        Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show()
+                        updateViewModel.messageShown()
+                    }
+
                     Box {
                         when (screen) {
                             "home" -> HomeScreen(
@@ -319,7 +352,10 @@ class MainActivity : ComponentActivity() {
                                     startUri = entry.uri.toUri()
                                     startSessionId = entry.id
                                     screen = "editor"
-                                }
+                                },
+                                updateState = updateState,
+                                onCheckUpdates = updateViewModel::checkNow,
+                                onShowUpdate = updateViewModel::showAnnouncement
                             )
                             else -> key(startUri) {
                             EditorScreen(
@@ -340,6 +376,36 @@ class MainActivity : ComponentActivity() {
                                     showWelcome = false
                                 }
                             )
+                        }
+                        // El actualizador solo se muestra sobre la pantalla principal en reposo:
+                        // nunca sobre el editor con una foto abierta ni sobre un diálogo. #35
+                        if (screen == "home" && !showWelcome) {
+                            if (updateState.update != null && !updateState.announced) {
+                                UpdateDialog(
+                                    state = updateState,
+                                    onDownload = updateViewModel::download,
+                                    onInstall = updateViewModel::install,
+                                    onOpenRelease = { url ->
+                                        runCatching {
+                                            startActivity(
+                                                android.content.Intent(
+                                                    android.content.Intent.ACTION_VIEW,
+                                                    url.toUri()
+                                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            )
+                                        }
+                                    },
+                                    onLater = updateViewModel::dismissAnnouncement,
+                                    onSkip = updateViewModel::skip,
+                                    onCancelDownload = updateViewModel::cancelDownload
+                                )
+                            }
+                            if (updateState.needsInstallPermission) {
+                                InstallPermissionDialog(
+                                    onAllow = updateViewModel::openInstallSettings,
+                                    onDismiss = updateViewModel::installPermissionHandled
+                                )
+                            }
                         }
                     }
                 }

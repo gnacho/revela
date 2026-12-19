@@ -37,6 +37,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material.icons.outlined.ViewModule
@@ -72,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.revela.core.SessionEntry
 import app.revela.render.SessionIndexStore
+import app.revela.update.UpdateUiState
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -97,7 +100,10 @@ fun HomeScreen(
     appSettings: app.revela.core.AppSettings,
     onSettingsChange: (app.revela.core.AppSettings) -> Unit,
     onOpenPhoto: (Uri) -> Unit,
-    onOpenSession: (SessionEntry) -> Unit
+    onOpenSession: (SessionEntry) -> Unit,
+    updateState: UpdateUiState,
+    onCheckUpdates: () -> Unit,
+    onShowUpdate: () -> Unit
 ) {
     val context = LocalContext.current
     // Igual que en el editor: los textos vienen de LocalResources para seguir al idioma vivo.
@@ -109,6 +115,7 @@ fun HomeScreen(
     var filter by remember { mutableStateOf("all") }
     var confirmDelete by remember { mutableStateOf<SessionEntry?>(null) }
     var sortMenuOpen by remember { mutableStateOf(false) }
+    var updateMenuOpen by remember { mutableStateOf(false) }
 
     fun reload() {
         SessionIndexStore.migrateLegacy(context.filesDir)
@@ -205,6 +212,49 @@ fun HomeScreen(
                 pickerLauncher.launch("image/*")
             }) {
                 Icon(Icons.Filled.AddPhotoAlternate, stringResource(R.string.open_photo), tint = Ui.icon)
+            }
+            // "Buscar actualizaciones": pregunta a GitHub si no hay nada conocido y
+            // reabre el aviso cuando ya se sabe que hay una versión nueva.
+            Box {
+                IconButton(onClick = { updateMenuOpen = true }) {
+                    Icon(Icons.Outlined.MoreVert, stringResource(R.string.menu), tint = Ui.icon)
+                }
+                DropdownMenu(expanded = updateMenuOpen, onDismissRequest = { updateMenuOpen = false }) {
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(
+                                    stringResource(R.string.update_check),
+                                    color = Ui.text,
+                                    fontSize = 14.sp
+                                )
+                                val release = updateState.update?.latest
+                                val ready = updateState.ready
+                                val subtitle = when {
+                                    updateState.checking -> stringResource(R.string.update_checking)
+                                    ready != null -> stringResource(R.string.update_ready, ready)
+                                    release != null -> stringResource(R.string.update_available_row, release.version)
+                                    else -> null
+                                }
+                                if (subtitle != null) {
+                                    Text(
+                                        subtitle,
+                                        color = Ui.textDim,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                        },
+                        enabled = !updateState.checking,
+                        onClick = {
+                            updateMenuOpen = false
+                            if (updateState.update != null) onShowUpdate() else onCheckUpdates()
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Outlined.FileDownload, null, tint = Ui.icon)
+                        }
+                    )
+                }
             }
         }
 

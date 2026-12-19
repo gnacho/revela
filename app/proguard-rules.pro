@@ -4,3 +4,4 @@
 -dontnote kotlinx.serialization.**
 -keepclassmembers class kotlinx.serialization.json.** { *** Companion; }
 -keepclasseswithmembers class app.revela.core.** { kotlinx.serialization.KSerializer serializer(...); }
+-keepclasseswithmembers class app.revela.update.** { kotlinx.serialization.KSerializer serializer(...); }
