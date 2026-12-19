@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -99,6 +100,8 @@ fun HomeScreen(
     onOpenSession: (SessionEntry) -> Unit
 ) {
     val context = LocalContext.current
+    // Igual que en el editor: los textos vienen de LocalResources para seguir al idioma vivo.
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var entries by remember { mutableStateOf<List<SessionEntry>>(emptyList()) }
     var thumbs by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
@@ -300,7 +303,7 @@ fun HomeScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                relativeTime(context, entry.lastOpenedAt),
+                                relativeTime(resources, entry.lastOpenedAt),
                                 color = Ui.textDim,
                                 fontSize = 12.sp
                             )
@@ -386,7 +389,7 @@ fun HomeScreen(
                             modifier = Modifier.padding(top = 4.dp)
                         )
                         Text(
-                            relativeTime(context, entry.lastOpenedAt),
+                            relativeTime(resources, entry.lastOpenedAt),
                             color = Ui.textDim,
                             fontSize = 10.sp,
                             maxLines = 1
@@ -430,12 +433,12 @@ fun HomeScreen(
     }
 }
 
-internal fun relativeTime(context: Context, thenMs: Long): String {
+internal fun relativeTime(resources: android.content.res.Resources, thenMs: Long): String {
     val diff = System.currentTimeMillis() - thenMs
-    if (diff < 60_000) return context.getString(R.string.relative_now)
-    if (diff < 3_600_000) return context.getString(R.string.relative_minutes, diff / 60_000)
-    if (diff < 86_400_000) return context.getString(R.string.relative_hours, diff / 3_600_000)
-    if (diff < 7L * 86_400_000) return context.getString(R.string.relative_days, diff / 86_400_000)
+    if (diff < 60_000) return resources.getString(R.string.relative_now)
+    if (diff < 3_600_000) return resources.getString(R.string.relative_minutes, diff / 60_000)
+    if (diff < 86_400_000) return resources.getString(R.string.relative_hours, diff / 3_600_000)
+    if (diff < 7L * 86_400_000) return resources.getString(R.string.relative_days, diff / 86_400_000)
     val days = diff / 86_400_000
-    return context.getString(R.string.relative_days, days)
+    return resources.getString(R.string.relative_days, days)
 }
