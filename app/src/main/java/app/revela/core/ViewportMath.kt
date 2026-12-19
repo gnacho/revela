@@ -25,9 +25,21 @@ object ViewportMath {
     }
 
     /**
-     * Desplazamiento vertical (positivo = hacia arriba) que devuelve el borde superior
-     * de la foto a donde estaba antes de encogerla. La capa escala respecto al centro,
-     * asi que al reducir, el borde de arriba baja la mitad de lo que se pierde.
+     * Desplazamiento vertical (positivo = hacia arriba) que centra la foto en la banda
+     * libre que deja el panel.
+     *
+     * La capa escala respecto a su centro, asi que encoger por si solo deja la foto
+     * centrada donde ya estaba. Antes se la devolvia a su borde superior de antes
+     * ([fitShift]), que la pegaba al panel y amontonaba todo el aire sobrante arriba
+     * (#79). Centrarla en la banda reparte ese aire.
+     */
+    fun fitShiftCentered(photoCenterY: Float, bandTop: Float, bandBottom: Float): Float =
+        photoCenterY - (bandTop + bandBottom) / 2f
+
+    /**
+     * Desplazamiento que devuelve el borde superior de la foto a donde estaba antes de
+     * encogerla. Queda porque es la cuenta de la que sale [fitShiftCentered] cuando la
+     * banda empieza justo en el borde de la foto, y los tests la usan para fijarlo.
      */
     fun fitShift(visibleH: Float, scale: Float): Float = (visibleH - visibleH * scale) / 2f
 
