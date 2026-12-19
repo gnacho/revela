@@ -74,10 +74,11 @@ object FramePipeline {
                 else -> {}
             }
         }
+        // Hay un edit de pincel por parametro (toolId = "brush:$param"), asi que la pila
+        // puede tener varios a la vez: se aplican TODOS, en orden.
         for (e in edits) {
             if (e is Edit.Brush && e.strokes.isNotEmpty()) {
                 BrushMath.apply(pixels, w, h, e.param, e.amount, BrushMath.buildDensity(e.strokes, w, h))
-                break
             }
         }
 
