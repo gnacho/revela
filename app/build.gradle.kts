@@ -27,12 +27,30 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.revela"
+        // From cloudless.club, a domain I own. The source package stays app.revela: the
+        // application ID is the install identity, the namespace is just where the code lives.
+        applicationId = "club.cloudless.revela"
         minSdk = 29
         targetSdk = 37
         versionCode = 7
         versionName = "0.1.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Two places the app is distributed from, and they want opposite things from the updater.
+    // github: the APK from Releases, which has to be able to update itself.
+    // fdroid: F-Droid updates the app, so the updater is not built in at all. That build has no
+    // OkHttp on the classpath and the INTERNET permission removed, so it cannot reach the network
+    // even by accident, which is a stronger statement than promising it does not.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") {
+            dimension = "distribution"
+            isDefault = true
+        }
+        create("fdroid") {
+            dimension = "distribution"
+        }
     }
 
     buildTypes {
@@ -72,7 +90,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.datastore.preferences)
-    implementation(libs.okhttp)
+    // Only the github flavour talks to the network, so only it gets an HTTP client.
+    "githubImplementation"(libs.okhttp)
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.4.21")

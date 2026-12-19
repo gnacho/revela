@@ -112,10 +112,12 @@ Requires JDK 17 and an Android SDK with the android-37 platform. Point `sdk.dir`
 ```sh
 git clone https://github.com/gnacho/revela.git
 cd revela
-./gradlew assembleDebug
+./gradlew assembleGithubDebug
 ```
 
-The APK lands in `app/build/outputs/apk/debug/`. Release builds read their signing config from `keystore.properties` in the repo root, which is gitignored; without it, debug builds work out of the box.
+The APK lands in `app/build/outputs/apk/github/debug/`. Release builds read their signing config from `keystore.properties` in the repo root, which is gitignored; without it, debug builds work out of the box.
+
+There are two flavours. `github` is this one: the build published on Releases, which can update itself. `fdroid` (`./gradlew assembleFdroidDebug`) leaves the updater out entirely, since F-Droid does that job, and with it go OkHttp, the `INTERNET` permission and the `REQUEST_INSTALL_PACKAGES` permission. That build has no way to reach the network at all.
 
 </details>
 
@@ -137,22 +139,27 @@ Your photos never leave the device. The app has no analytics and no crash report
 
 It does use the network for exactly one thing: asking GitHub whether a newer release of itself exists, once a day at most on start, or when you tap "Check for updates". If you accept, it downloads that release and hands it to Android to install. That is why it declares `INTERNET` and `REQUEST_INSTALL_PACKAGES`, and it is the only reason either is there. Android still asks for your confirmation, and refuses a build signed with a different key.
 
+The F-Droid build does not have that feature, because F-Droid updates the app itself. It is compiled without the updater, without an HTTP client, and without either permission, so there is nothing to take on trust: the build cannot open a socket.
+
 ## Development
 
 Stack: Kotlin 2.4, Jetpack Compose, AGP 9.4, Gradle 9.8, compileSdk 37, minSdk 29.
 
 ```sh
-./gradlew testDebugUnitTest          # 593 JVM unit tests, no device needed
-./gradlew lintDebug
-./gradlew connectedDebugAndroidTest  # 25 instrumented tests, needs a device or emulator
-./gradlew assembleDebug
+./gradlew testGithubDebugUnitTest          # 593 JVM unit tests, no device needed
+./gradlew testFdroidDebugUnitTest          # 572 of them: the updater is not in that build
+./gradlew lintGithubDebug lintFdroidDebug
+./gradlew connectedGithubDebugAndroidTest  # 28 instrumented tests, needs a device or emulator
+./gradlew assembleGithubDebug assembleFdroidDebug
 ```
 
 The unit tests cover the maths rather than the screens: colour and curves, tonal zones, geometry and perspective, heal masks, the edit stack, auto levels, the QR encoder against reference vectors from `qrencode`, the look codec, white balance, and the layout arithmetic that decides how much room the preview gets. Both suites run in CI on every push.
 
 ## Roadmap
 
-Publishing on F-Droid is the next thing worth doing. Everything else is driven by [issues](https://github.com/gnacho/revela/issues); the audit against Snapseed that shaped the current feature set is closed.
+Publishing on F-Droid is the next thing worth doing, and the build is ready for it: there is a flavour without the self-updater and the metadata ships in this repo. What is left is time. F-Droid's inclusion policy asks for six months of public development, and this repo went public on 18 October 2026, so the request for packaging is due around mid-April 2027.
+
+Everything else is driven by [issues](https://github.com/gnacho/revela/issues); the audit against Snapseed that shaped the current feature set is closed.
 
 ## License
 

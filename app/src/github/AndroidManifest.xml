@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Everything the self-updater needs, declared only in the flavour that ships it. The F-Droid
+  build has none of this: no network permission, no installer permission, no provider, and no
+  HTTP client on the classpath either.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The updater checks this app's own releases on GitHub (the app's only network use). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The updater hands the downloaded APK to the system installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application>
+
+        <!-- The downloaded update APK, read only by the system installer. -->
+        <provider
+            android:name=".update.UpdateFileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+    </application>
+</manifest>

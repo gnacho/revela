@@ -59,6 +59,18 @@ interface UpdateRepository {
     suspend fun skip(release: AppRelease)
 }
 
+/**
+ * The updater this build ships. Each distribution flavour provides its own `createUpdater`:
+ * the github one wires it to GitHub's releases, the F-Droid one to nothing at all, because
+ * F-Droid updates the app itself and a second update channel there only takes users around
+ * its checks. [enabled] is false on that build, and the screens leave the menu out.
+ */
+class Updater(
+    val repository: UpdateRepository,
+    val installer: UpdateInstaller,
+    val enabled: Boolean,
+)
+
 /** Downloads an update's APK and hands it to the system installer. */
 interface UpdateInstaller {
     /** The system lets this app install apps; false until the user allows it. */

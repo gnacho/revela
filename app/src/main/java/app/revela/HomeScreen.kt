@@ -102,6 +102,8 @@ fun HomeScreen(
     onOpenPhoto: (Uri) -> Unit,
     onOpenSession: (SessionEntry) -> Unit,
     updateState: UpdateUiState,
+    /** False en el sabor fdroid: la app no se actualiza sola y el menu no tiene nada que ofrecer. */
+    updatesEnabled: Boolean,
     onCheckUpdates: () -> Unit,
     onShowUpdate: () -> Unit
 ) {
@@ -214,8 +216,9 @@ fun HomeScreen(
                 Icon(Icons.Filled.AddPhotoAlternate, stringResource(R.string.open_photo), tint = Ui.icon)
             }
             // "Buscar actualizaciones": pregunta a GitHub si no hay nada conocido y
-            // reabre el aviso cuando ya se sabe que hay una versión nueva.
-            Box {
+            // reabre el aviso cuando ya se sabe que hay una versión nueva. Es lo unico que
+            // cuelga de este menu, asi que en el sabor fdroid el menu entero desaparece.
+            if (updatesEnabled) Box {
                 IconButton(onClick = { updateMenuOpen = true }) {
                     Icon(Icons.Outlined.MoreVert, stringResource(R.string.menu), tint = Ui.icon)
                 }
