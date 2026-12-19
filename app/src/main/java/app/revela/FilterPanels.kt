@@ -1,0 +1,185 @@
+package app.revela
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.revela.core.DramaStyle
+import app.revela.core.Edit
+import app.revela.core.GrainyFilmStyle
+import app.revela.core.RetroluxStyle
+import app.revela.core.VintageStyle
+
+/**
+ * Paneles de los filtros que tienen estilos propios (#54-#59).
+ *
+ * Viven fuera de MainActivity porque el `when` de paneles acabo generando un metodo de
+ * mas de 64 KB de bytecode y el compilador lo rechazo con "Method too large": cada rama
+ * del when se inlinea dentro del mismo lambda del Composable padre, asi que cada panel
+ * nuevo engorda ese unico metodo. Sacarlos a funciones de primer nivel corta ese
+ * crecimiento, y de paso cada filtro queda junto a sus propios controles.
+ *
+ * Todos reciben el edit en curso y devuelven el nuevo por callback, sin tocar estado del
+ * editor: quien decide que hacer con el sigue siendo MainActivity.
+ */
+
+/** Fila de Restablecer + Aplicar, igual en todos los paneles de filtro. */
+@Composable
+private fun FilterActions(
+    onReset: () -> Unit,
+    onApply: () -> Unit,
+    extra: @Composable () -> Unit = {}
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        extra()
+        OutlinedButton(onClick = onReset) { Text(stringResource(R.string.reset)) }
+        Button(onClick = onApply) { Text(stringResource(R.string.apply)) }
+    }
+}
+
+@Composable
+private fun FilterPanel(scrollable: Boolean = false, content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Ui.panel)
+            .then(
+                if (scrollable) {
+                    Modifier
+                        .heightIn(max = 470.dp)
+                        .verticalScroll(rememberScrollState())
+                } else {
+                    Modifier
+                }
+            )
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) { content() }
+}
+
+/** Drama (#54). */
+@Composable
+fun DramaPanel(
+    cur: Edit.Drama,
+    onEdit: (Edit.Drama) -> Unit,
+    onReset: () -> Unit,
+    onApply: () -> Unit
+) {
+    FilterPanel {
+        StyleChips(ids = DramaStyle.ids, selected = cur.style, label = { dramaStyleLabel(it) }) {
+            onEdit(cur.copy(style = it))
+        }
+        ParamSlider(stringResource(R.string.intensity), cur.strength) {
+            onEdit(cur.copy(strength = it))
+        }
+        ParamSlider(stringResource(R.string.saturation), cur.saturation, range = -1f..1f) {
+            onEdit(cur.copy(saturation = it))
+        }
+        FilterActions(onReset, onApply)
+    }
+}
+
+/** Vintage (#55): ademas de los estilos, su propia vineta descentrable. */
+@Composable
+fun VintagePanel(
+    cur: Edit.Vintage,
+    onEdit: (Edit.Vintage) -> Unit,
+    onReset: () -> Unit,
+    onApply: () -> Unit
+) {
+    FilterPanel {
+        StyleChips(ids = VintageStyle.ids, selected = cur.style, label = { vintageStyleLabel(it) }) {
+            onEdit(cur.copy(style = it))
+        }
+        ParamSlider(stringResource(R.string.intensity), cur.strength) {
+            onEdit(cur.copy(strength = it))
+        }
+        ParamSlider(stringResource(R.string.brightness), cur.brightness, range = -1f..1f) {
+            onEdit(cur.copy(brightness = it))
+        }
+        ParamSlider(stringResource(R.string.saturation), cur.saturation, range = -1f..1f) {
+            onEdit(cur.copy(saturation = it))
+        }
+        ParamSlider(stringResource(R.string.vignette_strength), cur.vignette) {
+            onEdit(cur.copy(vignette = it))
+        }
+        Text(stringResource(R.string.vignette_center_hint), color = Ui.textDim, fontSize = 11.sp)
+        FilterActions(onReset, onApply)
+    }
+}
+
+/** Pelicula granulada (#56). */
+@Composable
+fun GrainyFilmPanel(
+    cur: Edit.GrainyFilm,
+    onEdit: (Edit.GrainyFilm) -> Unit,
+    onReset: () -> Unit,
+    onApply: () -> Unit
+) {
+    FilterPanel {
+        StyleChips(
+            ids = GrainyFilmStyle.ids,
+            selected = cur.style,
+            label = { grainyFilmStyleLabel(it) }
+        ) { onEdit(cur.copy(style = it)) }
+        ParamSlider(stringResource(R.string.intensity), cur.strength) {
+            onEdit(cur.copy(strength = it))
+        }
+        ParamSlider(stringResource(R.string.tool_grain), cur.grain) {
+            onEdit(cur.copy(grain = it))
+        }
+        FilterActions(onReset, onApply)
+    }
+}
+
+/** Retrolux (#57): estilos, rozones, fugas de luz y el boton de barajar. */
+@Composable
+fun RetroluxPanel(
+    cur: Edit.Retrolux,
+    onEdit: (Edit.Retrolux) -> Unit,
+    onReset: () -> Unit,
+    onApply: () -> Unit
+) {
+    FilterPanel(scrollable = true) {
+        StyleChips(
+            ids = RetroluxStyle.ids,
+            selected = cur.style,
+            label = { retroluxStyleLabel(it) }
+        ) { onEdit(cur.copy(style = it)) }
+        ParamSlider(stringResource(R.string.intensity), cur.strength) {
+            onEdit(cur.copy(strength = it))
+        }
+        ParamSlider(stringResource(R.string.brightness), cur.brightness, range = -1f..1f) {
+            onEdit(cur.copy(brightness = it))
+        }
+        ParamSlider(stringResource(R.string.saturation), cur.saturation, range = -1f..1f) {
+            onEdit(cur.copy(saturation = it))
+        }
+        ParamSlider(stringResource(R.string.scratches), cur.scratches) {
+            onEdit(cur.copy(scratches = it))
+        }
+        ParamSlider(stringResource(R.string.light_leaks), cur.leaks) {
+            onEdit(cur.copy(leaks = it))
+        }
+        FilterActions(onReset, onApply) {
+            OutlinedButton(onClick = {
+                // Barajar es cambiar la semilla: los rozones y la fuga se vuelven a
+                // sortear, y el resultado se puede volver a obtener porque queda
+                // guardado en la pila.
+                onEdit(cur.copy(seed = cur.seed * 31 + 11))
+            }) { Text(stringResource(R.string.shuffle)) }
+        }
+    }
+}

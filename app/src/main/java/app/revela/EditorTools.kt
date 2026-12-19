@@ -32,6 +32,7 @@ fun toolLabelRes(toolId: String): Int = when (toolId.substringBefore(':')) {
     Tool.DRAMA -> R.string.tool_drama
     Tool.VINTAGE -> R.string.tool_vintage
     Tool.GRAINY_FILM -> R.string.tool_grainy_film
+    Tool.RETROLUX -> R.string.tool_retrolux
     Tool.HDR -> R.string.tool_hdr
     Tool.GRAIN -> R.string.tool_grain
     Tool.GLOW -> R.string.tool_glow
@@ -66,7 +67,7 @@ enum class EditorTool(val id: String) {
     DRAMA(Tool.DRAMA),
     VINTAGE(Tool.VINTAGE),
     GRAINY_FILM(Tool.GRAINY_FILM),
-    RETROLUX("retrolux"),
+    RETROLUX(Tool.RETROLUX),
     GRUNGE("grunge"),
     NOIR("noir"),
     PORTRAIT("portrait"),
@@ -83,7 +84,6 @@ enum class EditorTool(val id: String) {
 
 /** Receta de preset asociada a una herramienta (las que siguen siendo un atajo). */
 fun EditorTool.presetKind(): Presets.Kind? = when (this) {
-    EditorTool.RETROLUX -> Presets.Kind.RETROLUX
     EditorTool.GRUNGE -> Presets.Kind.GRUNGE
     EditorTool.NOIR -> Presets.Kind.NOIR
     EditorTool.PORTRAIT -> Presets.Kind.PORTRAIT
@@ -117,6 +117,19 @@ fun hdrStyleLabel(id: String): Int = when (id) {
     app.revela.core.HdrStyle.FINE -> R.string.hdr_fine
     app.revela.core.HdrStyle.STRONG -> R.string.hdr_strong
     else -> R.string.hdr_nature
+}
+
+/** Etiqueta de cada estilo de Retrolux (#57). */
+@StringRes
+fun retroluxStyleLabel(id: String): Int = when (id) {
+    app.revela.core.RetroluxStyle.SUNSET -> R.string.retro_sunset
+    app.revela.core.RetroluxStyle.LOMO -> R.string.retro_lomo
+    app.revela.core.RetroluxStyle.FADED -> R.string.retro_faded
+    app.revela.core.RetroluxStyle.COLD -> R.string.retro_cold
+    app.revela.core.RetroluxStyle.VIOLET -> R.string.retro_violet
+    app.revela.core.RetroluxStyle.BLEACH -> R.string.retro_bleach
+    app.revela.core.RetroluxStyle.TOY -> R.string.retro_toy
+    else -> R.string.retro_classic
 }
 
 /** Etiqueta de cada estilo de Pelicula granulada (#56). */

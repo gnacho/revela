@@ -2955,123 +2955,70 @@ fun EditorScreen(
                                     }
                                 }
 
-                                EditorTool.DRAMA -> {
-                                    val cur = (workingEdit as? Edit.Drama)
+                                EditorTool.DRAMA -> DramaPanel(
+                                    cur = (workingEdit as? Edit.Drama)
                                         ?: stack.edits.filterIsInstance<Edit.Drama>().firstOrNull()
-                                        ?: Edit.Drama()
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(Ui.panel)
-                                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    ) {
-                                        StyleChips(
-                                            ids = app.revela.core.DramaStyle.ids,
-                                            selected = cur.style,
-                                            label = { dramaStyleLabel(it) }
-                                        ) { workingEdit = cur.copy(style = it) }
-                                        ParamSlider(stringResource(R.string.intensity), cur.strength) {
-                                            workingEdit = cur.copy(strength = it)
-                                        }
-                                        ParamSlider(
-                                            stringResource(R.string.saturation),
-                                            cur.saturation,
-                                            range = -1f..1f
-                                        ) { workingEdit = cur.copy(saturation = it) }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            OutlinedButton(onClick = { resetTool(Tool.DRAMA) }) {
-                                                Text(stringResource(R.string.reset))
-                                            }
-                                            Button(onClick = {
-                                                commitWorkingEdit(cur)
-                                                activeTool = null
-                                            }) { Text(stringResource(R.string.apply)) }
-                                        }
-                                    }
-                                }
-
-                                EditorTool.VINTAGE -> {
-                                    val cur = (workingEdit as? Edit.Vintage)
-                                        ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
-                                        ?: Edit.Vintage()
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(Ui.panel)
-                                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    ) {
-                                        StyleChips(
-                                            ids = app.revela.core.VintageStyle.ids,
-                                            selected = cur.style,
-                                            label = { vintageStyleLabel(it) }
-                                        ) { workingEdit = cur.copy(style = it) }
-                                        ParamSlider(stringResource(R.string.intensity), cur.strength) {
-                                            workingEdit = cur.copy(strength = it)
-                                        }
-                                        ParamSlider(
-                                            stringResource(R.string.brightness),
-                                            cur.brightness,
-                                            range = -1f..1f
-                                        ) { workingEdit = cur.copy(brightness = it) }
-                                        ParamSlider(
-                                            stringResource(R.string.saturation),
-                                            cur.saturation,
-                                            range = -1f..1f
-                                        ) { workingEdit = cur.copy(saturation = it) }
-                                        ParamSlider(stringResource(R.string.vignette_strength), cur.vignette) {
-                                            workingEdit = cur.copy(vignette = it)
-                                        }
-                                        Text(
-                                            stringResource(R.string.vignette_center_hint),
-                                            color = Ui.textDim,
-                                            fontSize = 11.sp
+                                        ?: Edit.Drama(),
+                                    onEdit = { workingEdit = it },
+                                    onReset = { resetTool(Tool.DRAMA) },
+                                    onApply = {
+                                        commitWorkingEdit(
+                                            (workingEdit as? Edit.Drama)
+                                                ?: stack.edits.filterIsInstance<Edit.Drama>().firstOrNull()
+                                                ?: Edit.Drama()
                                         )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            OutlinedButton(onClick = { resetTool(Tool.VINTAGE) }) {
-                                                Text(stringResource(R.string.reset))
-                                            }
-                                            Button(onClick = {
-                                                commitWorkingEdit(cur)
-                                                activeTool = null
-                                            }) { Text(stringResource(R.string.apply)) }
-                                        }
+                                        activeTool = null
                                     }
-                                }
+                                )
 
-                                EditorTool.GRAINY_FILM -> {
-                                    val cur = (workingEdit as? Edit.GrainyFilm)
+                                EditorTool.VINTAGE -> VintagePanel(
+                                    cur = (workingEdit as? Edit.Vintage)
+                                        ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
+                                        ?: Edit.Vintage(),
+                                    onEdit = { workingEdit = it },
+                                    onReset = { resetTool(Tool.VINTAGE) },
+                                    onApply = {
+                                        commitWorkingEdit(
+                                            (workingEdit as? Edit.Vintage)
+                                                ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
+                                                ?: Edit.Vintage()
+                                        )
+                                        activeTool = null
+                                    }
+                                )
+
+                                EditorTool.GRAINY_FILM -> GrainyFilmPanel(
+                                    cur = (workingEdit as? Edit.GrainyFilm)
                                         ?: stack.edits.filterIsInstance<Edit.GrainyFilm>().firstOrNull()
-                                        ?: Edit.GrainyFilm()
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(Ui.panel)
-                                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    ) {
-                                        StyleChips(
-                                            ids = app.revela.core.GrainyFilmStyle.ids,
-                                            selected = cur.style,
-                                            label = { grainyFilmStyleLabel(it) }
-                                        ) { workingEdit = cur.copy(style = it) }
-                                        ParamSlider(stringResource(R.string.intensity), cur.strength) {
-                                            workingEdit = cur.copy(strength = it)
-                                        }
-                                        ParamSlider(stringResource(R.string.tool_grain), cur.grain) {
-                                            workingEdit = cur.copy(grain = it)
-                                        }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            OutlinedButton(onClick = { resetTool(Tool.GRAINY_FILM) }) {
-                                                Text(stringResource(R.string.reset))
-                                            }
-                                            Button(onClick = {
-                                                commitWorkingEdit(cur)
-                                                activeTool = null
-                                            }) { Text(stringResource(R.string.apply)) }
-                                        }
+                                        ?: Edit.GrainyFilm(),
+                                    onEdit = { workingEdit = it },
+                                    onReset = { resetTool(Tool.GRAINY_FILM) },
+                                    onApply = {
+                                        commitWorkingEdit(
+                                            (workingEdit as? Edit.GrainyFilm)
+                                                ?: stack.edits.filterIsInstance<Edit.GrainyFilm>().firstOrNull()
+                                                ?: Edit.GrainyFilm()
+                                        )
+                                        activeTool = null
                                     }
-                                }
+                                )
 
-                                EditorTool.RETROLUX,
+                                EditorTool.RETROLUX -> RetroluxPanel(
+                                    cur = (workingEdit as? Edit.Retrolux)
+                                        ?: stack.edits.filterIsInstance<Edit.Retrolux>().firstOrNull()
+                                        ?: Edit.Retrolux(),
+                                    onEdit = { workingEdit = it },
+                                    onReset = { resetTool(Tool.RETROLUX) },
+                                    onApply = {
+                                        commitWorkingEdit(
+                                            (workingEdit as? Edit.Retrolux)
+                                                ?: stack.edits.filterIsInstance<Edit.Retrolux>().firstOrNull()
+                                                ?: Edit.Retrolux()
+                                        )
+                                        activeTool = null
+                                    }
+                                )
+
                                 EditorTool.GRUNGE, EditorTool.NOIR, EditorTool.PORTRAIT -> {
                                     val kind = activeTool?.presetKind()
                                     if (kind != null) {

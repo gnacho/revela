@@ -36,6 +36,7 @@ object Tool {
     const val DRAMA = "drama"
     const val VINTAGE = "vintage"
     const val GRAINY_FILM = "grainyFilm"
+    const val RETROLUX = "retrolux"
 }
 
 /** Punto de control selectivo (coordenadas normalizadas al marco). */
@@ -164,6 +165,27 @@ sealed interface Edit {
     @SerialName("details")
     data class Details(val structure: Float = 0f, val sharpening: Float = 0f) : Edit {
         override val toolId: String get() = Tool.DETAILS
+    }
+
+    /**
+     * Retrolux (#57): camara barata, con rozones y fugas de luz.
+     *
+     * La semilla se guarda en la pila porque los defectos son parte del render: sin
+     * ella, cada vez que se recalculase la vista previa saldrian rozones distintos y la
+     * foto exportada no seria la que se estaba mirando. Barajar es cambiar la semilla.
+     */
+    @Serializable
+    @SerialName("retrolux")
+    data class Retrolux(
+        val strength: Float = 0f,     // 0..1
+        val brightness: Float = 0f,   // -1..1, en paradas
+        val saturation: Float = 0f,   // -1..1, encima de la del estilo
+        val scratches: Float = 0f,    // 0..1
+        val leaks: Float = 0f,        // 0..1
+        val seed: Int = 1,
+        val style: String = RetroluxStyle.DEFAULT
+    ) : Edit {
+        override val toolId: String get() = Tool.RETROLUX
     }
 
     /**

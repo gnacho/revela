@@ -161,13 +161,13 @@ class NewToolsTest {
     }
 
     @Test
-    fun `preset retrolux escala con la intensidad`() {
-        // Drama (#54) y Vintage (#55) dejaron de ser recetas: ahora son capas propias,
-        // con DramaTest y VintageTest aparte.
-        val half = Presets.Kind.RETROLUX.edits(0.5f)
+    fun `preset grunge escala con la intensidad`() {
+        // Drama (#54), Vintage (#55), Pelicula granulada (#56) y Retrolux (#57) dejaron
+        // de ser recetas: ahora son capas propias, con su test aparte.
+        val half = Presets.Kind.GRUNGE.edits(0.5f)
         val c = half.filterIsInstance<Edit.Contrast>().first()
-        assertEquals(0.3f * 0.5f, c.amount, 1e-4f)
-        assertTrue(half.any { it is Edit.Vignette && it.strength > 0f })
+        assertEquals(0.5f * 0.5f, c.amount, 1e-4f)
+        assertTrue(half.any { it is Edit.Grain && it.strength > 0f })
     }
 
     @Test

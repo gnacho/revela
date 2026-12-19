@@ -425,4 +425,15 @@
     <string name="film_green">Verde cine</string>
     <string name="film_amber">Ámbar</string>
     <string name="film_pushed">Forzada</string>
+    <string name="retro_classic">Clásico</string>
+    <string name="retro_sunset">Atardecer</string>
+    <string name="retro_lomo">Lomo</string>
+    <string name="retro_faded">Velado</string>
+    <string name="retro_cold">Frío</string>
+    <string name="retro_violet">Violeta</string>
+    <string name="retro_bleach">Blanqueado</string>
+    <string name="retro_toy">Cámara de juguete</string>
+    <string name="scratches">Arañazos</string>
+    <string name="light_leaks">Fugas de luz</string>
+    <string name="shuffle">Barajar</string>
 </resources>

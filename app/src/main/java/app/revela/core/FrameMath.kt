@@ -519,6 +519,43 @@ object FrameMath {
         )
     }
 
+    /**
+     * Retrolux (#57): camara barata completa, con sus defectos.
+     *
+     * El orden es el de la receta (color -> vineta -> grano) y despues los defectos,
+     * que es donde van: un rozon esta en el carrete, encima de la imagen ya revelada,
+     * y una fuga de luz entra por la tapa, no por el objetivo.
+     */
+    @Suppress("LongParameterList")
+    fun applyRetrolux(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        strength: Float,
+        brightness: Float,
+        saturation: Float,
+        scratches: Float,
+        leaks: Float,
+        seed: Int,
+        style: String
+    ) {
+        if (strength <= 0f && brightness == 0f && saturation == 0f) return
+        val sp = RetroluxStyle.spec(style)
+        val t = strength.coerceIn(0f, 1f)
+        val adj = ColorMath.Adjustments(
+            exposureStops = brightness,
+            contrast = (RetroluxStyle.BASE_CONTRAST * sp.contrast * t).coerceIn(-1f, 1f),
+            temperature = (RetroluxStyle.BASE_TEMPERATURE * sp.temperature * t).coerceIn(-1f, 1f),
+            saturation = (sp.saturation * t + saturation).coerceIn(-1f, 1f)
+        )
+        ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
+        applyToneCast(pixels, sp.shadows, sp.mids, sp.highs, sp.fade, t)
+        applyVignette(pixels, w, h, (RetroluxStyle.BASE_VIGNETTE * sp.vignette * t).coerceIn(0f, 1f), 0f, 0.5f, 0.5f)
+        applyGrain(pixels, w, h, (RetroluxStyle.BASE_GRAIN * sp.grain * t).coerceIn(0f, 1f))
+        FilmDefects.applyScratches(pixels, w, h, scratches * t, seed)
+        FilmDefects.applyLightLeak(pixels, w, h, leaks * t, seed, sp.leak)
+    }
+
     /** v' = v + amount * (v - blur(v)); conserva el alpha. */
     private fun unsharp(pixels: IntArray, blurred: IntArray, w: Int, h: Int, amount: Float) {
         for (i in pixels.indices) {
