@@ -19,7 +19,7 @@ object GeometryPass {
             f = HeadPoseMath.warp(f, fw, fh, hp)
         }
         edits.filterIsInstance<Edit.Perspective>().lastOrNull()?.let { p ->
-            if (!p.corners.isIdentity()) f = PerspectiveMath.warp(f, fw, fh, p.corners)
+            if (!p.corners.isIdentity()) f = PerspectiveMath.warp(f, fw, fh, p.corners, p.fill)
         }
         return Triple(f, fw, fh)
     }

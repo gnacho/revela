@@ -51,47 +51,47 @@ object TextPreset {
         BOLD_WHITE -> e.copy(
             font = TextFont.SANS_BLACK, colorInt = 0xFFFFFFFFL, sizePct = 0.12f,
             opacity = 1f, outlinePct = 0f, inverted = false, gravity = "center",
-            rotationDeg = 0f
+            rotationDeg = 0f, posX = -1f, posY = -1f
         )
         HEADLINE -> e.copy(
             font = TextFont.CONDENSED, colorInt = 0xFFFFFFFFL, sizePct = 0.16f,
             opacity = 1f, outlinePct = 0f, inverted = false, gravity = "top",
-            rotationDeg = 0f
+            rotationDeg = 0f, posX = -1f, posY = -1f
         )
         QUOTE -> e.copy(
             font = TextFont.SERIF, colorInt = 0xFFFFFFFFL, sizePct = 0.09f,
             opacity = 0.92f, outlinePct = 0f, inverted = false, gravity = "center",
-            rotationDeg = 0f
+            rotationDeg = 0f, posX = -1f, posY = -1f
         )
         TYPEWRITER -> e.copy(
             font = TextFont.MONO, colorInt = 0xFFF2F2F2L, sizePct = 0.07f,
             opacity = 0.9f, outlinePct = 0f, inverted = false, gravity = "bottom",
-            rotationDeg = 0f
+            rotationDeg = 0f, posX = -1f, posY = -1f
         )
         // Hueco: el relleno casi se va y queda el contorno, que es lo que deja leer
         // un texto sobre una foto movida sin taparla.
         OUTLINE -> e.copy(
             font = TextFont.SANS_BLACK, colorInt = 0xFFFFFFFFL, sizePct = 0.14f,
             opacity = 0.15f, outlinePct = 0.06f, inverted = false, gravity = "center",
-            rotationDeg = 0f
+            rotationDeg = 0f, posX = -1f, posY = -1f
         )
         // Sello: el texto se recorta sobre un velo, asi que se ve la foto por dentro
         // de las letras.
         STAMP -> e.copy(
             font = TextFont.SANS_BLACK, colorInt = 0xFF000000L, sizePct = 0.18f,
             opacity = 0.55f, outlinePct = 0f, inverted = true, gravity = "center",
-            rotationDeg = 0f
+            rotationDeg = 0f, posX = -1f, posY = -1f
         )
         SUBTITLE -> e.copy(
             font = TextFont.SANS_LIGHT, colorInt = 0xFFFFFFFFL, sizePct = 0.05f,
             opacity = 1f, outlinePct = 0.015f, inverted = false, gravity = "bottom",
-            rotationDeg = 0f
+            rotationDeg = 0f, posX = -1f, posY = -1f
         )
         // Llano: los valores de fabrica, que son el render anterior a #41.
         else -> e.copy(
             font = TextFont.DEFAULT, colorInt = 0xFFFFFFFFL, sizePct = 0.08f,
             opacity = 1f, outlinePct = 0f, inverted = false, rotationDeg = 0f,
-            gravity = "center"
+            gravity = "center", posX = -1f, posY = -1f
         )
     }
 }
@@ -116,11 +116,28 @@ object FrameStyle {
     val ids = listOf(SOLID, INSET, DOUBLE, ROUNDED, CORNERS, FILM, POLAROID, HAIRLINE)
 }
 
-/** Con que se rellena el lienzo nuevo al ampliar. */
+/**
+ * Con que se rellena el lienzo nuevo al ampliar.
+ *
+ * Los tres primeros inventan contenido, y cuando el invento sale mal (una banda de cielo
+ * embadurnada, una oreja estirada) hasta #76 no habia forma de decirle a la herramienta
+ * que dejara de inventar. Blanco y negro no son el plan B de los otros: son el resultado
+ * que se busca al cuadrar una foto para un sitio que recorta a cuadrado, donde la banda
+ * es lo que se quiere y un reflejo parece un fallo.
+ */
 object ExpandFill {
     const val EDGE = "edge"
     const val MIRROR = "mirror"
     const val SMART = "smart"
+    const val WHITE = "white"
+    const val BLACK = "black"
 
-    val ids = listOf(EDGE, MIRROR, SMART)
+    val ids = listOf(EDGE, MIRROR, SMART, WHITE, BLACK)
+
+    /** Color opaco del relleno plano, o null si este relleno copia de la foto. */
+    fun flatColor(id: String): Int? = when (id) {
+        WHITE -> 0xFFFFFFFF.toInt()
+        BLACK -> 0xFF000000.toInt()
+        else -> null
+    }
 }

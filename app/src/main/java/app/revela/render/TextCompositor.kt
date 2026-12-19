@@ -62,11 +62,17 @@ object TextCompositor {
                 .coerceIn(0, 255)
         }
         val fm = paint.fontMetrics
-        val x = w / 2f
-        val baseline = when (e.gravity) {
-            "top" -> -fm.top + paint.textSize * 0.15f
-            "bottom" -> h - fm.bottom - paint.textSize * 0.15f
-            else -> h / 2f - (fm.ascent + fm.descent) / 2f
+        // Colocado a mano manda sobre la gravedad; sin colocar se dibuja igual que antes
+        // de #75, que es lo que mantiene identica cualquier pila ya guardada.
+        val x = if (e.placed) e.posX * w else w / 2f
+        val baseline = if (e.placed) {
+            e.posY * h - (fm.ascent + fm.descent) / 2f
+        } else {
+            when (e.gravity) {
+                "top" -> -fm.top + paint.textSize * 0.15f
+                "bottom" -> h - fm.bottom - paint.textSize * 0.15f
+                else -> h / 2f - (fm.ascent + fm.descent) / 2f
+            }
         }
         val canvas = Canvas(bitmap)
         val save = canvas.save()

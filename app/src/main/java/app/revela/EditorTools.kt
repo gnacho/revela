@@ -128,6 +128,16 @@ fun portraitStyleLabel(id: String): Int = when (id) {
     else -> R.string.portrait_natural
 }
 
+/** Etiqueta de cada preajuste de revelado del blanco y negro (#74). */
+@StringRes
+fun bnwStyleLabel(id: String): Int = when (id) {
+    app.revela.core.BnwStyle.CONTRAST -> R.string.bnw_style_contrast
+    app.revela.core.BnwStyle.BRIGHT -> R.string.bnw_style_bright
+    app.revela.core.BnwStyle.DARK -> R.string.bnw_style_dark
+    app.revela.core.BnwStyle.FILM -> R.string.bnw_style_film
+    else -> R.string.bnw_style_neutral
+}
+
 /** Etiqueta de cada estilo de Noir (#59). */
 @StringRes
 fun noirStyleLabel(id: String): Int = when (id) {
@@ -266,6 +276,8 @@ fun frameStyleLabel(id: String): Int = when (id) {
 fun expandFillLabel(id: String): Int = when (id) {
     app.revela.core.ExpandFill.MIRROR -> R.string.mirror_fill
     app.revela.core.ExpandFill.SMART -> R.string.smart_fill
+    app.revela.core.ExpandFill.WHITE -> R.string.white_fill
+    app.revela.core.ExpandFill.BLACK -> R.string.black_fill
     else -> R.string.edge_fill
 }
 

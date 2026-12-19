@@ -1161,16 +1161,26 @@ object BlendModes {
     }
 }
 
-/** Pesos de filtro B/N (canal rojo/amarillo/verde/azul) sobre luminancia. */
+/**
+ * Pesos de filtro B/N: el cristal de color que se enroscaba en el objetivo.
+ *
+ * El filtro decide COMO se vuelve gris cada color, y eso no lo deshace ninguna curva
+ * de despues: una vez que el rojo y el verde han caido en el mismo gris, ya no hay
+ * nada que los separe. Por eso es una fila aparte de los preajustes de [BnwStyle],
+ * que solo mueven el gris ya hecho.
+ */
 object BnwFilters {
     val NEUTRAL = floatArrayOf(0.299f, 0.587f, 0.114f)
     val RED = floatArrayOf(0.60f, 0.35f, 0.05f)
+    /** El de retrato: hunde el cielo como el rojo pero sin dejar la piel de tiza. */
+    val ORANGE = floatArrayOf(0.52f, 0.41f, 0.07f)
     val YELLOW = floatArrayOf(0.45f, 0.45f, 0.10f)
     val GREEN = floatArrayOf(0.30f, 0.50f, 0.20f)
     val BLUE = floatArrayOf(0.15f, 0.25f, 0.60f)
 
     fun byName(name: String): FloatArray = when (name) {
         "red" -> RED
+        "orange" -> ORANGE
         "yellow" -> YELLOW
         "green" -> GREEN
         "blue" -> BLUE
