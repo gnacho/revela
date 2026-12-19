@@ -142,6 +142,14 @@
     <!-- Black and white -->
     <string name="neutral">Neutral</string>
     <string name="red">Red</string>
+    <string name="orange">Orange</string>
+    <string name="white_fill">White</string>
+    <string name="black_fill">Black</string>
+    <string name="wb_pick">Picker</string>
+    <string name="wb_hint">Auto reads the cast from the photo; the picker reads it from a point you know is neutral.</string>
+    <string name="wb_pick_hint">Tap something neutral in the photo: a white wall, a sheet of paper, a grey card.</string>
+    <string name="wb_clipped">That point is blown out, so its colour is gone. Tap somewhere darker.</string>
+    <string name="wb_too_dark">That point is too dark to read a colour from. Tap somewhere brighter.</string>
     <string name="yellow">Yellow</string>
     <string name="green">Green</string>
     <string name="blue">Blue</string>
@@ -161,7 +169,12 @@
     <string name="curve_film">Film</string>
     <string name="curve_flat">Flat</string>
     <string name="curves_hint">Pick a channel, tap to add a point, long press to delete it.</string>
-    <string name="bnw_hint">Each filter weights the channels when converting to black and white.</string>
+    <string name="bnw_hint">The filter decides how each colour turns grey; the style is the developing afterwards.</string>
+    <string name="bnw_style_neutral">Plain</string>
+    <string name="bnw_style_contrast">Contrast</string>
+    <string name="bnw_style_bright">Bright</string>
+    <string name="bnw_style_dark">Dark</string>
+    <string name="bnw_style_film">Film</string>
 
     <!-- Double exposure -->
     <string name="blend_normal">Normal</string>
@@ -392,6 +405,8 @@
     <string name="text_outline_percent">Outline: %1$d%%</string>
     <string name="text_invert">Cut out</string>
     <string name="text_invert_hint">Cut out shows the photo through the letters instead of painting them.</string>
+    <string name="text_drag_hint">Drag the photo to move the text wherever it fits, and pinch to resize it.</string>
+    <string name="text_placed_hint">The text is where you dragged it. Tap a position above to send it back.</string>
     <string name="frame_solid">Solid</string>
     <string name="frame_inset">Inset</string>
     <string name="frame_double">Double</string>

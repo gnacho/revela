@@ -64,10 +64,23 @@ object PerspectiveMath {
 
     /**
      * Deforma el frame w x h segun las esquinas (mapeo inverso: cada pixel de salida
-     * busca su origen resolviendo la bilineal por Newton). Fuera de rango: borde replicado.
+     * busca su origen resolviendo la bilineal por Newton).
+     *
+     * [fill] decide que hay donde la foto ya no llega ([ExpandFill]); vacio replica el
+     * borde, que es lo unico que hacia hasta #76. Replicar es una suposicion, y cuando
+     * falla embadurna una banda; con relleno plano el hueco queda marcado y se ve exacto
+     * lo que hay que recortar, que es justo para lo que sirve.
      */
-    fun warp(src: IntArray, w: Int, h: Int, corners: PerspectiveCorners): IntArray {
+    @JvmOverloads
+    fun warp(
+        src: IntArray,
+        w: Int,
+        h: Int,
+        corners: PerspectiveCorners,
+        fill: String = ""
+    ): IntArray {
         if (corners.isIdentity()) return src.copyOf()
+        val flat = ExpandFill.flatColor(fill)
         val out = IntArray(w * h)
         val p = FloatArray(2)
         var i = 0
@@ -92,7 +105,11 @@ object PerspectiveMath {
                     u -= (f0 * d - b * f1) / det
                     v -= (a * f1 - f0 * c) / det
                 }
-                out[i++] = sampleBilinear(src, w, h, u, v)
+                out[i++] = if (flat != null && (u < 0f || u > 1f || v < 0f || v > 1f)) {
+                    flat
+                } else {
+                    sampleBilinear(src, w, h, u, v)
+                }
             }
         }
         return out

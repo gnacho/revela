@@ -756,3 +756,36 @@ object PortraitStyle {
     /** Brillo glamuroso de la receta original a fuerza plena. */
     const val BASE_GLOW = 0.15f
 }
+
+/**
+ * Preajustes de blanco y negro (#74): el revelado, no el filtro.
+ *
+ * Son combinaciones del brillo, el contraste y el grano que la herramienta ya tenia
+ * sueltos, igual que [TextPreset] lo es de los campos del texto. Rellenan TODOS los
+ * campos que les tocan en vez de heredar parte de lo anterior: si heredasen, el mismo
+ * boton daria un resultado distinto segun lo que se hubiera tocado antes.
+ *
+ * El filtro de color NO se toca aqui. Son dos preguntas distintas (con que cristal se
+ * tomo y como se revelo), y se elige una de cada.
+ */
+object BnwStyle {
+    const val NEUTRAL = "neutral"
+    const val CONTRAST = "contrast"
+    const val BRIGHT = "bright"
+    const val DARK = "dark"
+    const val FILM = "film"
+
+    val ids = listOf(NEUTRAL, CONTRAST, BRIGHT, DARK, FILM)
+
+    /** Devuelve el edit con el revelado del preajuste puesto; el filtro no se toca. */
+    fun applyTo(e: Edit.Bnw, id: String): Edit.Bnw = when (id) {
+        CONTRAST -> e.copy(brightness = 0f, contrast = 0.45f, grain = 0f)
+        BRIGHT -> e.copy(brightness = 0.3f, contrast = 0.15f, grain = 0f)
+        DARK -> e.copy(brightness = -0.28f, contrast = 0.3f, grain = 0f)
+        // Pelicula: el grano no es un extra, es lo que distingue una copia de papel de
+        // un gris digital, asi que viene puesto.
+        FILM -> e.copy(brightness = 0.05f, contrast = 0.25f, grain = 0.35f)
+        // Neutro: los valores de fabrica, que son el render anterior a #74.
+        else -> e.copy(brightness = 0f, contrast = 0f, grain = 0f)
+    }
+}

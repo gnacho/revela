@@ -50,6 +50,16 @@ object ExpandMath {
         val offY = (h * ec.top).toInt()
         val mirror = fill == ExpandFill.MIRROR
         val out = IntArray(ow * oh)
+        val flat = ExpandFill.flatColor(fill)
+        if (flat != null) {
+            // Relleno plano: el lienzo se pinta del color y la foto se copia encima en su
+            // sitio. No se mapea coordenada por coordenada porque no hay nada que mapear.
+            out.fill(flat)
+            for (y in 0 until h) {
+                System.arraycopy(src, y * w, out, (y + offY) * ow + offX, w)
+            }
+            return Triple(out, ow, oh)
+        }
         for (y in 0 until oh) {
             val sy = mapCoord(y - offY, h, mirror)
             for (x in 0 until ow) {

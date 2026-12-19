@@ -562,6 +562,10 @@ fun EditorScreen(
     var deleteStyle by remember { mutableStateOf<CustomStyle?>(null) }
     var manageStyle by remember { mutableStateOf<CustomStyle?>(null) }
     var shareStyle by remember { mutableStateOf<CustomStyle?>(null) }
+    // Cuentagotas del balance de blancos (#73): mientras esta puesto, tocar la foto mide
+    // la dominante en ese punto en vez de no hacer nada.
+    var wbPicking by remember { mutableStateOf(false) }
+    var wbProblem by remember { mutableStateOf<app.revela.core.WhiteBalanceMath.Problem?>(null) }
     var showImportLook by remember { mutableStateOf(false) }
     // Alguien importo un estilo desde fuera mientras esto estaba abierto.
     LaunchedEffect(stylesTick) {
@@ -610,6 +614,9 @@ fun EditorScreen(
     var perspRoll by remember { mutableFloatStateOf(0f) }
     var expandEdges by remember { mutableStateOf(app.revela.core.ExpandEdges()) }
     var expandFill by remember { mutableStateOf(app.revela.core.ExpandFill.EDGE) }
+    // Relleno de los huecos de la perspectiva (#76): vacio = borde replicado, que es lo
+    // unico que hacia antes.
+    var perspFill by remember { mutableStateOf("") }
     var brushParam by remember { mutableStateOf(app.revela.core.BrushMath.EXPOSURE) }
     var brushAmount by remember { mutableFloatStateOf(0.5f) }
 
@@ -631,7 +638,8 @@ fun EditorScreen(
                 val existing = stack.edits.filterIsInstance<Edit.Perspective>().lastOrNull()
                 perspMode = existing?.mode ?: "free"
                 perspCorners = existing?.corners ?: app.revela.core.PerspectiveCorners.IDENTITY
-                workingEdit = existing ?: Edit.Perspective(perspCorners, perspMode)
+                perspFill = existing?.fill ?: ""
+                workingEdit = existing ?: Edit.Perspective(perspCorners, perspMode, perspFill)
             }
             EditorTool.EXPAND -> {
                 val existing = stack.edits.filterIsInstance<Edit.Expand>().lastOrNull()
@@ -1544,7 +1552,7 @@ fun EditorScreen(
                                                     val u = change.position.x / size.width
                                                     val v = change.position.y / size.height
                                                     perspCorners = perspMoveHandle(perspMode, cur, dragging, u, v)
-                                                    workingEdit = Edit.Perspective(perspCorners, perspMode)
+                                                    workingEdit = Edit.Perspective(perspCorners, perspMode, perspFill)
                                                 }
                                             },
                                             onDragEnd = { dragging = -1 }
@@ -1796,6 +1804,95 @@ fun EditorScreen(
 
                         // Vineta: el toque mueve el centro, que es como se sigue a un
                         // sujeto que no esta en mitad del encuadre.
+                        // Texto: arrastrar lo mueve y pellizcar lo agranda (#75). Colocar
+                        // un texto es una tarea de manipulacion directa: se ve donde tiene
+                        // que ir y se pone ahi. Las coordenadas son del MARCO ya recortado,
+                        // que es justo lo que ensena la caja de la foto, porque el texto se
+                        // compone despues de la geometria.
+                        EditorTool.TEXT -> {
+                            val curT = (workingEdit as? Edit.TextOverlay)
+                                ?: stack.edits.filterIsInstance<Edit.TextOverlay>().lastOrNull()
+                                ?: Edit.TextOverlay()
+                            if (curT.content.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .pointerInput(curT.content, photoBoxW, photoBoxH) {
+                                            detectTransformGestures { _, pan, zoom, _ ->
+                                                val b = (workingEdit as? Edit.TextOverlay)
+                                                    ?: stack.edits
+                                                        .filterIsInstance<Edit.TextOverlay>()
+                                                        .lastOrNull()
+                                                    ?: return@detectTransformGestures
+                                                // El primer arrastre parte de donde lo deja la
+                                                // gravedad, no del centro: si no, al tocar un
+                                                // subtitulo saltaria al medio de la foto antes
+                                                // de empezar a moverse.
+                                                val sx = if (b.placed) b.posX else 0.5f
+                                                val sy = if (b.placed) {
+                                                    b.posY
+                                                } else {
+                                                    when (b.gravity) {
+                                                        "top" -> 0.12f
+                                                        "bottom" -> 0.88f
+                                                        else -> 0.5f
+                                                    }
+                                                }
+                                                val dx = if (photoBoxW > 0f) pan.x / photoBoxW else 0f
+                                                val dy = if (photoBoxH > 0f) pan.y / photoBoxH else 0f
+                                                workingEdit = b.copy(
+                                                    // Se deja siempre dentro del marco: fuera no
+                                                    // habria forma de volver a agarrarlo.
+                                                    posX = (sx + dx).coerceIn(0.02f, 0.98f),
+                                                    posY = (sy + dy).coerceIn(0.02f, 0.98f),
+                                                    sizePct = (b.sizePct * zoom).coerceIn(0.02f, 0.6f)
+                                                )
+                                            }
+                                        }
+                                )
+                            }
+                        }
+
+                        // Cuentagotas: el usuario senala algo que sabe que es neutro y la
+                        // correccion sale de ese pixel, que es una medida y no una
+                        // estimacion. Solo esta activo con el modo puesto, para no robarle
+                        // el toque a nada mas.
+                        EditorTool.WB -> {
+                            if (wbPicking) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .pointerInput(g, base) {
+                                            detectTapGestures { pos ->
+                                                val b = base ?: return@detectTapGestures
+                                                val (fx, fy) = app.revela.core.ViewportMath.normalized(
+
+                                                    pos.x, pos.y, photoBoxW, photoBoxH,
+
+                                                    g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
+
+                                                )
+                                                when (
+                                                    val r = app.revela.core.WhiteBalanceMath.pick(b, fx, fy)
+                                                ) {
+                                                    is app.revela.core.WhiteBalanceMath.Pick.Ok -> {
+                                                        workingAdj = effective().copy(
+                                                            temperature = r.neutral.temperature,
+                                                            tint = r.neutral.tint
+                                                        )
+                                                        wbProblem = null
+                                                        wbPicking = false
+                                                    }
+
+                                                    is app.revela.core.WhiteBalanceMath.Pick.Failed ->
+                                                        wbProblem = r.problem
+                                                }
+                                            }
+                                        }
+                                )
+                            }
+                        }
+
                         EditorTool.VIGNETTE -> {
                             val curV = workingVignette
                                 ?: stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()
@@ -2259,16 +2356,40 @@ fun EditorScreen(
                                                         workingEdit = Edit.Perspective(
                                                             app.revela.core.PerspectiveMath.rotatedPlane(
                                                                 perspYaw, perspPitch, perspRoll
-                                                            ), id
+                                                            ), id, perspFill
                                                         )
                                                     } else {
                                                         val keep = (workingEdit as? Edit.Perspective)
                                                             ?.takeIf { it.mode != "rotate" }?.corners
                                                         perspCorners = keep ?: app.revela.core.PerspectiveCorners.IDENTITY
-                                                        workingEdit = Edit.Perspective(perspCorners, id)
+                                                        workingEdit = Edit.Perspective(perspCorners, id, perspFill)
                                                     }
                                                 },
                                                 label = { Text(stringResource(label)) }
+                                            )
+                                        }
+                                    }
+                                    // Que hay donde la foto ya no llega. Replicar el borde
+                                    // tapa el hueco pero lo embadurna; en plano se ve exacto
+                                    // lo que hay que recortar.
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.padding(bottom = 6.dp)
+                                    ) {
+                                        listOf(
+                                            "" to R.string.edge_fill,
+                                            app.revela.core.ExpandFill.WHITE to R.string.white_fill,
+                                            app.revela.core.ExpandFill.BLACK to R.string.black_fill
+                                        ).forEach { (id, label) ->
+                                            FilterChip(
+                                                selected = perspFill == id,
+                                                onClick = {
+                                                    perspFill = id
+                                                    workingEdit = (workingEdit as? Edit.Perspective)
+                                                        ?.copy(fill = id)
+                                                        ?: Edit.Perspective(perspCorners, perspMode, id)
+                                                },
+                                                label = { Text(stringResource(label), fontSize = 12.sp) }
                                             )
                                         }
                                     }
@@ -2284,7 +2405,7 @@ fun EditorScreen(
                                                 workingEdit = Edit.Perspective(
                                                     app.revela.core.PerspectiveMath.rotatedPlane(
                                                         perspYaw, perspPitch, perspRoll
-                                                    ), "rotate"
+                                                    ), "rotate", perspFill
                                                 )
                                             },
                                             valueRange = -30f..30f
@@ -2300,7 +2421,7 @@ fun EditorScreen(
                                                 workingEdit = Edit.Perspective(
                                                     app.revela.core.PerspectiveMath.rotatedPlane(
                                                         perspYaw, perspPitch, perspRoll
-                                                    ), "rotate"
+                                                    ), "rotate", perspFill
                                                 )
                                             },
                                             valueRange = -30f..30f
@@ -2316,7 +2437,7 @@ fun EditorScreen(
                                                 workingEdit = Edit.Perspective(
                                                     app.revela.core.PerspectiveMath.rotatedPlane(
                                                         perspYaw, perspPitch, perspRoll
-                                                    ), "rotate"
+                                                    ), "rotate", perspFill
                                                 )
                                             },
                                             valueRange = -20f..20f
@@ -2325,7 +2446,7 @@ fun EditorScreen(
                                     OutlinedButton(onClick = {
                                         perspCorners = app.revela.core.PerspectiveCorners.IDENTITY
                                         perspYaw = 0f; perspPitch = 0f; perspRoll = 0f
-                                        workingEdit = Edit.Perspective(perspCorners, perspMode)
+                                        workingEdit = Edit.Perspective(perspCorners, perspMode, perspFill)
                                     }) { Text(stringResource(R.string.reset)) }
                                 }
 
@@ -2682,6 +2803,7 @@ fun EditorScreen(
                                             listOf(
                                                 "neutral" to R.string.neutral,
                                                 "red" to R.string.red,
+                                                "orange" to R.string.orange,
                                                 "yellow" to R.string.yellow,
                                                 "green" to R.string.green,
                                                 "blue" to R.string.blue
@@ -2713,6 +2835,18 @@ fun EditorScreen(
                                                 modifier = Modifier.padding(horizontal = 4.dp)
                                             )
                                         }
+                                        // El revelado va en su propia fila: el cristal con
+                                        // el que se tomo y como se revelo son dos preguntas,
+                                        // y se elige una de cada. No se guarda cual se pulso
+                                        // porque los tres deslizadores ya lo dicen todo.
+                                        StyleChips(
+                                            ids = app.revela.core.BnwStyle.ids,
+                                            selected = "",
+                                            label = { bnwStyleLabel(it) },
+                                            onSelect = {
+                                                workingEdit = app.revela.core.BnwStyle.applyTo(curB, it)
+                                            }
+                                        )
                                         Column(Modifier.padding(horizontal = 16.dp)) {
                                             ParamSlider(
                                                 stringResource(R.string.brightness),
@@ -2806,6 +2940,56 @@ fun EditorScreen(
                                     TonalSlider(stringResource(R.string.tint), effective().tint) { v ->
                                         workingAdj = effective().copy(tint = v)
                                     }
+                                    // Automatico y cuentagotas dejan PUESTOS la temperatura y
+                                    // el tinte, no una correccion aparte: siguen siendo los
+                                    // mismos deslizadores de arriba y se pueden retocar.
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                base?.let { b ->
+                                                    val n = app.revela.core.WhiteBalanceMath.auto(b)
+                                                    workingAdj = effective().copy(
+                                                        temperature = n.temperature,
+                                                        tint = n.tint
+                                                    )
+                                                    wbProblem = null
+                                                    wbPicking = false
+                                                }
+                                            },
+                                            enabled = base != null
+                                        ) { Text(stringResource(R.string.auto)) }
+                                        Spacer(Modifier.width(12.dp))
+                                        FilterChip(
+                                            selected = wbPicking,
+                                            onClick = {
+                                                wbPicking = !wbPicking
+                                                wbProblem = null
+                                            },
+                                            label = { Text(stringResource(R.string.wb_pick), fontSize = 12.sp) }
+                                        )
+                                    }
+                                    Text(
+                                        when {
+                                            wbProblem == app.revela.core.WhiteBalanceMath.Problem.CLIPPED ->
+                                                stringResource(R.string.wb_clipped)
+
+                                            wbProblem == app.revela.core.WhiteBalanceMath.Problem.TOO_DARK ->
+                                                stringResource(R.string.wb_too_dark)
+
+                                            wbPicking -> stringResource(R.string.wb_pick_hint)
+                                            else -> stringResource(R.string.wb_hint)
+                                        },
+                                        color = Ui.textDim,
+                                        fontSize = 11.sp,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 4.dp)
+                                    )
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.Center
@@ -3326,8 +3510,15 @@ fun EditorScreen(
                                             listOf("top" to R.string.top, "center" to R.string.center, "bottom" to R.string.bottom)
                                                 .forEach { (id, label) ->
                                                     FilterChip(
-                                                        selected = cur.gravity == id,
-                                                        onClick = { workingEdit = cur.copy(gravity = id) },
+                                                        // Elegir gravedad DEVUELVE el texto a su
+                                                        // sitio: es la unica forma de deshacer un
+                                                        // arrastre sin borrar el texto.
+                                                        selected = cur.gravity == id && !cur.placed,
+                                                        onClick = {
+                                                            workingEdit = cur.copy(
+                                                                gravity = id, posX = -1f, posY = -1f
+                                                            )
+                                                        },
                                                         label = { Text(stringResource(label), fontSize = 12.sp) },
                                                         modifier = Modifier.padding(horizontal = 4.dp)
                                                     )
@@ -3343,6 +3534,13 @@ fun EditorScreen(
                                         }
                                         Text(
                                             stringResource(R.string.text_invert_hint),
+                                            color = Ui.textDim, fontSize = 12.sp
+                                        )
+                                        Text(
+                                            stringResource(
+                                                if (cur.placed) R.string.text_placed_hint
+                                                else R.string.text_drag_hint
+                                            ),
                                             color = Ui.textDim, fontSize = 12.sp
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

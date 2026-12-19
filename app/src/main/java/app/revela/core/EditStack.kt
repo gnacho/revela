@@ -372,7 +372,21 @@ sealed interface Edit {
         val content: String = "",
         val colorInt: Long = 0xFFFFFFFFL,
         val sizePct: Float = 0.08f,
+        /**
+         * Donde se coloca el texto cuando no se ha arrastrado: arriba, en medio o abajo,
+         * siempre centrado a lo ancho. Manda solo si [posX] y [posY] son negativos.
+         */
         val gravity: String = "center",
+        /**
+         * Posicion libre del texto, 0..1 sobre el marco (#75). Negativo = sin colocar, y
+         * entonces manda [gravity], que es exactamente como se dibujaba antes.
+         *
+         * El texto va donde la foto deja sitio, y ese sitio es distinto en cada foto: el
+         * cielo arriba a la izquierda, el agua bajo el horizonte, la pared lisa detras del
+         * sujeto. Con tres posiciones centradas cae encima de la cara demasiadas veces.
+         */
+        val posX: Float = -1f,
+        val posY: Float = -1f,
         /** Tipografia; la de fabrica es la del sistema, con la que se dibujaba antes. */
         val font: String = TextFont.DEFAULT,
         /** 0 = transparente, 1 = opaco. */
@@ -388,6 +402,9 @@ sealed interface Edit {
         val inverted: Boolean = false
     ) : Edit {
         override val toolId: String get() = Tool.TEXT
+
+        /** Si el usuario ya lo arrastro a algun sitio. */
+        val placed: Boolean get() = posX >= 0f && posY >= 0f
     }
 
     @Serializable
@@ -405,7 +422,13 @@ sealed interface Edit {
     @SerialName("perspective")
     data class Perspective(
         val corners: PerspectiveCorners = PerspectiveCorners.IDENTITY,
-        val mode: String = "free"
+        val mode: String = "free",
+        /**
+         * Que hay donde la foto ya no llega ([ExpandFill]). Vacio = borde replicado, que
+         * es lo unico que habia: asi una pila guardada antes de #76 se sigue viendo igual
+         * sin tener que migrar nada.
+         */
+        val fill: String = ""
     ) : Edit {
         override val toolId: String get() = Tool.PERSPECTIVE
     }

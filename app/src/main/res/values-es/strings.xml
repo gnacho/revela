@@ -142,6 +142,14 @@
     <!-- Black and white -->
     <string name="neutral">Neutro</string>
     <string name="red">Rojo</string>
+    <string name="orange">Naranja</string>
+    <string name="white_fill">Blanco</string>
+    <string name="black_fill">Negro</string>
+    <string name="wb_pick">Cuentagotas</string>
+    <string name="wb_hint">El automático lee la dominante de la foto; el cuentagotas la lee de un punto que sabes que es neutro.</string>
+    <string name="wb_pick_hint">Toca algo neutro de la foto: una pared blanca, un folio, una carta de grises.</string>
+    <string name="wb_clipped">Ese punto está quemado y ya no tiene color. Toca una zona más oscura.</string>
+    <string name="wb_too_dark">Ese punto está demasiado oscuro para leerle un color. Toca una zona más clara.</string>
     <string name="yellow">Amarillo</string>
     <string name="green">Verde</string>
     <string name="blue">Azul</string>
@@ -161,7 +169,12 @@
     <string name="curve_film">Película</string>
     <string name="curve_flat">Plano</string>
     <string name="curves_hint">Elige un canal, toca para añadir un punto y mantén pulsado para borrarlo.</string>
-    <string name="bnw_hint">Cada filtro pondera los canales al pasar a blanco y negro.</string>
+    <string name="bnw_hint">El filtro decide cómo se vuelve gris cada color; el estilo es el revelado de después.</string>
+    <string name="bnw_style_neutral">Llano</string>
+    <string name="bnw_style_contrast">Contraste</string>
+    <string name="bnw_style_bright">Claro</string>
+    <string name="bnw_style_dark">Oscuro</string>
+    <string name="bnw_style_film">Película</string>
 
     <!-- Double exposure -->
     <string name="blend_normal">Normal</string>
@@ -391,6 +404,8 @@
     <string name="text_rotation_deg">Giro: %1$d\u00b0</string>
     <string name="text_outline_percent">Contorno: %1$d%%</string>
     <string name="text_invert">Recortar</string>
+    <string name="text_drag_hint">Arrastra sobre la foto para llevar el texto donde quepa, y pellizca para cambiarle el tamaño.</string>
+    <string name="text_placed_hint">El texto está donde lo dejaste. Toca una posición de arriba para devolverlo.</string>
     <string name="text_invert_hint">Recortar ensena la foto por dentro de las letras en vez de pintarlas.</string>
     <string name="frame_solid">Recto</string>
     <string name="frame_inset">Interior</string>
