@@ -198,8 +198,6 @@
     <string name="top">Arriba</string>
     <string name="center">Centro</string>
     <string name="bottom">Abajo</string>
-    <string name="white">Blanco</string>
-    <string name="black">Negro</string>
 
     <!-- Frame tool -->
     <string name="thickness_percent">Grosor: %1$d%%</string>

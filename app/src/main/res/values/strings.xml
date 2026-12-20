@@ -198,8 +198,6 @@
     <string name="top">Top</string>
     <string name="center">Center</string>
     <string name="bottom">Bottom</string>
-    <string name="white">White</string>
-    <string name="black">Black</string>
 
     <!-- Frame tool -->
     <string name="thickness_percent">Thickness: %1$d%%</string>
