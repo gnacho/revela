@@ -6,6 +6,7 @@ import app.revela.core.GeometryModel
 import app.revela.core.SessionEntry
 import app.revela.core.SessionIndexCodec
 import app.revela.core.HiddenLayers
+import app.revela.core.MediaIdentity
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.serialization.Serializable
@@ -145,6 +146,38 @@ object SessionIndexStore {
      * la sesion de origen no existe. Si el destino ya tenia sesion propia, la de origen se
      * descarta sin tocarla: lo que el usuario tenia para esa foto manda sobre lo que arrastra.
      */
+    /**
+     * Adopta la sesion que ya existe para esta misma foto abierta de otra manera.
+     *
+     * La misma foto tiene URI distinta segun entre por el selector o por el boton de editar
+     * de otra app, y como el id de sesion es un hash de la URI salian dos sesiones, dos
+     * tarjetas en la biblioteca y dos juegos de ediciones (#111). Se muda la que hay a la
+     * URI de ahora en vez de crear otra, que es lo que ya hacia `relocate` para una foto
+     * que se habia movido.
+     *
+     * Devuelve el id adoptado, o null si no habia nada que adoptar: ni se crea sesion ni se
+     * toca nada cuando esta foto ya tiene la suya, cuando de la URI no consta el id de
+     * MediaStore, o cuando ninguna sesion guardada es esta foto.
+     *
+     * NO se toca `idFor`, que seria lo obvio y es justo lo que no se puede hacer: los
+     * ficheros de sesion se llaman como ese hash, y cambiarlo dejaria huerfanas todas las
+     * sesiones que ya hay en disco.
+     */
+    fun adopt(
+        dir: File,
+        uri: String,
+        now: Long = System.currentTimeMillis(),
+        resolvedName: String? = null,
+        takenAt: Long? = null,
+    ): String? {
+        val id = idFor(uri)
+        if (sessionFile(dir, id).exists()) return null
+        if (MediaIdentity.mediaStoreId(uri) == null) return null
+        val entries = SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
+        val same = entries.firstOrNull { MediaIdentity.samePhoto(it.uri, uri) } ?: return null
+        return relocate(dir, same.id, uri, now, resolvedName, takenAt)
+    }
+
     fun relocate(
         dir: File,
         oldId: String,
