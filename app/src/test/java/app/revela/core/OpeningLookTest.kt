@@ -113,10 +113,46 @@ class OpeningLookTest {
             Edit.LensBlur(strength = 0.5f, radius = 0.35f, transition = 0.35f),
             OpeningLook.lensBlur()
         )
+        // Las dos excepciones de #166: su caracter esta en la mugre, y la mugre tiene
+        // deslizador propio.
+        assertEquals(
+            Edit.Grunge(strength = 0.5f, texture = 0.35f),
+            OpeningLook.grunge()
+        )
+        assertEquals(
+            Edit.Retrolux(strength = 0.5f, scratches = 0.35f, leaks = 0.35f),
+            OpeningLook.retrolux()
+        )
         assertEquals(12, OpeningLook.all().size)
         assertEquals(
             12, OpeningLook.all().map { it.toolId }.toSet().size,
             "dos herramientas comparten toolId en la lista de apertura"
         )
+    }
+
+    @Test
+    fun `al abrir Grunge y Retrolux el boton de barajar ya tiene algo que barajar`() {
+        // `Barajar` solo cambia la semilla, y la semilla solo mueve la textura, el
+        // desenfoque, los rozones y las fugas (#166). Con esos cuatro a cero el boton era
+        // decorativo: medido en el emulador, tres barajadas seguidas movian 0 de 435.864
+        // pixeles. El lado es grande porque el grano y los rozones se escalan a la
+        // resolucion y en 48 px redondean a nada.
+        val w = 240
+        val h = 240
+        val px = foto(w, h)
+        listOf(OpeningLook.grunge(), OpeningLook.retrolux()).forEach { inicial ->
+            val barajado: Edit = when (inicial) {
+                is Edit.Grunge -> inicial.copy(seed = inicial.seed * 31 + 11)
+                is Edit.Retrolux -> inicial.copy(seed = inicial.seed * 31 + 11)
+                else -> error("la lista solo lleva los dos filtros con semilla")
+            }
+            val antes = render(px, w, h, listOf(inicial))
+            val despues = render(px, w, h, listOf(barajado))
+            val tocados = antes.indices.count { antes[it] != despues[it] }
+            assertTrue(
+                tocados > 0,
+                "${inicial.toolId} abre sin nada que barajar: el boton no hace nada"
+            )
+        }
     }
 }

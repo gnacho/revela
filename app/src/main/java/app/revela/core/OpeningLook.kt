@@ -41,6 +41,22 @@ object OpeningLook {
     /** La zona nitida y la transicion con las que abre Desenfoque de lente. */
     const val LENS_SHARP = 0.35f
 
+    /**
+     * La textura con la que abren los filtros sucios: Grunge y Retrolux (#166).
+     *
+     * [STRENGTH] no basta para estos dos, porque su caracter no esta en la intensidad sino
+     * en la mugre, y la mugre tiene deslizador propio. Grunge abria con `texture` a cero y
+     * Retrolux con `scratches` y `leaks` a cero, asi que el filtro de la textura abria sin
+     * textura y el boton `Barajar`, que lo unico que hace es cambiar la semilla de esos
+     * mismos parametros, no cambiaba NADA: medido, tres barajadas seguidas movian 0 de
+     * 435.864 pixeles. Con la textura al 87 %%, dos barajadas movian 341.606 y 304.577.
+     *
+     * El valor es el mismo que ya traian Pelicula granulada (`BASE_GRAIN`) y Vintage
+     * (`BASE_VIGNETTE`): bastante para que se vea de que va el filtro, poco para que sea
+     * una declaracion.
+     */
+    const val TEXTURE = 0.35f
+
     fun portrait() = Edit.Portrait(strength = STRENGTH)
 
     fun noir() = Edit.Noir(strength = STRENGTH)
@@ -57,9 +73,9 @@ object OpeningLook {
 
     fun vintage() = Edit.Vintage(strength = STRENGTH)
 
-    fun retrolux() = Edit.Retrolux(strength = STRENGTH)
+    fun retrolux() = Edit.Retrolux(strength = STRENGTH, scratches = TEXTURE, leaks = TEXTURE)
 
-    fun grunge() = Edit.Grunge(strength = STRENGTH)
+    fun grunge() = Edit.Grunge(strength = STRENGTH, texture = TEXTURE)
 
     fun vignette() = Edit.Vignette(strength = STRENGTH)
 

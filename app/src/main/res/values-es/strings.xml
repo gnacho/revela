@@ -226,6 +226,9 @@
     <string name="exif_exposure">Exposición</string>
     <string name="exif_iso">ISO</string>
     <string name="exif_focal">Focal</string>
+    <string name="exif_location">Ubicación</string>
+    <string name="exif_file">Archivo</string>
+    <string name="exif_size">Tamaño</string>
     <string name="no_metadata">Sin metadatos disponibles.</string>
     <string name="metadata_error">No se pudieron leer los metadatos.</string>
     <string name="default_export">Exportar por defecto</string>
