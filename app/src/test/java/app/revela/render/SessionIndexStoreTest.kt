@@ -5,6 +5,7 @@ import app.revela.core.EditStack
 import app.revela.core.GeometryModel
 import app.revela.core.HiddenLayers
 import app.revela.core.SessionIndexCodec
+import app.revela.core.Tool
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlinx.serialization.Serializable
@@ -483,5 +484,78 @@ class SessionIndexStoreTest {
         }
 
         assertFalse(File(dir, "revela_session.json").exists())
+    }
+
+    @Test
+    fun `la misma foto abierta de otra manera adopta la sesion que ya hay`() {
+        val dir = tmpDir()
+        val porElSelector =
+            "content://media/picker_get_content/0/com.android.providers.media.photopicker/media/143"
+        val porEditar = "content://media/external/images/media/143"
+        val viejo = SessionIndexStore.upsert(
+            dir, porElSelector, stackWithExposure(), GeometryModel(), now = 1000L
+        )
+
+        val adoptada = SessionIndexStore.adopt(dir, porEditar, now = 2000L)
+
+        assertEquals(SessionIndexStore.idFor(porEditar), adoptada)
+        assertNotNull(
+            SessionIndexStore.loadFor(dir, null, porEditar),
+            "las ediciones son las mismas: es la misma foto"
+        )
+        assertEquals(
+            1, SessionIndexStore.list(dir).size,
+            "una foto, una tarjeta en la biblioteca"
+        )
+        assertNull(SessionIndexStore.load(dir, viejo), "y la sesion vieja se muda, no se duplica")
+    }
+
+    @Test
+    fun `las capas ocultas se mudan con la sesion adoptada`() {
+        val dir = tmpDir()
+        val porElSelector =
+            "content://media/picker/0/com.android.providers.media.photopicker/media/143"
+        val porEditar = "content://media/external/images/media/143"
+        val viejo = SessionIndexStore.upsert(
+            dir, porElSelector, stackWithExposure(), GeometryModel(), now = 1000L
+        )
+        HiddenLayers.save(dir, viejo, setOf(Tool.EXPOSURE))
+
+        val adoptada = SessionIndexStore.adopt(dir, porEditar, now = 2000L)!!
+
+        assertEquals(setOf(Tool.EXPOSURE), HiddenLayers.load(dir, adoptada))
+    }
+
+    @Test
+    fun `una foto que ya tiene su propia sesion no adopta nada`() {
+        val dir = tmpDir()
+        val uri = "content://media/external/images/media/143"
+        SessionIndexStore.upsert(dir, uri, stackWithExposure(), GeometryModel(), now = 1000L)
+
+        assertNull(
+            SessionIndexStore.adopt(dir, uri, now = 2000L),
+            "lo que el usuario tiene para esta foto manda"
+        )
+    }
+
+    @Test
+    fun `adoptar no inventa una sesion donde no habia ninguna`() {
+        val dir = tmpDir()
+
+        assertNull(SessionIndexStore.adopt(dir, "content://media/external/images/media/143"))
+        assertEquals(0, SessionIndexStore.list(dir).size, "abrir una foto nueva no crea tarjeta")
+    }
+
+    @Test
+    fun `una foto de otro proveedor con el mismo numero no se adopta`() {
+        val dir = tmpDir()
+        SessionIndexStore.upsert(
+            dir, "content://media/picker/0/com.example.cloud/media/143",
+            stackWithExposure(), GeometryModel(), now = 1000L
+        )
+
+        // Ese 143 es del proveedor, no de MediaStore: fusionarlas seria meter las ediciones
+        // de una foto en otra.
+        assertNull(SessionIndexStore.adopt(dir, "content://media/external/images/media/143"))
     }
 }

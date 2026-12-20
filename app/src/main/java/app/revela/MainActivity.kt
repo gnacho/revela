@@ -1022,6 +1022,10 @@ fun EditorScreen(
                 // Cambiar de foto sin pasar por la biblioteca es cambiar de foto igual: la
                 // sesion de la nueva se busca por su URI, y sus capas ocultas con ella, que
                 // si no se quedarian aplicandose las de la foto que acabamos de dejar.
+                // La misma foto por el selector y por el boton de editar de otra app son
+                // dos URI distintas: si la sesion que hay es esta misma foto, se muda a la
+                // URI de ahora en vez de salir una segunda tarjeta (#111).
+                SessionIndexStore.adopt(context.filesDir, uri.toString())
                 val restored = SessionIndexStore.loadFor(context.filesDir, null, uri.toString())
                     ?: SessionStore.load(context, uri)
                 stack = restored?.first ?: EditStack()
@@ -1113,7 +1117,16 @@ fun EditorScreen(
         base = loaded
         originalBitmap = loaded.toBitmap()
         sourceUri = target
-        hiddenLayers = HiddenLayers.load(context.filesDir, SessionIndexStore.idFor(target.toString()))
+        // Puede ser una foto que ya tiene sesion con otra forma de URI: se muda a esta en
+        // vez de abrir una segunda (#111). Si viene de la biblioteca su id ya es el de la
+        // URI y aqui no pasa nada.
+        withContext(Dispatchers.IO) {
+            SessionIndexStore.adopt(
+                context.filesDir, target.toString(),
+                resolvedName = queryDisplayName(context, target),
+                takenAt = queryDateTaken(context, target)
+            )
+        }
         // Por id si venimos de la biblioteca, y si no por la URI, que es lo unico que trae
         // el selector, el boton de editar de otra app o una actividad recreada. SessionStore
         // solo guarda la ULTIMA foto editada, asi que queda de ultimo recurso para las
@@ -1121,6 +1134,11 @@ fun EditorScreen(
         val restored = SessionIndexStore.loadFor(
             context.filesDir, initialSessionId, target.toString()
         ) ?: SessionStore.load(context, target)
+        // Despues de adoptar, no antes: si la sesion se acaba de mudar aqui, sus capas
+        // ocultas se han mudado con ella y hay que leerlas del id nuevo.
+        hiddenLayers = HiddenLayers.load(
+            context.filesDir, SessionIndexStore.idFor(target.toString())
+        )
         stack = restored?.first ?: EditStack()
         geometry = restored?.second ?: GeometryModel()
         stackVersion++
