@@ -141,6 +141,7 @@ import app.revela.core.EffectiveAdjustments
 import app.revela.core.HiddenLayers
 import app.revela.core.LayerList
 import app.revela.render.ExportProcessor
+import app.revela.core.withFace
 import app.revela.render.FaceFinder
 import app.revela.render.PreviewRender
 import app.revela.render.SessionIndexStore
@@ -1266,12 +1267,18 @@ fun EditorScreen(
         stackVersion++
     }
 
-    // La cara se busca al abrir Retrato o Pose de cabeza, no al abrir la foto: es trabajo
-    // que la mayoria de las sesiones no necesita, y el detector tarda decimas sobre una
-    // foto grande. Pose de cabeza entro en #162, donde la herramienta exigia marcar los dos
-    // ojos y la boca a mano teniendo el detector ya en la app.
-    LaunchedEffect(base, activeTool) {
-        val quiereCara = activeTool == EditorTool.PORTRAIT || activeTool == EditorTool.HEAD_POSE
+    // La cara se busca al abrir Retrato o Pose de cabeza, o al aplicar un look que lleve
+    // capa de Retrato; no al abrir la foto, que es trabajo que la mayoria de las sesiones no
+    // necesita. Pose de cabeza entro en #162, donde la herramienta exigia marcar los dos
+    // ojos y la boca a mano teniendo el detector ya en la app; el look, en #172.
+    // Medido en el emulador: 23 ms sobre un base de previa de 750x500 y 33 ms sobre uno de
+    // 960x1245, porque el propio detector reduce a 640 px de lado antes de mirar.
+    LaunchedEffect(base, activeTool, stackVersion) {
+        val quiereCara = activeTool == EditorTool.PORTRAIT ||
+            activeTool == EditorTool.HEAD_POSE ||
+            // Un look con capa de Retrato tambien la necesita, y ahi no hay herramienta
+            // abierta: la regla vive en el nucleo para poder fijarla con un test (#172).
+            app.revela.core.LookExpansion.needsFace(effectiveEdits())
         if (!quiereCara || base == null || detectedFace != null) {
             return@LaunchedEffect
         }
@@ -1313,7 +1320,10 @@ fun EditorScreen(
             ""
         }
 
-    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImage, maskTarget, maskInverted, maskStrokes, windowKey) {
+    // `detectedFace` esta entre las claves porque la busqueda tarda y termina DESPUES del
+    // primer render: sin ella, un look con capa de Retrato se quedaba pintado con el ovalo
+    // de apano hasta que el usuario tocase cualquier otra cosa (#172).
+    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImage, maskTarget, maskInverted, maskStrokes, windowKey, detectedFace) {
         val b = base ?: return@LaunchedEffect
         renderJob?.cancel()
         val snapshotEdits = effectiveEdits()
@@ -1323,7 +1333,7 @@ fun EditorScreen(
         renderJob = scope.launch(Dispatchers.Default) {
             val bmp = PreviewRender.render(
                 b, stack, quarter, showOriginal, snapshotGeometry,
-                snapshotEdits, overlayImage, snapshotMasks
+                snapshotEdits, overlayImage, snapshotMasks, detectedFace
             )
             preview = bmp
             previewBakedDeg = snapshotGeometry.totalRotationDeg
@@ -4825,8 +4835,25 @@ fun EditorScreen(
             onExport = { options, share ->
                 showExportDialog = false
                 scope.launch {
+                    // La cara va a la exportacion para que el fichero lleve el mismo
+                    // alisado que la pantalla. Si la busqueda no ha llegado todavia y la
+                    // pila la necesita, se espera: se busca sobre el MISMO base de previa,
+                    // asi que da exactamente la cara que pinto el editor (#172).
+                    val caraExport = detectedFace ?: base?.takeIf {
+                        app.revela.core.LookExpansion.needsFace(stack.edits)
+                    }?.let { b ->
+                        withContext(Dispatchers.Default) {
+                            val bmp = b.toBitmap()
+                            try {
+                                FaceFinder.find(bmp)
+                            } finally {
+                                bmp.recycle()
+                            }
+                        }.also { detectedFace = it }
+                    }
                     val result = ExportProcessor.export(
-                        context, sourceUri!!, stack, geometry, options, hiddenLayers, overlayImage
+                        context, sourceUri!!, stack, geometry, options, hiddenLayers,
+                        overlayImage, caraExport
                     )
                     result.onFailure {
                         android.util.Log.e("revela", "export fallo", it)

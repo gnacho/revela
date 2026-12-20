@@ -1,6 +1,7 @@
 package app.revela
 
 import androidx.annotation.StringRes
+import app.revela.core.withFace
 import app.revela.core.Tool
 import app.revela.core.WbParam
 import app.revela.core.Edit
@@ -279,21 +280,4 @@ fun expandFillLabel(id: String): Int = when (id) {
     app.revela.core.ExpandFill.WHITE -> R.string.white_fill
     app.revela.core.ExpandFill.BLACK -> R.string.black_fill
     else -> R.string.edge_fill
-}
-
-/**
- * Mete en el edit la cara que encontro el detector (#66).
- *
- * Si no hay cara, se queda la de fabrica: el centro del encuadre, con `faceFound` en
- * falso para que el panel pueda decirlo en vez de disimularlo.
- */
-fun Edit.Portrait.withFace(face: PortraitMath.Face?): Edit.Portrait {
-    if (face == null || !face.found) return this
-    return copy(
-        faceX = face.x,
-        faceY = face.y,
-        faceRadius = face.radius,
-        eyeDistance = face.eyeDistance,
-        faceFound = true
-    )
 }

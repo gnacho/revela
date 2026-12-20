@@ -63,13 +63,16 @@ object FramePipeline {
         masks: Map<String, LayerMask> = stack.masks,
         // Trozo del lienzo que sobrevive al recorte; los pases con tamano o centro propio
         // se miden contra el, no contra el lienzo entero (#130, #137). Null = el lienzo.
-        window: FrameWindow? = null
+        window: FrameWindow? = null,
+        // La cara que encontro el detector en esta foto, para las capas de Retrato que
+        // traigan los looks (#172). Null = el ovalo de fabrica en el centro del encuadre.
+        face: PortraitMath.Face? = null
     ) {
         if (identity) return
 
         // Un look es un identificador en la pila; sus capas de efecto se cuelan aqui, al
         // pintar, y no en la pila del usuario (#159).
-        @Suppress("NAME_SHADOWING") val edits = LookExpansion.expand(edits)
+        @Suppress("NAME_SHADOWING") val edits = LookExpansion.expand(edits, face)
 
         val colourRun = ArrayList<Edit>(4)
 

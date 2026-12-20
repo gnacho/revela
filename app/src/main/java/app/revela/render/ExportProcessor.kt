@@ -53,12 +53,16 @@ object ExportProcessor {
         geometry: GeometryModel,
         options: ExportOptions,
         hidden: Set<String>,
-        overlay: BaseImage? = null
+        overlay: BaseImage? = null,
+        // La MISMA cara que uso la previa, no una que se busque aqui: buscarla otra vez
+        // sobre el fichero a tamano completo da un radio un 3% distinto, y el editor y el
+        // fichero tienen que contar lo mismo (#172).
+        face: app.revela.core.PortraitMath.Face? = null
     ): Result<Uri> {
         var ultimo: Throwable? = null
         repeat(MAX_RENDER_ATTEMPTS) { intento ->
             val r = exportOnce(
-                context, sourceUri, fullStack, geometry, options, hidden, overlay, intento
+                context, sourceUri, fullStack, geometry, options, hidden, overlay, intento, face
             )
             val fallo = r.exceptionOrNull()
             if (fallo is OutOfMemoryError) {
@@ -84,7 +88,8 @@ object ExportProcessor {
         hidden: Set<String>,
         overlay: BaseImage?,
         /** 0 es el tamano pedido; cada incremento parte el lado por dos. */
-        intento: Int
+        intento: Int,
+        face: app.revela.core.PortraitMath.Face?
     ): Result<Uri> = withContext(Dispatchers.IO) {
         runCatching {
             val stack = app.revela.core.LayerList.visibleStack(fullStack, hidden)
@@ -208,7 +213,7 @@ object ExportProcessor {
             // que en la previa, asi que la ventana es solo el recorte (#137).
             FramePipeline.apply(
                 framePixels, frameW, frameH, stack, overlay = overlayFrame,
-                window = app.revela.core.FrameWindow.of(geometry, frameW, frameH)
+                window = app.revela.core.FrameWindow.of(geometry, frameW, frameH), face = face
             )
             // Pase geometrico (Expand/Perspective/HeadPose) sobre el frame compuesto;
             // puede cambiar el tamano del lienzo
