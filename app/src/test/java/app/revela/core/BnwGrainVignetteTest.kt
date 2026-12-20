@@ -137,11 +137,14 @@ class BnwGrainVignetteTest {
 
     @Test
     fun `el tamano del grano agrupa el ruido en grumos`() {
-        assertEquals(1, FrameMath.grainBlock(0f), "el minimo es un pixel")
-        assertTrue(FrameMath.grainBlock(1f) > 1, "al maximo tiene que agrupar")
-        val px = gris(128)
+        // A la resolucion de referencia, que es donde el tamano vale lo que dice (#123).
+        val w = FrameMath.REFERENCE_SIDE.toInt()
+        val h = 64
+        assertEquals(1, FrameMath.grainBlock(0f, w, h), "el minimo es un pixel")
+        assertTrue(FrameMath.grainBlock(1f, w, h) > 1, "al maximo tiene que agrupar")
+        val px = IntArray(w * h) { (0xFF shl 24) or (128 shl 16) or (128 shl 8) or 128 }
         FrameMath.applyGrain(px, w, h, 0.8f, size = 1f)
-        val block = FrameMath.grainBlock(1f)
+        val block = FrameMath.grainBlock(1f, w, h)
         // dos pixeles vecinos dentro del mismo grumo tienen que salir iguales
         assertEquals(px[0], px[1], "vecinos del mismo grumo")
         assertEquals(px[0], px[w], "vecinos del mismo grumo en vertical")
@@ -300,8 +303,17 @@ class BnwGrainVignetteTest {
         val bnwClaro = render(Edit.Bnw("neutral", brightness = 0.8f))
         assertTrue(luma(bnwClaro[0]) > luma(bnwPlano[0]), "el brillo del b/n tiene que llegar al render")
 
-        val granoFino = render(Edit.Grain(0.8f))
-        val granoGrueso = render(Edit.Grain(0.8f, size = 1f))
+        // El grumo se mide sobre la imagen (#123), asi que el tamano solo se distingue
+        // donde cabe: en 64 px de lado todos los tamanos son subpixel y salen iguales.
+        fun renderGrande(e: Edit): IntArray {
+            val gw = FrameMath.REFERENCE_SIDE.toInt()
+            val gh = 32
+            val px = IntArray(gw * gh) { (0xFF shl 24) or (140 shl 16) or (130 shl 8) or 120 }
+            FramePipeline.apply(px, gw, gh, EditStack(), listOf(e))
+            return px
+        }
+        val granoFino = renderGrande(Edit.Grain(0.8f))
+        val granoGrueso = renderGrande(Edit.Grain(0.8f, size = 1f))
         assertTrue(
             granoFino.indices.any { granoFino[it] != granoGrueso[it] },
             "el tamano del grano tiene que llegar al render"
