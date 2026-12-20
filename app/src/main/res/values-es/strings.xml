@@ -493,6 +493,8 @@
     <string name="share_style">Compartir estilo</string>
     <string name="share_style_message">%1$s viaja como el código de abajo. Escanéalo desde el otro móvil, o manda el texto.</string>
     <string name="look_code">Código del estilo</string>
+    <string name="look_scan_image">Leer un código de una foto</string>
+    <string name="look_scan_none">Esa imagen no lleva ningún código</string>
     <string name="copy_code">Copiar código</string>
     <string name="code_copied">Código copiado</string>
     <string name="look_too_long_for_qr">Este estilo es demasiado largo para un código legible. Manda el texto.</string>

@@ -43,7 +43,13 @@ object Qr {
      */
     fun encode(text: String, forceMask: Int = AUTO_MASK): Code? {
         val data = text.toByteArray(Charsets.ISO_8859_1)
-        val version = (1..MAX_VERSION).firstOrNull { capacity(it) >= data.size } ?: return null
+        // La cabecera cuenta: cuatro bits de modo y ocho o dieciseis de longitud van DELANTE
+        // de los datos. Comparando solo los bytes, un texto que llenaba la capacidad justa
+        // elegia una version demasiado pequena y el codigo salia ilegible para cualquier
+        // lector, sin que nada avisara (#173).
+        val version = (1..MAX_VERSION).firstOrNull {
+            capacity(it) * 8 >= 4 + lengthBits(it) + data.size * 8
+        } ?: return null
         val bits = BitBuffer()
         bits.append(MODE_BYTE, 4)
         bits.append(data.size, lengthBits(version))

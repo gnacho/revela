@@ -86,6 +86,10 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons)
     implementation(libs.androidx.exifinterface)
+    // Leer un QR es correccion de errores Reed-Solomon y busqueda de patrones: lo unico
+    // que la app no se escribe a si misma. Apache 2.0, Java puro, sin Play Services, asi que
+    // el sabor de F-Droid lo admite igual que el otro (#170).
+    implementation(libs.zxing.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

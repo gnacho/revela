@@ -493,6 +493,8 @@
     <string name="share_style">Share look</string>
     <string name="share_style_message">%1$s travels as the code below. Scan it from the other phone, or send the text.</string>
     <string name="look_code">Look code</string>
+    <string name="look_scan_image">Read a code from a photo</string>
+    <string name="look_scan_none">No code found in that image</string>
     <string name="copy_code">Copy code</string>
     <string name="code_copied">Code copied</string>
     <string name="look_too_long_for_qr">This look is too long for a readable code. Send the text instead.</string>

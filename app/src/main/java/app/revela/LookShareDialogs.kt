@@ -13,6 +13,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,9 +99,16 @@ fun ImportLookDialog(
     initial: String = "",
     nameTaken: (String) -> Boolean,
     onImport: (CustomStyle) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** Abre el selector de fotos para leer un QR; null deja el dialogo como estaba. */
+    onScan: (() -> Unit)? = null,
+    /** Lo ultimo que se leyo de una imagen. Cambiarlo rellena el campo. */
+    scanned: String? = null
 ) {
     var text by remember { mutableStateOf(initial) }
+    // Lo leido entra en el campo en vez de importarse solo: lo que diga el codigo se ve
+    // antes de aceptarlo, igual que cuando se pega a mano.
+    LaunchedEffect(scanned) { if (!scanned.isNullOrBlank()) text = scanned }
     val result = remember(text) {
         if (text.isBlank()) null else LookCodec.decode(text)
     }
@@ -121,6 +129,12 @@ fun ImportLookDialog(
                     textStyle = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (onScan != null) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.look_scan_image))
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 when {
                     problem != null -> Text(
