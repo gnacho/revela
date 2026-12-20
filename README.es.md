@@ -19,7 +19,7 @@
   </picture>
 </p>
 
-revela es un editor de fotos para Android que funciona sin conexión, al estilo de Snapseed: tocas una herramienta, arrastras para ajustar y nada sale del teléfono. Sin cuenta, sin nube, sin seguimiento y sin anuncios. Es un clon deliberado, escrito de cero. No lleva código ni recursos de Google ni de Nik Software; los nombres de las herramientas sí son los suyos, a propósito, para que quien venga de Snapseed sepa dónde está.
+revela es un editor de fotos para Android que funciona sin conexión, al estilo de Snapseed: tocas una herramienta, arrastras para ajustar y tus fotos no salen del teléfono. Sin cuenta, sin nube, sin seguimiento y sin anuncios. Es un clon deliberado, escrito de cero. No lleva código ni recursos de Google ni de Nik Software; los nombres de las herramientas sí son los suyos, a propósito, para que quien venga de Snapseed sepa dónde está.
 
 ## Por qué existe
 
@@ -140,6 +140,8 @@ Tus fotos no salen del dispositivo. La aplicación no lleva analítica ni inform
 Sí usa la red para una cosa exactamente: preguntarle a GitHub si existe una versión nueva de sí misma, como mucho una vez al día al arrancar, o cuando pulsas "Buscar actualizaciones". Si aceptas, la descarga y se la entrega a Android para que la instale. Por eso declara `INTERNET` y `REQUEST_INSTALL_PACKAGES`, y es el único motivo por el que están ahí. Android sigue pidiéndote confirmación, y rechaza una compilación firmada con otra clave.
 
 La compilación de F-Droid no lleva esa función, porque de actualizar la aplicación se encarga F-Droid. Se compila sin el actualizador, sin cliente HTTP y sin ninguno de los dos permisos, así que aquí no hay nada que creerse: ese build no puede ni abrir un socket.
+
+Hay una cosa que sí sale del teléfono sin que la aplicación intervenga, y vale más nombrarla que dejar que alguien la descubra leyendo el manifiesto. La aplicación participa en la copia de seguridad del propio Android, así que si la tienes activada el sistema copia cuatro ficheros a tu Google Drive: tus ajustes, tus favoritos, tus elementos ocultos y tus estilos guardados. Como el minSdk es 29, esa copia va siempre cifrada de extremo a extremo con el PIN del dispositivo, y Android la hace sin que la aplicación se ejecute ni pida ningún permiso. Lo que queda fuera a propósito es todo lo demás: ni fotos, ni sesiones de edición, ni miniaturas, y por eso `data_extraction_rules.xml` enumera lo que entra en vez de lo que se queda fuera. Las sesiones de edición sí viajan en una transferencia directa entre teléfonos, donde todavía tienen sentido, y nunca a la nube, donde los URI de contenido a los que apuntan no significarían nada. Desactivar la copia de seguridad de revela en los ajustes de Android quita hasta eso.
 
 ## Desarrollo
 
