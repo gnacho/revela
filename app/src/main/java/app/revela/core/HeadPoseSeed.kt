@@ -1,6 +1,6 @@
 package app.revela.core
 
-import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
  * De donde salen los tres puntos de Pose de cabeza cuando hay un detector de por medio (#162).
@@ -36,6 +36,27 @@ object HeadPoseSeed {
     )
 
     /**
+     * Siembra sobre el lienzo que SE VE, a partir de una cara medida en la foto sin girar
+     * (#178).
+     *
+     * Los tres puntos se guardan en fracciones del lienzo mostrado, porque es ahi donde los
+     * pone el dedo del usuario y de ahi los lee el pase. La cara viene del detector, que mira
+     * la foto como se decodifico. Si no se gira antes de sembrar, con la foto girada un
+     * cuarto los tres puntos caen a un tercio de ancho de los ojos.
+     *
+     * Vive aqui y no en la pantalla para que se pueda fijar con un test: una siembra que
+     * apunta a la oreja no se nota hasta que alguien mueve el deslizador y mira de cerca.
+     *
+     * [baseW] y [baseH] son las de la foto ANTES de girar, que es a lo que se refiere la cara.
+     */
+    fun fromFaceOnCanvas(face: PortraitMath.Face, baseW: Int, baseH: Int, quarterTurns: Int): Points? {
+        val giro = ((quarterTurns % 4) + 4) % 4
+        val lienzoW = if (giro % 2 == 0) baseW else baseH
+        val lienzoH = if (giro % 2 == 0) baseH else baseW
+        return fromFace(face.turned(giro, baseW, baseH), lienzoW, lienzoH)
+    }
+
+    /**
      * Siembra los tres puntos a partir de una cara detectada, o devuelve null si no hay
      * cara: sin ella no se inventa nada y el panel sigue pidiendo los tres toques.
      *
@@ -47,16 +68,30 @@ object HeadPoseSeed {
         // Se reutiliza el mismo calculo que dibuja los ojos en Retrato, para que los dos
         // sitios no puedan discrepar sobre donde estan.
         val (izq, der) = face.eyes(w, h)
-        val separacion = abs(der.first - izq.first)
+        val dx = der.first - izq.first
+        val dy = der.second - izq.second
+        // La separacion es la distancia de verdad entre los dos ojos, no la horizontal:
+        // sobre una foto girada un cuarto de vuelta los ojos quedan uno ENCIMA del otro, y
+        // medirla en horizontal daba cero y tiraba la siembra entera (#178).
+        val separacion = hypot(dx, dy)
         // Una cara de un pixel de ancho no es una cara: mejor los tres pasos que tres puntos
         // amontonados que no se pueden ni agarrar.
         if (separacion < 2f) return null
-        val lineaOjos = (izq.second + der.second) / 2f
-        val bocaY = lineaOjos + separacion * MOUTH_BELOW_EYES
+        // "Por debajo de la cara" es la perpendicular al eje de los ojos, del lado contrario
+        // a la coronilla. Con la cabeza derecha sale hacia abajo del lienzo, que es lo que
+        // se hacia antes; con la cabeza tumbada sale hacia un lado.
+        val abajoX = -dy / separacion
+        val abajoY = dx / separacion
+        val centroX = (izq.first + der.first) / 2f
+        val centroY = (izq.second + der.second) / 2f
         return Points(
             leftEye = punto(izq.first, izq.second, w, h),
             rightEye = punto(der.first, der.second, w, h),
-            mouth = punto((izq.first + der.first) / 2f, bocaY, w, h)
+            mouth = punto(
+                centroX + abajoX * separacion * MOUTH_BELOW_EYES,
+                centroY + abajoY * separacion * MOUTH_BELOW_EYES,
+                w, h
+            )
         )
     }
 
