@@ -495,16 +495,72 @@ fun ImageDetailsDialog(uri: Uri?, onDismiss: () -> Unit) {
                     }
                     resolver.openInputStream(uri)?.use { input ->
                         val exif = ExifInterface(input)
-                        fun tag(label: String, t: String) {
-                            exif.getAttribute(t)?.let { sb.append("$label: $it\n") }
+                        fun linea(label: String, valor: String?) {
+                            if (!valor.isNullOrBlank()) sb.append("$label: $valor\n")
                         }
-                        tag(resources.getString(R.string.exif_capture_date), ExifInterface.TAG_DATETIME_ORIGINAL)
-                        tag(resources.getString(R.string.exif_camera), ExifInterface.TAG_MAKE)
-                        tag(resources.getString(R.string.exif_model), ExifInterface.TAG_MODEL)
-                        tag(resources.getString(R.string.exif_aperture), ExifInterface.TAG_F_NUMBER)
-                        tag(resources.getString(R.string.exif_exposure), ExifInterface.TAG_EXPOSURE_TIME)
-                        tag(resources.getString(R.string.exif_iso), ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY)
-                        tag(resources.getString(R.string.exif_focal), ExifInterface.TAG_FOCAL_LENGTH)
+                        fun crudo(t: String): String? = exif.getAttribute(t)
+                        // Los racionales de EXIF ("85/1") y los segundos decimales (0.004)
+                        // se ensenan como los dice una camara (#167).
+                        linea(
+                            resources.getString(R.string.exif_capture_date),
+                            app.revela.core.ExifFormat.date(crudo(ExifInterface.TAG_DATETIME_ORIGINAL))
+                        )
+                        linea(resources.getString(R.string.exif_camera), crudo(ExifInterface.TAG_MAKE))
+                        linea(resources.getString(R.string.exif_model), crudo(ExifInterface.TAG_MODEL))
+                        linea(
+                            resources.getString(R.string.exif_aperture),
+                            app.revela.core.ExifFormat.aperture(crudo(ExifInterface.TAG_F_NUMBER))
+                        )
+                        linea(
+                            resources.getString(R.string.exif_exposure),
+                            app.revela.core.ExifFormat.exposure(crudo(ExifInterface.TAG_EXPOSURE_TIME))
+                        )
+                        linea(
+                            resources.getString(R.string.exif_iso),
+                            crudo(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY)
+                        )
+                        linea(
+                            resources.getString(R.string.exif_focal),
+                            app.revela.core.ExifFormat.focal(crudo(ExifInterface.TAG_FOCAL_LENGTH))
+                        )
+                        // Coordenadas en grados y nada mas: la geocodificacion inversa pide
+                        // red, y el sabor de F-Droid no la tiene.
+                        //
+                        // Esta linea no sale con las fotos que llegan por MediaStore, y es a
+                        // proposito: desde Android 10 el proveedor REDACTA los tags de GPS
+                        // salvo que la app declare ACCESS_MEDIA_LOCATION y pida el original
+                        // con `MediaStore.setRequireOriginal`. Revela no declara ni un
+                        // permiso, y no va a pedir uno de ubicacion para rellenar un renglon
+                        // de un dialogo informativo. Con un URI sin redactar (un fichero
+                        // abierto por SAF que no pase por MediaStore) si aparece.
+                        val coords = FloatArray(2)
+                        if (exif.getLatLong(coords)) {
+                            linea(
+                                resources.getString(R.string.exif_location),
+                                app.revela.core.ExifFormat.latLong(
+                                    coords[0].toDouble(),
+                                    coords[1].toDouble()
+                                )
+                            )
+                        }
+                    }
+                    // Nombre y peso salen del proveedor, no del EXIF.
+                    resolver.query(uri, null, null, null, null)?.use { c ->
+                        if (c.moveToFirst()) {
+                            val iName = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                            if (iName >= 0 && !c.isNull(iName)) {
+                                sb.append(
+                                    resources.getString(R.string.exif_file) + ": " +
+                                        c.getString(iName) + "\n"
+                                )
+                            }
+                            val iSize = c.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                            if (iSize >= 0 && !c.isNull(iSize)) {
+                                app.revela.core.ExifFormat.fileSize(c.getLong(iSize))?.let {
+                                    sb.append(resources.getString(R.string.exif_size) + ": " + it + "\n")
+                                }
+                            }
+                        }
                     }
                     if (sb.isEmpty()) resources.getString(R.string.no_metadata) else sb.toString().trim()
                 }.getOrDefault(resources.getString(R.string.metadata_error))
