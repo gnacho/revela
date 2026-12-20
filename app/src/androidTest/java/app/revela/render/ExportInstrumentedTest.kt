@@ -215,4 +215,107 @@ class ExportInstrumentedTest {
         }
         return (total / n).toFloat()
     }
+
+    // --- La 2a foto se exporta a tamano del fichero (#128) --------------------
+
+    /** PNG de damero de [celda] px: detalle fino que no sobrevive a una ampliacion. */
+    private fun dameroPng(w: Int, h: Int, celda: Int, name: String): Uri {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        for (y in 0 until h) for (x in 0 until w) {
+            val claro = ((x / celda) + (y / celda)) % 2 == 0
+            bmp.setPixel(x, y, if (claro) Color.rgb(230, 230, 230) else Color.rgb(30, 30, 30))
+        }
+        val file = File(context.cacheDir, name)
+        file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+        return Uri.fromFile(file)
+    }
+
+    /** Desviacion tipica de la luminosidad: cuanto contraste fino queda en el fichero. */
+    private fun contraste(uri: Uri): Float {
+        val bmp = context.contentResolver.openInputStream(uri)!!.use {
+            BitmapFactory.decodeStream(it)
+        }!!
+        var suma = 0.0
+        var suma2 = 0.0
+        var n = 0
+        for (y in 0 until bmp.height) for (x in 0 until bmp.width) {
+            val c = bmp.getPixel(x, y)
+            val l = (((c shr 16) and 0xFF) + ((c shr 8) and 0xFF) + (c and 0xFF)) / 3.0
+            suma += l
+            suma2 += l * l
+            n++
+        }
+        val media = suma / n
+        return kotlin.math.sqrt(suma2 / n - media * media).toFloat()
+    }
+
+    @Test
+    fun la_segunda_foto_conserva_su_detalle_fino_en_el_fichero() = runBlocking {
+        // La capa guarda la URI, asi que la exportacion abre la foto ella misma al tamano
+        // del marco. Antes recibia la del editor, acotada a 1440 px, y el damero de 2 px
+        // salia gris liso.
+        val base = sourceJpeg(1600, 1200, ExifInterface.ORIENTATION_NORMAL, "de-base.jpg")
+        val segunda = dameroPng(1600, 1200, 2, "de-damero.png")
+        val stack = EditStack(
+            listOf(Edit.DoubleExpo(blend = "normal", opacity = 1f, uri = segunda.toString()))
+        )
+
+        val uri = ExportProcessor.export(
+            context, base, stack, GeometryModel(), ExportOptions(png = true),
+            hidden = emptySet()
+        ).getOrThrow()
+        exported += uri
+
+        assertEquals(1600 to 1200, boundsOf(uri), "el fichero sale a tamano completo")
+        // El damero tiene 100 de contraste y la mezcla a 1:1 llega a 66,7: el muestreador
+        // esta medio pixel corrido (#132). Lo que mide esto es la resolucion: con la 2a
+        // foto ampliada desde 1440 px, un damero de 2 px sale gris liso, contraste ~0.
+        val medido = contraste(uri)
+        assertTrue(medido > 60f, "el detalle de 2 px tiene que llegar al fichero (medido $medido)")
+    }
+
+    @Test
+    fun dos_fotos_grandes_a_la_vez_no_agotan_la_memoria() = runBlocking {
+        // El riesgo del cambio: la 2a foto ya no viene acotada a 1440 px, asi que durante
+        // la mezcla hay dos imagenes a resolucion de fichero en memoria a la vez.
+        val base = sourceJpeg(8000, 6000, ExifInterface.ORIENTATION_NORMAL, "de-base48.jpg")
+        val segunda = sourceJpeg(8000, 6000, ExifInterface.ORIENTATION_NORMAL, "de-seg48.jpg")
+        val stack = EditStack(
+            listOf(Edit.DoubleExpo(blend = "normal", opacity = 0.5f, uri = segunda.toString()))
+        )
+
+        val uri = ExportProcessor.export(
+            context, base, stack, GeometryModel(), ExportOptions(maxSide = 4096),
+            hidden = emptySet()
+        ).getOrThrow()
+        exported += uri
+
+        val (w, h) = boundsOf(uri)
+        assertTrue(maxOf(w, h) <= 4096, "maxSide no acoto: salio ${w}x$h")
+        assertTrue(maxOf(w, h) > 2048, "submuestreo demasiado agresivo: ${w}x$h")
+    }
+
+    @Test
+    fun si_la_segunda_foto_no_se_puede_abrir_se_usa_la_que_tenga_el_editor() = runBlocking {
+        // Perder la capa en silencio seria peor que mezclarla con menos resolucion.
+        val base = sourceJpeg(800, 600, ExifInterface.ORIENTATION_NORMAL, "de-base2.jpg")
+        val stack = EditStack(
+            listOf(Edit.DoubleExpo(blend = "normal", opacity = 1f, uri = "file:///no/existe.png"))
+        )
+        val cargada = BaseImage(IntArray(40 * 30) { Color.rgb(20, 40, 220) }, 40, 30)
+
+        val uri = ExportProcessor.export(
+            context, base, stack, GeometryModel(), ExportOptions(png = true),
+            hidden = emptySet(), overlay = cargada
+        ).getOrThrow()
+        exported += uri
+
+        val bmp = context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it) }!!
+        val c = bmp.getPixel(bmp.width / 2, bmp.height / 2)
+        assertTrue(
+            (c and 0xFF) > 150 && ((c shr 16) and 0xFF) < 100,
+            "la capa se mezcla igual, con la foto que tuviera cargada el editor"
+        )
+    }
 }
