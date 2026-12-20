@@ -213,7 +213,12 @@ object ExportProcessor {
             // que en la previa, asi que la ventana es solo el recorte (#137).
             FramePipeline.apply(
                 framePixels, frameW, frameH, stack, overlay = overlayFrame,
-                window = app.revela.core.FrameWindow.of(geometry, frameW, frameH), face = face
+                window = app.revela.core.FrameWindow.of(geometry, frameW, frameH), face = face,
+                // Solo los cuartos de vuelta de la GEOMETRIA, no los del EXIF: la cara se
+                // midio sobre el base del editor, que ya venia con la orientacion EXIF
+                // aplicada, asi que contarla otra vez aqui la mandaria al lado contrario
+                // justo en las fotos de movil, que son las que traen EXIF (#176).
+                quarterTurns = geometry.quarterTurns
             )
             // Pase geometrico (Expand/Perspective/HeadPose) sobre el frame compuesto;
             // puede cambiar el tamano del lienzo

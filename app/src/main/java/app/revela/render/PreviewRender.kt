@@ -211,7 +211,10 @@ object PreviewRender {
         } else null
         FramePipeline.apply(
             frame, fw, fh, stack, edits, overlay = overlayFrame, masks = masks,
-            window = app.revela.core.FrameWindow.of(geometry, fw, fh), face = face
+            window = app.revela.core.FrameWindow.of(geometry, fw, fh), face = face,
+            // El giro ya esta horneado unas lineas mas arriba y las caras hablan del lienzo
+            // de antes, asi que el pase necesita saber cuanto se ha girado (#176).
+            quarterTurns = quarterTurns
         )
         val (gFrame, gW, gH) = app.revela.core.GeometryPass.apply(frame, fw, fh, edits)
         val bmp = mutableBitmap(gFrame, gW, gH)

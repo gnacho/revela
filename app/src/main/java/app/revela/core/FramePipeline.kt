@@ -66,9 +66,20 @@ object FramePipeline {
         window: FrameWindow? = null,
         // La cara que encontro el detector en esta foto, para las capas de Retrato que
         // traigan los looks (#172). Null = el ovalo de fabrica en el centro del encuadre.
-        face: PortraitMath.Face? = null
+        face: PortraitMath.Face? = null,
+        // Cuartos de vuelta que el renderizador ya ha horneado en el lienzo, contados desde
+        // la imagen en la que se midieron las caras (#176). Las caras llegan en fracciones
+        // de esa imagen, asi que sin esto un cuarto de vuelta dejaba el alisado y el foco a
+        // medio ancho de donde estaba la cara. Cero = el lienzo es el que vio el detector.
+        quarterTurns: Int = 0
     ) {
         if (identity) return
+
+        val giro = ((quarterTurns % 4) + 4) % 4
+        // Lo que median de ancho y alto cuando se midieron las caras, que es a lo que se
+        // refieren sus fracciones.
+        val caraW = if (giro % 2 == 0) w else h
+        val caraH = if (giro % 2 == 0) h else w
 
         // Un look es un identificador en la pila; sus capas de efecto se cuelan aqui, al
         // pintar, y no en la pila del usuario (#159).
@@ -128,7 +139,12 @@ object FramePipeline {
                 is Edit.Details -> FrameMath.applyDetails(pixels, w, h, e.structure, e.sharpening)
                 is Edit.Drama -> FrameMath.applyDrama(pixels, w, h, e.strength, e.saturation, e.style)
                 is Edit.Portrait -> FrameMath.applyPortrait(
-                    pixels, w, h, e.strength, e.smoothing, e.eyes, e.spotlight, e.face, e.style
+                    // La cara se gira AQUI, al usarla, y no al expandir el look: asi da
+                    // igual si viene del detector por la via del look o si la lleva escrita
+                    // el edit de la herramienta, que tampoco sabe de giros porque lo que se
+                    // guarda son fracciones de la foto tal cual se abrio (#176).
+                    pixels, w, h, e.strength, e.smoothing, e.eyes, e.spotlight,
+                    e.face.turned(giro, caraW, caraH), e.style
                 )
                 is Edit.Noir -> FrameMath.applyNoir(
                     pixels, w, h, e.strength, e.brightness, e.wash, e.grain, e.style

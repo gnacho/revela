@@ -207,20 +207,83 @@ object PortraitMath {
      * @param eyeDistance separacion entre ojos, en fracciones del ancho; cero si no se
      *   llego a saber, en cuyo caso se estima desde el radio.
      * @param found si esto salio de un detector o es el apano del centro del encuadre.
+     * @param turns cuartos de vuelta que lleva la CABEZA respecto al lienzo, en el sentido
+     *   de [FrameMath.rotateQuarter]. Cero es la cabeza derecha, que es como sale del
+     *   detector; lo pone [turned] cuando el lienzo se gira debajo de la cara (#176).
      */
     data class Face(
         val x: Float = 0.5f,
         val y: Float = 0.45f,
         val radius: Float = 0.3f,
         val eyeDistance: Float = 0f,
-        val found: Boolean = false
+        val found: Boolean = false,
+        val turns: Int = 0
     ) {
-        /** Los dos ojos, en pixeles. */
+        /**
+         * Los dos ojos, en pixeles, en el orden en que los ve la cara: izquierdo primero.
+         *
+         * Con la cabeza tumbada los ojos dejan de estar uno al lado del otro: a un cuarto de
+         * vuelta estan uno encima del otro, y la coronilla, que es hacia donde se corre el
+         * centro de los ojos respecto al de la cara, apunta a un lado. Por eso los dos ejes
+         * se sacan de [turns] en vez de darlos por horizontal y vertical.
+         */
         fun eyes(w: Int, h: Int): List<Pair<Float, Float>> {
             val d = if (eyeDistance > 0f) eyeDistance * w else radius * min(w, h) * 0.78f
-            val cx = x * w
-            val cy = y * h - radius * min(w, h) * EYE_HEIGHT
-            return listOf((cx - d / 2f) to cy, (cx + d / 2f) to cy)
+            val alto = radius * min(w, h) * EYE_HEIGHT
+            val t = ((turns % 4) + 4) % 4
+            // Hacia donde mira el eje de los ojos (izquierda -> derecha de la cara) y hacia
+            // donde esta la coronilla, en pixeles del lienzo.
+            val (dx, dy) = when (t) {
+                1 -> 0f to 1f
+                2 -> -1f to 0f
+                3 -> 0f to -1f
+                else -> 1f to 0f
+            }
+            val (ux, uy) = when (t) {
+                1 -> 1f to 0f
+                2 -> 0f to 1f
+                3 -> -1f to 0f
+                else -> 0f to -1f
+            }
+            val cx = x * w + ux * alto
+            val cy = y * h + uy * alto
+            return listOf(
+                (cx - dx * d / 2f) to (cy - dy * d / 2f),
+                (cx + dx * d / 2f) to (cy + dy * d / 2f)
+            )
+        }
+
+        /**
+         * La misma cara despues de girar el lienzo [quarterTurns] cuartos de vuelta (#176).
+         *
+         * El detector mira la foto como se decodifico y devuelve fracciones de ESA imagen;
+         * los renderizadores hornean el giro antes de pintar, asi que al pase le llega un
+         * lienzo con los ejes cambiados y una cara que todavia habla de los de antes. A un
+         * cuarto de vuelta eso dejaba el alisado y el foco a medio ancho de donde estaba la
+         * cara.
+         *
+         * [srcW] y [srcH] son las del lienzo de ANTES del giro, que es a lo que se refieren
+         * [x], [y] y [eyeDistance].
+         *
+         * El radio no se toca: va en fracciones del lado corto, y el lado corto es el mismo
+         * antes y despues de girar. La separacion de ojos si, porque va en fracciones del
+         * ancho y el ancho pasa a ser el alto en los giros impares.
+         */
+        fun turned(quarterTurns: Int, srcW: Int, srcH: Int): Face {
+            val t = ((quarterTurns % 4) + 4) % 4
+            // El apano de cuando no hay cara no gira: no describe nada de la foto, dice "el
+            // centro del encuadre", y el centro del encuadre sigue siendo el centro despues
+            // de girar. Girarlo moveria el ovalo de las sesiones que ya existen sin que
+            // nadie haya encontrado una cara que seguir.
+            if (t == 0 || !found) return this
+            val anchoNuevo = if (t % 2 == 0) srcW else srcH
+            val sep = if (anchoNuevo <= 0) eyeDistance else eyeDistance * srcW / anchoNuevo
+            val (nx, ny) = when (t) {
+                1 -> (1f - y) to x
+                2 -> (1f - x) to (1f - y)
+                else -> y to (1f - x)
+            }
+            return copy(x = nx, y = ny, eyeDistance = sep, turns = turns + t)
         }
     }
 

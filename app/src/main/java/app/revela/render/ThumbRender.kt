@@ -67,7 +67,9 @@ object ThumbRender {
         val px: IntArray,
         val w: Int,
         val h: Int,
-        val face: app.revela.core.PortraitMath.Face?
+        val face: app.revela.core.PortraitMath.Face?,
+        /** Cuartos de vuelta horneados, que es lo que le falta saber a las caras (#176). */
+        val turns: Int
     )
 
     private fun preparedBase(
@@ -81,20 +83,21 @@ object ThumbRender {
         val th = max(1, (base.height * scale).roundToInt())
         val src = Bitmap.createScaledBitmap(base.toBitmap(), tw, th, true)
         // La cara se busca en la base SIN girar, que es la misma convencion que usa la
-        // previa: asi la miniatura y el editor cuentan lo mismo. Que esa convencion no
-        // aguante un cuarto de vuelta es otro asunto, y es de la herramienta de Retrato.
+        // previa: asi la miniatura y el editor cuentan lo mismo. Los cuartos de vuelta se
+        // hornean despues y viajan con la cara, para que el pase sepa recolocarla (#176).
         val face = if (buscarCara) FaceFinder.find(src) else null
         var px = IntArray(tw * th)
         src.getPixels(px, 0, tw, 0, 0, tw, th)
         var w = tw
         var h = th
-        if (((quarterTurns % 4) + 4) % 4 != 0) {
+        val turns = ((quarterTurns % 4) + 4) % 4
+        if (turns != 0) {
             val r = FrameMath.rotateQuarter(px, tw, th, quarterTurns)
             px = r.first
             w = r.second
             h = r.third
         }
-        return Prepared(px, w, h, face)
+        return Prepared(px, w, h, face, turns)
     }
 
     private fun renderEdits(
@@ -107,7 +110,10 @@ object ThumbRender {
         FramePipeline.apply(
             copy, prep.w, prep.h, stack, edits,
             overlay = overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) },
-            face = prep.face
+            face = prep.face,
+            // La cara se busca sobre la miniatura SIN girar, unas lineas antes del giro
+            // (#176).
+            quarterTurns = prep.turns
         )
         return Bitmap.createBitmap(copy, prep.w, prep.h, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
