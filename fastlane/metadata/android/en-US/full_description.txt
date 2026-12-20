@@ -1,6 +1,6 @@
 revela is a photo editor that works the way Snapseed works: you tap a tool, then drag on the photo to adjust it. Drag vertically to choose the parameter, horizontally to set it. Nothing leaves the phone, there is no account to create, and the photo you started from is never written to.
 
-It is a clean-room implementation. No code, assets or names from Google or Nik Software, and the whole image pipeline is plain Kotlin running on the CPU, with no GPU shaders and no native libraries.
+It is a deliberate clone, written from scratch. None of Google's or Nik Software's code or assets are in it; the tool names are theirs on purpose, so that anyone arriving from Snapseed knows where they are. The whole image pipeline is plain Kotlin running on the CPU, with no GPU shaders and no native libraries.
 
 <b>29 tools</b>
 
