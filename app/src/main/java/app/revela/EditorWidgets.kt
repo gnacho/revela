@@ -2,9 +2,13 @@ package app.revela
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,10 +26,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -100,13 +108,53 @@ fun ParamSlider(
     }
 }
 
-/** Colores disponibles para Texto y Marcos (ARGB como Long). */
-internal val textColorChips = listOf(
-    R.string.white to 0xFFFFFFFFL,
-    R.string.black to 0xFF000000L,
-    R.string.red to 0xFFFF0000L,
-    R.string.yellow to 0xFFFFFF00L
-)
+/**
+ * Rejilla de muestras de color para Texto y Marcos (#150).
+ *
+ * Sustituye a la fila de cuatro nombres (blanco, negro, rojo, amarillo). Los cuatro siguen
+ * en [app.revela.core.Palette.SWATCHES] con el mismo valor, asi que una edicion guardada
+ * con cualquiera de ellos sigue marcando su muestra y se dibuja igual.
+ *
+ * Cada muestra lleva un borde fino siempre, porque si no la blanca desaparece sobre el
+ * panel claro, y un anillo grueso cuando esta elegida.
+ */
+@Composable
+fun ColorSwatches(
+    elegido: Long,
+    onSelect: (Long) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        app.revela.core.Palette.SWATCHES.chunked(app.revela.core.Palette.COLUMNS).forEach { fila ->
+            Row {
+                fila.forEach { argb ->
+                    val elegida = elegido == argb
+                    Box(
+                        modifier = Modifier
+                            .padding(3.dp)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(argb.toInt()))
+                            .border(
+                                width = if (elegida) 3.dp else 1.dp,
+                                color = if (elegida) Ui.text else Ui.textDim,
+                                shape = CircleShape
+                            )
+                            .clickable(
+                                onClickLabel = app.revela.core.Palette.hex(argb)
+                            ) { onSelect(argb) }
+                            .semantics {
+                                contentDescription = app.revela.core.Palette.hex(argb)
+                                this.selected = elegida
+                            }
+                    )
+                }
+            }
+        }
+    }
+}
 
 /**
  * Fila de estilos de una herramienta (#40).

@@ -3858,21 +3858,10 @@ fun EditorScreen(
                                             label = { textFontLabel(it) },
                                             onSelect = { workingEdit = cur.copy(font = it) }
                                         )
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.Center
-                                        ) {
-                                            textColorChips.forEach { (label, colorInt) ->
-                                                FilterChip(
-                                                    selected = cur.colorInt == colorInt,
-                                                    onClick = { workingEdit = cur.copy(colorInt = colorInt) },
-                                                    label = { Text(stringResource(label), fontSize = 12.sp) },
-                                                    modifier = Modifier.padding(horizontal = 4.dp)
-                                                )
-                                            }
-                                        }
+                                        ColorSwatches(
+                                            elegido = cur.colorInt,
+                                            onSelect = { workingEdit = cur.copy(colorInt = it) }
+                                        )
                                         Text(stringResource(R.string.size_percent, (cur.sizePct * 100).toInt()), color = Ui.text, fontSize = 13.sp)
                                         Slider(
                                             value = cur.sizePct,
@@ -3974,21 +3963,10 @@ fun EditorScreen(
                                             .background(Ui.panel)
                                             .padding(horizontal = 16.dp, vertical = 8.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.Center
-                                        ) {
-                                            textColorChips.forEach { (label, colorInt) ->
-                                                FilterChip(
-                                                    selected = cur.colorInt == colorInt,
-                                                    onClick = { workingEdit = cur.copy(colorInt = colorInt) },
-                                                    label = { Text(stringResource(label), fontSize = 12.sp) },
-                                                    modifier = Modifier.padding(horizontal = 4.dp)
-                                                )
-                                            }
-                                        }
+                                        ColorSwatches(
+                                            elegido = cur.colorInt,
+                                            onSelect = { workingEdit = cur.copy(colorInt = it) }
+                                        )
                                         StyleChips(
                                             ids = app.revela.core.FrameStyle.ids,
                                             selected = cur.style,
