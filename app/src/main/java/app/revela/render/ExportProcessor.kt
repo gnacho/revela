@@ -106,15 +106,23 @@ object ExportProcessor {
                 if (exifTransform.mirrorX) postScale(-1f, 1f)
                 postRotate(geometry.totalRotationDeg)
             }
+            // Lienzo RECTO, con los cuartos de vuelta aplicados y el enderezado todavia no:
+            // es el rectangulo que gira, y es lo que hay que pasarle a largestInscribed.
+            val turns = ((exifTransform.quarterTurns + geometry.quarterTurns) % 4 + 4) % 4
+            val uprightW = if (turns % 2 == 0) src.width else src.height
+            val uprightH = if (turns % 2 == 0) src.height else src.width
             val rotated = Bitmap.createBitmap(src, 0, 0, src.width, src.height, rotation, true)
             if (rotated != src) src.recycle()
 
             var current = rotated
             if (geometry.straightenDeg != 0f) {
                 val rad = Math.toRadians(geometry.straightenDeg.toDouble()).toFloat()
+                // Con el lienzo YA girado (que es la caja envolvente, un 16% mas grande a
+                // 15 grados) el recorte salia igual de generoso y el fichero conservaba las
+                // esquinas vacias del giro, en negro. Tampoco era ya 4:3 (#135).
                 val (iw, ih) = GeometryMath.largestInscribed(
-                    rotated.width.toFloat(), rotated.height.toFloat(), rad,
-                    rotated.width.toFloat() / rotated.height.toFloat()
+                    uprightW.toFloat(), uprightH.toFloat(), rad,
+                    uprightW.toFloat() / uprightH.toFloat()
                 )
                 val left = ((rotated.width - iw) / 2f).roundToInt()
                 val top = ((rotated.height - ih) / 2f).roundToInt()
