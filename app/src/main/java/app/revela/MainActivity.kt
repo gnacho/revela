@@ -456,6 +456,8 @@ class MainActivity : ComponentActivity() {
                         sharedLook?.let { texto ->
                             val stored = app.revela.render.CustomStylesStore.load(context)
                             val res = androidx.compose.ui.platform.LocalResources.current
+                            // Sin el lector de imagenes: aqui el codigo ya viene puesto,
+                            // lo ha mandado otra app.
                             ImportLookDialog(
                                 initial = texto,
                                 nameTaken = { name ->
@@ -1074,6 +1076,30 @@ fun EditorScreen(
             workingEdit = apertura
         }
         persistSession()
+    }
+
+    // Lo ultimo que se leyo de una imagen con un QR; el dialogo de importar lo recoge y lo
+    // pone en su campo (#170).
+    var scannedLook by remember { mutableStateOf<String?>(null) }
+    val qrPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        // El selector de fotos no pide permiso ninguno y la imagen no se guarda: se abre,
+        // se busca el codigo y se suelta, asi que tampoco hace falta permiso persistente.
+        if (uri != null) {
+            scope.launch {
+                val texto = withContext(Dispatchers.Default) {
+                    app.revela.render.QrFromUri.read(context, uri)
+                }
+                if (texto == null) {
+                    Toast.makeText(context, R.string.look_scan_none, Toast.LENGTH_SHORT).show()
+                } else {
+                    // Una cadena distinta cada vez aunque el codigo sea el mismo, o volver a
+                    // elegir la misma imagen no rellenaria el campo.
+                    scannedLook = texto
+                }
+            }
+        }
     }
 
     val pickerLauncher = rememberLauncherForActivityResult(
@@ -4759,6 +4785,12 @@ fun EditorScreen(
 
     if (showImportLook) {
         ImportLookDialog(
+            onScan = {
+                qrPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            },
+            scanned = scannedLook,
             // El portapapeles se mira solo al abrir: lo normal es venir de copiar el
             // codigo de un chat, y asi no hay que pegarlo a mano.
             initial = run {
