@@ -37,23 +37,43 @@ object HeadPoseSeed {
 
     /**
      * Siembra sobre el lienzo que SE VE, a partir de una cara medida en la foto sin girar
-     * (#178).
+     * (#178, #185).
      *
      * Los tres puntos se guardan en fracciones del lienzo mostrado, porque es ahi donde los
      * pone el dedo del usuario y de ahi los lee el pase. La cara viene del detector, que mira
-     * la foto como se decodifico. Si no se gira antes de sembrar, con la foto girada un
-     * cuarto los tres puntos caen a un tercio de ancho de los ojos.
+     * la foto como se decodifico, asi que hay que llevarla al lienzo mostrado antes de
+     * sembrar. Son los dos pasos que el lienzo lleva horneados:
+     *
+     * - los cuartos de vuelta. Sin ellos, con la foto girada un cuarto los tres puntos caen a
+     *   un tercio de ancho de los ojos (#178).
+     * - el enderezado, que ademas RECORTA al rectangulo inscrito. Sin el, medido a 10 grados,
+     *   el ojo izquierdo se sembraba a 3,24 separaciones de ojos del ojo, y los tres puntos
+     *   salian horizontales con la cabeza ya inclinada (#185).
      *
      * Vive aqui y no en la pantalla para que se pueda fijar con un test: una siembra que
      * apunta a la oreja no se nota hasta que alguien mueve el deslizador y mira de cerca.
      *
      * [baseW] y [baseH] son las de la foto ANTES de girar, que es a lo que se refiere la cara.
+     *
+     * Al enderezado se le pasan las dimensiones del lienzo GIRADO y no las del recortado, que
+     * son las que de verdad se ven. Vale igual porque el recorte conserva la proporcion y
+     * tanto [PortraitMath.Face.straightened] como [fromFace] dan el mismo resultado para
+     * cualquier par de dimensiones con esa proporcion: todo lo que hacen con los pixeles
+     * acaba dividido por el lado del que salio. Calcular aqui el recorte seria repetir una
+     * cuenta para llegar al mismo numero, y hay un test que lo comprueba.
      */
-    fun fromFaceOnCanvas(face: PortraitMath.Face, baseW: Int, baseH: Int, quarterTurns: Int): Points? {
+    fun fromFaceOnCanvas(
+        face: PortraitMath.Face,
+        baseW: Int,
+        baseH: Int,
+        quarterTurns: Int,
+        straightenDeg: Float = 0f
+    ): Points? {
         val giro = ((quarterTurns % 4) + 4) % 4
         val lienzoW = if (giro % 2 == 0) baseW else baseH
         val lienzoH = if (giro % 2 == 0) baseH else baseW
-        return fromFace(face.turned(giro, baseW, baseH), lienzoW, lienzoH)
+        val cara = face.turned(giro, baseW, baseH).straightened(straightenDeg, lienzoW, lienzoH)
+        return fromFace(cara, lienzoW, lienzoH)
     }
 
     /**
