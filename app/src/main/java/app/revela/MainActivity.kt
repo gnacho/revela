@@ -187,6 +187,22 @@ import java.io.ByteArrayOutputStream
  * Hace falta porque un URI de MediaStore termina en el id numerico de la fila: sin esta
  * consulta la biblioteca acaba llena de entradas tituladas "267".
  */
+/**
+ * Cuando se hizo la foto, en milisegundos, o null si el proveedor no lo dice.
+ *
+ * El selector de fotos no da el nombre del fichero, pero si esta columna, asi que es lo
+ * unico con lo que se puede etiquetar una foto abierta por ahi sin pedir permisos.
+ */
+fun queryDateTaken(context: Context, uri: Uri): Long? = runCatching {
+    context.contentResolver.query(
+        uri,
+        arrayOf(android.provider.MediaStore.MediaColumns.DATE_TAKEN),
+        null, null, null
+    )?.use { c ->
+        if (c.moveToFirst() && !c.isNull(0)) c.getLong(0).takeIf { it > 0 } else null
+    }
+}.getOrNull()
+
 fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
     context.contentResolver.query(
         uri,
@@ -774,7 +790,8 @@ fun EditorScreen(
         runCatching { SessionStore.save(context, u, stack, geometry) }
         SessionIndexStore.upsert(
             context.filesDir, u.toString(), stack, geometry,
-            resolvedName = queryDisplayName(context, u)
+            resolvedName = queryDisplayName(context, u),
+            takenAt = queryDateTaken(context, u)
         )
         thumbJob?.cancel()
         thumbJob = scope.launch {
@@ -1022,7 +1039,8 @@ fun EditorScreen(
             }
             withContext(Dispatchers.IO) {
                 SessionIndexStore.relocate(
-                    context.filesDir, sessionId, picked.toString(), resolvedName = name
+                    context.filesDir, sessionId, picked.toString(), resolvedName = name,
+                    takenAt = queryDateTaken(context, picked)
                 )
             }
             relinkSession = null

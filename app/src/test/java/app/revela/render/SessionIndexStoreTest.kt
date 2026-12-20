@@ -319,4 +319,54 @@ class SessionIndexStoreTest {
             "una foto nueva empieza vacia"
         )
     }
+
+
+    @Test
+    fun `una foto del selector se etiqueta con la fecha en que se hizo, no con la de hoy`() {
+        val dir = tmpDir()
+        val hecha = 1_600_000_000_000L   // 2020
+        val abierta = 1_797_000_000_000L // 2026
+
+        // La de arriba se abre en 2026 pero se hizo en 2020. La de abajo no dice cuando se
+        // hizo y se abre en 2020. Si la etiqueta sale de la foto y no del momento de
+        // guardarla, las dos tienen que acabar diciendo lo mismo, sea cual sea el formato.
+        val conCaptura = SessionIndexStore.upsert(
+            dir, "content://media/picker/0/com.android.providers.media.photopicker/media/143",
+            stackWithExposure(), GeometryModel(),
+            now = abierta, resolvedName = "143.jpg", takenAt = hecha
+        )
+        val referencia = SessionIndexStore.upsert(
+            dir, "content://media/picker/0/com.android.providers.media.photopicker/media/144",
+            stackWithExposure(), GeometryModel(),
+            now = hecha, resolvedName = "144.jpg", takenAt = null
+        )
+
+        val etiquetas = SessionIndexStore.list(dir).associate { it.id to it.displayName }
+        assertEquals(
+            etiquetas[referencia], etiquetas[conCaptura],
+            "la etiqueta sale de cuando se hizo la foto"
+        )
+        assertFalse(
+            etiquetas[conCaptura]!!.contains("143"),
+            "y el id disfrazado de nombre no se ensena, era: ${etiquetas[conCaptura]}"
+        )
+    }
+
+    @Test
+    fun `sin fecha de captura se cae a la del momento`() {
+        val dir = tmpDir()
+        val abierta = 1_797_000_000_000L
+        val sinDato = SessionIndexStore.upsert(
+            dir, "content://media/picker/0/com.android.providers.media.photopicker/media/143",
+            stackWithExposure(), GeometryModel(),
+            now = abierta, resolvedName = "143.jpg", takenAt = null
+        )
+        val mismoMomento = SessionIndexStore.upsert(
+            dir, "content://media/picker/0/com.android.providers.media.photopicker/media/144",
+            stackWithExposure(), GeometryModel(),
+            now = abierta, resolvedName = "144.jpg", takenAt = abierta
+        )
+        val etiquetas = SessionIndexStore.list(dir).associate { it.id to it.displayName }
+        assertEquals(etiquetas[mismoMomento], etiquetas[sinDato], "algo hay que ensenar")
+    }
 }

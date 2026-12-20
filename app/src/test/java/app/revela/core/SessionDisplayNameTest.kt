@@ -86,4 +86,47 @@ class SessionDisplayNameTest {
         assertFalse(SessionIndexCodec.isOpaqueId("foto.jpg"))
         assertFalse(SessionIndexCodec.isOpaqueId("20261219.jpg"))
     }
+
+
+    @Test
+    fun `el id que el selector disfraza de nombre no se ensena`() {
+        // Medido en el emulador: el selector devuelve "143.jpg" para .../media/143,
+        // igual por GetContent que por PickVisualMedia.
+        assertEquals(
+            date,
+            SessionIndexCodec.displayName(
+                resolved = "143.jpg",
+                uri = "content://media/picker_get_content/0/com.android.providers.media.photopicker/media/143",
+                fallbackDate = date
+            ),
+            "mejor la fecha de la foto que un numero de fila"
+        )
+    }
+
+    @Test
+    fun `una foto que de verdad se llama con numeros conserva su nombre`() {
+        assertEquals(
+            "20261219.jpg",
+            SessionIndexCodec.displayName(
+                resolved = "20261219.jpg",
+                uri = "content://media/picker/0/com.android.providers.media.photopicker/media/143",
+                fallbackDate = date
+            ),
+            "el numero tiene que ser EL del URI, no cualquier numero"
+        )
+    }
+
+    @Test
+    fun `isUriIdWithExtension distingue el disfraz del nombre`() {
+        val uri = "content://media/picker/0/com.android.providers.media.photopicker/media/143"
+        assertTrue(SessionIndexCodec.isUriIdWithExtension("143.jpg", uri))
+        assertTrue(SessionIndexCodec.isUriIdWithExtension("143.png", uri))
+        assertFalse(SessionIndexCodec.isUriIdWithExtension("143", uri), "sin extension lo coge isOpaqueId")
+        assertFalse(SessionIndexCodec.isUriIdWithExtension("144.jpg", uri), "otro numero es un nombre")
+        assertFalse(SessionIndexCodec.isUriIdWithExtension("playa.jpg", uri))
+        assertFalse(
+            SessionIndexCodec.isUriIdWithExtension("143.jpg", "content://com.drive/doc/143.jpg"),
+            "si el URI ya acaba en ese nombre, el proveedor esta diciendo la verdad"
+        )
+    }
 }

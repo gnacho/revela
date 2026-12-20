@@ -71,7 +71,13 @@ object SessionIndexStore {
         geometry: GeometryModel,
         now: Long = System.currentTimeMillis(),
         /** Nombre que da el proveedor de contenido; null si no se ha podido consultar. */
-        resolvedName: String? = null
+        resolvedName: String? = null,
+        /**
+         * Cuando se hizo la foto, si el proveedor lo dice. Se usa para etiquetarla cuando no
+         * hay nombre que ensenar: el selector no lo da, y la fecha de la foto le dice al
+         * usuario mucho mas que la de hoy, que es cuando resulta que la abrio.
+         */
+        takenAt: Long? = null
     ): String {
         val id = idFor(uri)
         runCatching {
@@ -92,7 +98,7 @@ object SessionIndexStore {
                 displayName = SessionIndexCodec.displayName(
                     resolved = resolvedName ?: prev.firstOrNull { it.id == id }?.displayName,
                     uri = uri,
-                    fallbackDate = fallbackDate(now)
+                    fallbackDate = fallbackDate(takenAt ?: now)
                 ),
                 thumbPath = thumbPath,
                 lastOpenedAt = now,
@@ -104,10 +110,14 @@ object SessionIndexStore {
         return id
     }
 
-    /** Fecha legible para cuando ni el proveedor ni el URI dan un nombre util. */
+    /**
+     * Fecha legible para cuando ni el proveedor ni el URI dan un nombre util. En el idioma
+     * del telefono, porque esto se lee en una tarjeta, no en un log.
+     */
     private fun fallbackDate(millis: Long): String =
-        java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(millis))
+        java.text.DateFormat.getDateTimeInstance(
+            java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, java.util.Locale.getDefault()
+        ).format(java.util.Date(millis))
 
     /** Escribe la miniatura (PNG ya comprimido) de una sesion y la enlaza en el indice. */
     fun saveThumb(dir: File, id: String, pngBytes: ByteArray) {
@@ -140,6 +150,7 @@ object SessionIndexStore {
         newUri: String,
         now: Long = System.currentTimeMillis(),
         resolvedName: String? = null,
+        takenAt: Long? = null,
     ): String? {
         val entries = SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
         val old = entries.firstOrNull { it.id == oldId } ?: return null
@@ -156,7 +167,7 @@ object SessionIndexStore {
             return newId
         }
 
-        val id = upsert(dir, newUri, restored.first, restored.second, now, resolvedName)
+        val id = upsert(dir, newUri, restored.first, restored.second, now, resolvedName, takenAt)
         if (old.thumbPath.isNotEmpty() && thumbFile(dir, oldId).exists()) {
             runCatching { saveThumb(dir, id, thumbFile(dir, oldId).readBytes()) }
         }
