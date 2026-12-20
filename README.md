@@ -19,7 +19,7 @@
   </picture>
 </p>
 
-revela is an offline photo editor for Android in the style of Snapseed: tap a tool, drag to adjust, nothing leaves the phone. No account, no cloud, no tracking, no ads. It is a clean-room implementation, with no code, assets or names from Google or Nik Software.
+revela is an offline photo editor for Android in the style of Snapseed: tap a tool, drag to adjust, your photos never leave the phone. No account, no cloud, no tracking, no ads. It is a deliberate clone, written from scratch. None of Google's or Nik Software's code or assets are in it; the tool names are theirs on purpose, so that anyone arriving from Snapseed knows where they are.
 
 ## Why does this exist?
 
@@ -140,6 +140,8 @@ Your photos never leave the device. The app has no analytics and no crash report
 It does use the network for exactly one thing: asking GitHub whether a newer release of itself exists, once a day at most on start, or when you tap "Check for updates". If you accept, it downloads that release and hands it to Android to install. That is why it declares `INTERNET` and `REQUEST_INSTALL_PACKAGES`, and it is the only reason either is there. Android still asks for your confirmation, and refuses a build signed with a different key.
 
 The F-Droid build does not have that feature, because F-Droid updates the app itself. It is compiled without the updater, without an HTTP client, and without either permission, so there is nothing to take on trust: the build cannot open a socket.
+
+One thing does leave the phone without the app being involved, and it is worth naming rather than leaving someone to find it in the manifest. The app takes part in Android's own backup, so if you have that turned on, the system copies four files to your Google Drive: your settings, your favourites, your hidden items and your saved looks. Since minSdk is 29, that copy is always end-to-end encrypted with your device PIN, and Android does it without the app running or asking for a permission. What is deliberately kept out of it is everything else: no photos, no edit sessions and no thumbnails, which is why `data_extraction_rules.xml` lists what goes in rather than what stays out. Edit sessions do travel in a direct phone-to-phone transfer, where they still make sense, and never to the cloud, where the content URIs they point at would be meaningless. Turning off backup for revela in Android's settings removes even that.
 
 ## Development
 
