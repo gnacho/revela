@@ -361,7 +361,16 @@ sealed interface Edit {
         val scale: Float = 1f,
         val rotationDeg: Float = 0f,
         val offsetX: Float = 0f,
-        val offsetY: Float = 0f
+        val offsetY: Float = 0f,
+        /**
+         * La segunda foto, la que se mezcla (#126).
+         *
+         * Antes solo vivia en memoria, asi que la capa sobrevivia a cerrar la foto y la
+         * foto no: quedaba una capa en la pila que no pintaba nada y que el editor seguia
+         * ofreciendo enmascarar y ocultar. Nula en las sesiones escritas antes de esto, que
+         * es exactamente lo que eran: una doble exposicion sin con que hacerla.
+         */
+        val uri: String? = null
     ) : Edit {
         override val toolId: String get() = Tool.DOUBLE_EXPO
     }
@@ -647,11 +656,21 @@ class EditStack(
 
         private val json = Json { ignoreUnknownKeys = true; classDiscriminator = "type" }
 
+        /**
+         * Una pila que viene de disco (sesion, estilo guardado, look importado).
+         *
+         * Se cae por el camino la doble exposicion sin segunda foto, que es lo que
+         * escribieron las versiones en las que la capa se guardaba y la foto no (#126):
+         * una capa que no puede pintar nada y que el editor seguia ofreciendo enmascarar y
+         * ocultar. Una capa viva nunca pasa por aqui, y ya no se puede aplicar sin foto,
+         * asi que lo unico que esto descarta es ese vestigio.
+         */
         fun fromJson(text: String): EditStack {
             val state = json.decodeFromString(EditState.serializer(), text)
             return fromState(state)
         }
 
-        fun fromState(state: EditState): EditStack = EditStack(state.edits, state.masks)
+        fun fromState(state: EditState): EditStack =
+            EditStack(state.edits.filterNot { it is Edit.DoubleExpo && it.uri == null }, state.masks)
     }
 }

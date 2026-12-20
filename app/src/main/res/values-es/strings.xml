@@ -186,6 +186,7 @@
     <string name="blend_lighten">Aclarar</string>
     <string name="blend_darken">Oscurecer</string>
     <string name="second_photo">2ª foto</string>
+    <string name="second_photo_missing">La 2ª foto de la doble exposición ya no está disponible</string>
     <string name="loaded">Cargada</string>
     <string name="no_image">Sin imagen</string>
     <string name="opacity_percent">Opacidad: %1$d%%</string>

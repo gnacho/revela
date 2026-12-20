@@ -738,8 +738,22 @@ fun EditorScreen(
         }
     }
 
-    // Doble exposicion: 2a imagen (sesion volatil; no se persiste en SessionStore para no tocarlo)
+    // Doble exposicion: la 2a imagen ya decodificada. Quien manda es la URI que guarda la
+    // capa (#126); esto es solo lo que se tiene cargado de ella ahora mismo.
     var overlayImage by remember { mutableStateOf<BaseImage?>(null) }
+    var overlayLoadedFor by remember { mutableStateOf<String?>(null) }
+
+    /**
+     * La capa de doble exposicion sobre la que se esta trabajando.
+     *
+     * La que se esta tocando, si hay alguna; si no, la que ya hay en la pila; y si tampoco,
+     * una nueva. Un solo sitio porque antes de #126 esta cascada estaba escrita en el panel
+     * de la herramienta, y el selector de la 2a foto necesita la misma.
+     */
+    fun currentDoubleExpo(): Edit.DoubleExpo =
+        (workingEdit as? Edit.DoubleExpo)
+            ?: stack.edits.filterIsInstance<Edit.DoubleExpo>().firstOrNull()
+            ?: Edit.DoubleExpo()
 
     val cropWorking = if (activeTool == EditorTool.CROP) (workingGeometry ?: geometry) else null
 
@@ -773,7 +787,7 @@ fun EditorScreen(
         runCatching {
             val bmp = withContext(Dispatchers.Default) {
                 app.revela.render.ThumbRender.forEdits(
-                    b, stack, stack.edits, hiddenLayers, geometry.quarterTurns, 256
+                    b, stack, stack.edits, hiddenLayers, overlayImage, geometry.quarterTurns, 256
                 )
             }
             val stream = ByteArrayOutputStream()
@@ -1019,6 +1033,7 @@ fun EditorScreen(
                 workingEdit = null
                 workingRemoval = null
                 overlayImage = null
+                overlayLoadedFor = null
                 // Cambiar de foto sin pasar por la biblioteca es cambiar de foto igual: la
                 // sesion de la nueva se busca por su URI, y sus capas ocultas con ella, que
                 // si no se quedarian aplicandose las de la foto que acabamos de dejar.
@@ -1071,15 +1086,21 @@ fun EditorScreen(
         }
     }
 
-    // Selector de la 2a imagen para doble exposicion
+    // Selector de la 2a imagen para doble exposicion. Solo anota CUAL es en la capa; de
+    // cargarla se encarga un unico sitio mas abajo, que es tambien el que la recupera al
+    // reabrir la sesion (#126). Con dos cargadores, uno de los dos se olvidaria de algo.
     val overlayPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         if (uri != null) {
-            scope.launch {
-                val loaded = PreviewRender.decode(context.contentResolver, uri)
-                if (loaded != null) overlayImage = loaded
+            // Sin permiso persistente la foto se vuelve ilegible al reiniciar, que es
+            // justo el dia siguiente de guardar la sesion.
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
             }
+            workingEdit = currentDoubleExpo().copy(uri = uri.toString())
         }
     }
 
@@ -1227,6 +1248,36 @@ fun EditorScreen(
         }
     }
 
+    // La 2a foto de la doble exposicion la manda la capa, y de cargarla se encarga SOLO
+    // este sitio: el selector, reabrir la sesion al dia siguiente y deshacer la capa pasan
+    // todos por aqui (#126). La capa guarda la URI; esto es lo que hay cargado de ella.
+    val overlayUri = currentDoubleExpo().uri
+    LaunchedEffect(overlayUri) {
+        if (overlayUri == null) {
+            overlayImage = null
+            overlayLoadedFor = null
+            return@LaunchedEffect
+        }
+        if (overlayLoadedFor == overlayUri && overlayImage != null) return@LaunchedEffect
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching {
+                PreviewRender.decode(context.contentResolver, overlayUri.toUri())
+            }.getOrNull()
+        }
+        if (loaded != null) {
+            overlayImage = loaded
+            overlayLoadedFor = overlayUri
+        } else {
+            // La 2a foto ya no esta. Se dice, en vez de dejar una capa que no pinta nada y
+            // que el editor sigue ofreciendo enmascarar: eso era el fallo.
+            overlayImage = null
+            overlayLoadedFor = null
+            Toast.makeText(
+                context, resources.getString(R.string.second_photo_missing), Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     // Autoapagado del snackbar de AUTO
     LaunchedEffect(showAutoSnack) {
         if (showAutoSnack) {
@@ -1244,8 +1295,11 @@ fun EditorScreen(
                 val st = runCatching { EditStack.fromJson(cs.editsJson) }.getOrNull() ?: continue
                 // Ninguna: esto ensena como es ESE estilo, no el estado del editor,
                 // asi que lo que el usuario tenga oculto ahora no pinta nada aqui.
+                // Ninguna tampoco de segunda foto: el carrusel es la foto de ahora con ese
+                // estilo encima, y abrir otras fotos para pintar cada miniatura seria
+                // bastante mas de lo que el usuario ha pedido al mirar la tira.
                 map[cs.id] = app.revela.render.ThumbRender.forEdits(
-                    b, st, st.edits, emptySet(), geometry.quarterTurns
+                    b, st, st.edits, emptySet(), null, geometry.quarterTurns
                 )
             }
             customThumbs = map
@@ -3571,9 +3625,7 @@ fun EditorScreen(
                                 }
 
                                 EditorTool.DOUBLE_EXPO -> {
-                                    val cur = (workingEdit as? Edit.DoubleExpo)
-                                        ?: stack.edits.filterIsInstance<Edit.DoubleExpo>().firstOrNull()
-                                        ?: Edit.DoubleExpo()
+                                    val cur = currentDoubleExpo()
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -3646,12 +3698,19 @@ fun EditorScreen(
                                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             OutlinedButton(onClick = {
                                                 resetTool(Tool.DOUBLE_EXPO)
-                                                overlayImage = null
+                                                // La foto se va con la capa: la carga de
+                                                // abajo ve que ya no hay URI y la suelta.
                                             }) { Text(stringResource(R.string.reset)) }
-                                            Button(onClick = {
-                                                commitWorkingEdit(workingEdit as? Edit.DoubleExpo ?: cur)
-                                                activeTool = null
-                                            }) { Text(stringResource(R.string.apply)) }
+                                            Button(
+                                                // Sin 2a foto no hay doble exposicion que
+                                                // aplicar: antes dejaba una capa en la pila
+                                                // que no pintaba nada (#126).
+                                                enabled = cur.uri != null,
+                                                onClick = {
+                                                    commitWorkingEdit(cur)
+                                                    activeTool = null
+                                                }
+                                            ) { Text(stringResource(R.string.apply)) }
                                         }
                                     }
                                 }
