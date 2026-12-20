@@ -83,4 +83,49 @@ class HiddenLayersTest {
         assertFalse(rows[1].hidden)
         assertEquals(listOf("brush:temperature"), LayerList.visibleEdits(edits, setOf("brush:exposure")).map { it.toolId })
     }
+
+
+    @Test
+    fun clearAllForgetsSeveralSessionsAtOnce() {
+        val dir = tempDir()
+        HiddenLayers.save(dir, "s1", setOf(Tool.VIGNETTE))
+        HiddenLayers.save(dir, "s2", setOf(Tool.GRAIN))
+        HiddenLayers.save(dir, "s3", setOf(Tool.VIGNETTE))
+
+        HiddenLayers.clearAll(dir, setOf("s1", "s3"))
+
+        assertTrue(HiddenLayers.load(dir, "s1").isEmpty())
+        assertTrue(HiddenLayers.load(dir, "s3").isEmpty())
+        assertEquals(setOf(Tool.GRAIN), HiddenLayers.load(dir, "s2"), "las demas no se tocan")
+    }
+
+    @Test
+    fun clearAllOfNothingLeavesEverythingAlone() {
+        val dir = tempDir()
+        HiddenLayers.save(dir, "s1", setOf(Tool.VIGNETTE))
+        HiddenLayers.clearAll(dir, emptySet())
+        HiddenLayers.clearAll(dir, setOf("jamas-vista"))
+        assertEquals(setOf(Tool.VIGNETTE), HiddenLayers.load(dir, "s1"))
+    }
+
+    @Test
+    fun moveCarriesTheHidingToTheNewSession() {
+        val dir = tempDir()
+        HiddenLayers.save(dir, "viejo", setOf(Tool.VIGNETTE, Tool.GRAIN))
+        HiddenLayers.save(dir, "otro", setOf(Tool.VIGNETTE))
+
+        HiddenLayers.move(dir, "viejo", "nuevo")
+
+        assertEquals(setOf(Tool.VIGNETTE, Tool.GRAIN), HiddenLayers.load(dir, "nuevo"))
+        assertTrue(HiddenLayers.load(dir, "viejo").isEmpty(), "no se queda en los dos sitios")
+        assertEquals(setOf(Tool.VIGNETTE), HiddenLayers.load(dir, "otro"))
+    }
+
+    @Test
+    fun moveFromASessionWithoutHidingDoesNotWipeTheTarget() {
+        val dir = tempDir()
+        HiddenLayers.save(dir, "destino", setOf(Tool.GRAIN))
+        HiddenLayers.move(dir, "sin-nada", "destino")
+        assertEquals(setOf(Tool.GRAIN), HiddenLayers.load(dir, "destino"))
+    }
 }

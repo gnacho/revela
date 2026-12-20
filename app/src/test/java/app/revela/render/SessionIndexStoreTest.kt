@@ -3,6 +3,7 @@ package app.revela.render
 import app.revela.core.Edit
 import app.revela.core.EditStack
 import app.revela.core.GeometryModel
+import app.revela.core.HiddenLayers
 import app.revela.core.SessionIndexCodec
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -20,6 +21,13 @@ class SessionIndexStoreTest {
     private fun tmpDir(): File = createTempDirectory("revela-index").toFile()
 
     private fun stackWithExposure(): EditStack = EditStack(listOf(Edit.Exposure(0.5f)))
+
+    /** Escribe el `revela_session.json` que dejaban las versiones anteriores al indice. */
+    private fun legacySession(dir: File, uri: String) {
+        File(dir, "revela_session.json").writeText(
+            """{"uri":"$uri","editsJson":"","geometry":{}}"""
+        )
+    }
 
     @Test
     fun `upsert crea entrada con nombre decodificado y la lista la devuelve`() {
@@ -368,5 +376,112 @@ class SessionIndexStoreTest {
         )
         val etiquetas = SessionIndexStore.list(dir).associate { it.id to it.displayName }
         assertEquals(etiquetas[mismoMomento], etiquetas[sinDato], "algo hay que ensenar")
+    }
+
+
+    @Test
+    fun `borrar una sesion olvida sus capas ocultas, para que no revivan al reabrir la foto`() {
+        val dir = tmpDir()
+        val uri = "content://media/external/images/media/117"
+        val id = SessionIndexStore.upsert(dir, uri, stackWithExposure(), GeometryModel(), now = 1000L)
+        HiddenLayers.save(dir, id, setOf("look"))
+
+        SessionIndexStore.delete(dir, id)
+
+        // Reabrir la misma foto da el MISMO id, porque es un hash del URI. Si la ocultacion
+        // sigue aqui, el siguiente estilo que se aplique nace invisible.
+        assertTrue(
+            HiddenLayers.load(dir, SessionIndexStore.idFor(uri)).isEmpty(),
+            "la foto reabierta empieza con todas sus capas visibles"
+        )
+    }
+
+    @Test
+    fun `las sesiones evictadas por el tope tampoco dejan capas ocultas detras`() {
+        val dir = tmpDir()
+        val primera = SessionIndexStore.upsert(
+            dir, "content://a/0", stackWithExposure(), GeometryModel(), now = 1L
+        )
+        HiddenLayers.save(dir, primera, setOf("look"))
+
+        // La mas antigua se cae al pasar del tope: con 61 entradas sobra exactamente una.
+        for (i in 1..SessionIndexStore.MAX_SESSIONS) {
+            SessionIndexStore.upsert(
+                dir, "content://a/$i", stackWithExposure(), GeometryModel(), now = 1000L + i
+            )
+        }
+
+        assertNull(SessionIndexStore.list(dir).firstOrNull { it.id == primera }, "se ha evictado")
+        assertTrue(
+            HiddenLayers.load(dir, primera).isEmpty(),
+            "si no, revela_ocultas.json crece sin tope y cada entrada es una trampa"
+        )
+    }
+
+    @Test
+    fun `reconectar una foto se lleva sus capas ocultas a la sesion nueva`() {
+        val dir = tmpDir()
+        val viejo = SessionIndexStore.upsert(
+            dir, "content://a/perdida", stackWithExposure(), GeometryModel(), now = 1000L
+        )
+        HiddenLayers.save(dir, viejo, setOf("look"))
+
+        val nuevo = SessionIndexStore.relocate(dir, viejo, "content://a/encontrada", now = 2000L)
+
+        assertNotNull(nuevo)
+        assertEquals(
+            setOf("look"), HiddenLayers.load(dir, nuevo!!),
+            "la sesion llega entera, como ya llegaban la miniatura y la nota"
+        )
+        assertTrue(HiddenLayers.load(dir, viejo).isEmpty(), "y no se queda duplicada en la vieja")
+    }
+
+
+    @Test
+    fun `borrar una sesion borra tambien el vestigio de la ultima foto editada`() {
+        val dir = tmpDir()
+        val uri = "content://media/external/images/media/117"
+        val id = SessionIndexStore.upsert(dir, uri, stackWithExposure(), GeometryModel(), now = 1000L)
+        legacySession(dir, uri)
+
+        SessionIndexStore.delete(dir, id)
+
+        // La restauracion cae en el vestigio cuando el indice no tiene nada, que es justo lo
+        // que pasa tras borrar: mientras siga ahi, la foto vuelve con sus ediciones puestas.
+        assertFalse(
+            File(dir, "revela_session.json").exists(),
+            "la foto borrada tiene que quedarse limpia"
+        )
+    }
+
+    @Test
+    fun `el vestigio de OTRA foto no se toca al borrar`() {
+        val dir = tmpDir()
+        val id = SessionIndexStore.upsert(
+            dir, "content://a/1", stackWithExposure(), GeometryModel(), now = 1000L
+        )
+        legacySession(dir, "content://a/2")
+
+        SessionIndexStore.delete(dir, id)
+
+        assertTrue(
+            File(dir, "revela_session.json").readText().contains("content://a/2"),
+            "borrar una foto no puede llevarse por delante la sesion de otra"
+        )
+    }
+
+    @Test
+    fun `evictar por el tope tambien se lleva el vestigio de esa foto`() {
+        val dir = tmpDir()
+        SessionIndexStore.upsert(dir, "content://a/0", stackWithExposure(), GeometryModel(), now = 1L)
+        legacySession(dir, "content://a/0")
+
+        for (i in 1..SessionIndexStore.MAX_SESSIONS) {
+            SessionIndexStore.upsert(
+                dir, "content://a/$i", stackWithExposure(), GeometryModel(), now = 1000L + i
+            )
+        }
+
+        assertFalse(File(dir, "revela_session.json").exists())
     }
 }
