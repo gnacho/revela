@@ -20,17 +20,40 @@ object HeadPoseMath {
         val mo = edit.mouth ?: return src.copyOf()
         if (edit.yawDeg == 0f && edit.pitchDeg == 0f) return src.copyOf()
 
-        val eyeDist = max(1e-4f, sqrt((le.x - re.x) * (le.x - re.x) + (le.y - re.y) * (le.y - re.y)))
+        // Todo lo que sigue se mide en ANCHOS: la x en fracciones tal cual y la y
+        // multiplicada por la proporcion del lienzo. Mezclar fracciones de un eje con las
+        // del otro, que es lo que se hacia, deja "perpendicular" y "distancia" sin
+        // significado en cuanto el lienzo deja de ser cuadrado (#180). En uno cuadrado la
+        // proporcion es 1 y sale exactamente lo de antes.
+        val asp = h.toFloat() / w
+        val leX = le.x; val leY = le.y * asp
+        val reX = re.x; val reY = re.y * asp
+        val moX = mo.x; val moY = mo.y * asp
+
+        val ejeX = reX - leX; val ejeY = reY - leY
+        val eyeDist = max(1e-4f, sqrt(ejeX * ejeX + ejeY * ejeY))
+        // Los ejes de la CABEZA, que los tres puntos ya dicen: el de los ojos, y el que
+        // baja hacia la barbilla, que es su perpendicular del lado donde esta la boca.
+        val ojoX = ejeX / eyeDist; val ojoY = ejeY / eyeDist
+        val medX = (leX + reX) / 2f; val medY = (leY + reY) / 2f
+        var abajoX = -ojoY; var abajoY = ojoX
+        if ((moX - medX) * abajoX + (moY - medY) * abajoY < 0f) { abajoX = -abajoX; abajoY = -abajoY }
+
         // Landmarks con profundidad simulada: con el giro, los puntos "mas delante" se mueven mas.
         val kx = edit.yawDeg / 45f * eyeDist * 0.6f
         val ky = edit.pitchDeg / 45f * eyeDist * 0.6f
-        val noseX = (le.x + re.x) / 2f
-        val noseY = (le.y + re.y) / 2f + eyeDist * 0.55f
+        // El giro horizontal mueve a lo largo del eje de los ojos y el vertical hacia la
+        // barbilla. Antes empujaban siempre por los ejes del lienzo, asi que con la cabeza
+        // tumbada el deslizador de horizontal la volcaba sobre una oreja.
+        val movX = kx * ojoX + ky * abajoX
+        val movY = kx * ojoY + ky * abajoY
+        val noseX = medX + abajoX * eyeDist * 0.55f
+        val noseY = medY + abajoY * eyeDist * 0.55f
         val landmarks = listOf(
-            Landmark(le.x, le.y, depth = 0.5f, dx = kx * 0.5f, dy = ky * 0.5f),
-            Landmark(re.x, re.y, depth = 0.5f, dx = kx * 0.5f, dy = ky * 0.5f),
-            Landmark(noseX, noseY, depth = 1.0f, dx = kx, dy = ky),
-            Landmark(mo.x, mo.y, depth = 0.75f, dx = kx * 0.75f, dy = ky * 0.75f)
+            Landmark(leX, leY, depth = 0.5f, dx = movX * 0.5f, dy = movY * 0.5f),
+            Landmark(reX, reY, depth = 0.5f, dx = movX * 0.5f, dy = movY * 0.5f),
+            Landmark(noseX, noseY, depth = 1.0f, dx = movX, dy = movY),
+            Landmark(moX, moY, depth = 0.75f, dx = movX * 0.75f, dy = movY * 0.75f)
         )
         val radius = eyeDist * 2.2f
 
@@ -39,7 +62,7 @@ object HeadPoseMath {
         val du = FloatArray((g + 1) * (g + 1))
         val dv = FloatArray((g + 1) * (g + 1))
         for (j in 0..g) {
-            val y = j.toFloat() / g
+            val y = j.toFloat() / g * asp
             for (i in 0..g) {
                 val x = i.toFloat() / g
                 var sx = 0f; var sy = 0f; var sw = 0f
@@ -54,7 +77,9 @@ object HeadPoseMath {
                     val idx = j * (g + 1) + i
                     // fade suave hacia el borde del radio para evitar pliegues
                     du[idx] = sx / sw
-                    dv[idx] = sy / sw
+                    // La malla se muestrea en fracciones de cada eje, asi que el
+                    // desplazamiento vertical vuelve de anchos a fracciones de alto.
+                    dv[idx] = sy / sw / asp
                 }
             }
         }
