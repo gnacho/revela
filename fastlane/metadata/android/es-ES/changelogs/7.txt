@@ -1,0 +1,3 @@
+Curvas, por canal y de luminancia, con preajustes. Brillo, contraste y grano en blanco y negro, con tamaño y color de grano. Viñeta con el centro movible. Ambiente, luces y sombras en Ajustar imagen, y estructura en Selectivo.
+
+Esta compilación no lleva autoactualizador ni permiso de internet: de actualizar se encarga F-Droid.
