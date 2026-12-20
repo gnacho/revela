@@ -73,6 +73,17 @@
     <string name="look_vibrant">Vibrant</string>
     <string name="look_soft">Soft</string>
     <string name="look_film">Film</string>
+    <string name="look_portrait">Portrait</string>
+    <string name="look_smooth">Smooth</string>
+    <string name="look_pop">Pop</string>
+    <string name="look_accentuate">Accentuate</string>
+    <string name="look_faded_glow">Faded glow</string>
+    <string name="look_morning">Morning</string>
+    <string name="look_bright">Bright</string>
+    <string name="look_fine_art">Fine art</string>
+    <string name="look_push">Push</string>
+    <string name="look_structure">Structure</string>
+    <string name="look_silhouette">Silhouette</string>
 
     <!-- Adjust / selective / brush parameters -->
     <string name="exposure">Exposure</string>
