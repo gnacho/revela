@@ -110,6 +110,49 @@ object SessionIndexStore {
         }
     }
 
+    /**
+     * Apunta una sesion existente a otra foto, conservando ediciones, miniatura y nota.
+     *
+     * Hace falta porque Android no deja exportar los permisos de lectura de una URI: al
+     * restaurar una copia en una instalacion nueva, o tras un cambio de applicationId, las
+     * sesiones siguen ahi pero sus fotos ya no abren. Entonces el usuario vuelve a senalar la
+     * foto y la sesion se muda, en lugar de perderse.
+     *
+     * El id depende de la URI, asi que mudarse significa id nuevo. Devuelve ese id, o null si
+     * la sesion de origen no existe. Si el destino ya tenia sesion propia, la de origen se
+     * descarta sin tocarla: lo que el usuario tenia para esa foto manda sobre lo que arrastra.
+     */
+    fun relocate(
+        dir: File,
+        oldId: String,
+        newUri: String,
+        now: Long = System.currentTimeMillis(),
+        resolvedName: String? = null,
+    ): String? {
+        val entries = SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
+        val old = entries.firstOrNull { it.id == oldId } ?: return null
+        val newId = idFor(newUri)
+        if (newId == oldId) return oldId
+
+        val restored = load(dir, oldId)
+        if (restored == null) {
+            delete(dir, oldId)
+            return null
+        }
+        if (entries.any { it.id == newId }) {
+            delete(dir, oldId)
+            return newId
+        }
+
+        val id = upsert(dir, newUri, restored.first, restored.second, now, resolvedName)
+        if (old.thumbPath.isNotEmpty() && thumbFile(dir, oldId).exists()) {
+            runCatching { saveThumb(dir, id, thumbFile(dir, oldId).readBytes()) }
+        }
+        if (old.note.isNotEmpty()) setNote(dir, id, old.note)
+        delete(dir, oldId)
+        return id
+    }
+
     fun delete(dir: File, id: String) {
         sessionFile(dir, id).delete()
         thumbFile(dir, id).delete()

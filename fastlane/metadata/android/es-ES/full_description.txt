@@ -29,3 +29,5 @@ Es un clon deliberado, escrito de cero. No lleva código ni recursos de Google n
 Sin analítica, sin informes de fallos, sin publicidad y sin cuentas. Esta compilación va sin el actualizador propio de la aplicación, porque de actualizar se encarga F-Droid, y con él se va el permiso INTERNET: no puede salir a la red en absoluto.
 
 Hay una cosa que sí sale del teléfono, y la hace el sistema, no la aplicación. Si tienes activada la copia de seguridad de Android, copia cuatro ficheros a tu Google Drive: tus ajustes, tus favoritos, tus elementos ocultos y tus estilos guardados, cifrados de extremo a extremo con el PIN del dispositivo. Las fotos, las sesiones de edición y las miniaturas quedan fuera a propósito. Puedes desactivarla para revela en los ajustes de Android.
+
+Si prefieres guardarte tu propia copia, Ajustes exporta tus sesiones, tus estilos guardados y tus preferencias a un solo fichero, donde tú decidas dejarlo, y lo vuelve a importar sin pisar nada de lo que ya tengas. Tus fotos no van dentro.

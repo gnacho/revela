@@ -1,0 +1,288 @@
+package app.revela.core
+
+import app.revela.render.SessionIndexStore
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class BackupArchiveTest {
+
+    private fun tmpDir(): File = createTempDirectory("revela-backup").toFile()
+
+    /** Una biblioteca con dos sesiones, sus miniaturas, un estilo y las preferencias. */
+    private fun populate(dir: File): List<String> {
+        val ids = listOf(
+            SessionIndexStore.upsert(
+                dir, "content://media/external/images/media/1001",
+                EditStack(listOf(Edit.Exposure(0.4f))), GeometryModel(),
+                now = 1_000L, resolvedName = "playa.jpg",
+            ),
+            SessionIndexStore.upsert(
+                dir, "content://media/external/images/media/1002",
+                EditStack(listOf(Edit.Contrast(0.2f))), GeometryModel(),
+                now = 2_000L, resolvedName = "monte.jpg",
+            ),
+        )
+        File(dir, "thumbs").mkdirs()
+        ids.forEach { File(File(dir, "thumbs"), "$it.png").writeBytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)) }
+        CustomStylesCodec.toJson(listOf(CustomStyle("s1", "Tarde", "[]"))).let {
+            File(dir, "revela_estilos.json").writeText(it)
+        }
+        FavoritesStore.save(dir, listOf("curves", "crop"))
+        File(dir, "revela_settings.json").writeText("""{"exportPng":true,"exportQuality":77}""")
+        return ids
+    }
+
+    private fun exportToBytes(dir: File): ByteArray {
+        val out = ByteArrayOutputStream()
+        BackupArchive.export(dir, out, now = 5_000L, appVersion = "0.1.11")
+        return out.toByteArray()
+    }
+
+    @Test
+    fun `lo exportado se vuelve a leer entero en una instalacion vacia`() {
+        val source = tmpDir()
+        val ids = populate(source)
+        val bytes = exportToBytes(source)
+
+        val target = tmpDir()
+        val result = BackupArchive.import(target, ByteArrayInputStream(bytes))
+
+        val imported = assertIs<BackupArchive.ImportResult.Imported>(result)
+        assertEquals(2, imported.added.sessions, "ambas sesiones")
+        assertEquals(1, imported.added.looks, "el estilo guardado")
+        assertTrue(imported.added.settings, "los ajustes")
+        assertTrue(imported.added.favourites, "los favoritos")
+
+        assertEquals(
+            SessionIndexStore.list(source).map { it.id to it.displayName },
+            SessionIndexStore.list(target).map { it.id to it.displayName },
+            "el indice restaurado describe las mismas fotos",
+        )
+        ids.forEach {
+            assertTrue(File(File(target, "sessions"), "$it.json").isFile, "sesion $it")
+            assertTrue(File(File(target, "thumbs"), "$it.png").isFile, "miniatura $it")
+        }
+        assertEquals(listOf("curves", "crop"), FavoritesStore.load(target), "los favoritos tal cual")
+        assertEquals(
+            File(source, "revela_settings.json").readText(),
+            File(target, "revela_settings.json").readText(),
+            "los ajustes tal cual",
+        )
+    }
+
+    @Test
+    fun `la pila de ediciones sobrevive al viaje`() {
+        val source = tmpDir()
+        val id = SessionIndexStore.upsert(
+            source, "content://media/external/images/media/7",
+            EditStack(listOf(Edit.Exposure(0.33f), Edit.Contrast(-0.1f))), GeometryModel(),
+            now = 10L, resolvedName = "x.jpg",
+        )
+        val target = tmpDir()
+        BackupArchive.import(target, ByteArrayInputStream(exportToBytes(source)))
+
+        val restored = SessionIndexStore.load(target, id)
+        assertEquals(
+            SessionIndexStore.load(source, id)?.first?.toJson(),
+            restored?.first?.toJson(),
+            "las mismas ediciones en el mismo orden",
+        )
+    }
+
+    @Test
+    fun `importar no pisa un estilo que ya tiene ese nombre`() {
+        val source = tmpDir()
+        File(source, "revela_estilos.json")
+            .writeText(CustomStylesCodec.toJson(listOf(CustomStyle("a", "Tarde", "[\"del zip\"]"))))
+        val bytes = exportToBytes(source)
+
+        val target = tmpDir()
+        File(target, "revela_estilos.json")
+            .writeText(CustomStylesCodec.toJson(listOf(CustomStyle("b", "tarde", "[\"el mio\"]"))))
+
+        val imported = assertIs<BackupArchive.ImportResult.Imported>(
+            BackupArchive.import(target, ByteArrayInputStream(bytes))
+        )
+        assertEquals(0, imported.added.looks, "no se anade ninguno")
+        assertEquals(1, imported.skippedLooks, "y se cuenta el que choco")
+
+        val after = CustomStylesCodec.fromJson(File(target, "revela_estilos.json").readText())
+        assertEquals(1, after.size, "sigue habiendo uno solo")
+        assertEquals("[\"el mio\"]", after.single().editsJson, "y es el local, no el del zip")
+    }
+
+    @Test
+    fun `importar no pisa una sesion que ya existe con ese id`() {
+        val source = tmpDir()
+        val id = SessionIndexStore.upsert(
+            source, "content://media/external/images/media/55",
+            EditStack(listOf(Edit.Exposure(0.9f))), GeometryModel(), now = 1L, resolvedName = "a.jpg",
+        )
+        val bytes = exportToBytes(source)
+
+        val target = tmpDir()
+        SessionIndexStore.upsert(
+            target, "content://media/external/images/media/55",
+            EditStack(listOf(Edit.Exposure(-0.9f))), GeometryModel(), now = 2L, resolvedName = "a.jpg",
+        )
+
+        val imported = assertIs<BackupArchive.ImportResult.Imported>(
+            BackupArchive.import(target, ByteArrayInputStream(bytes))
+        )
+        assertEquals(0, imported.added.sessions, "nada que anadir")
+        assertEquals(1, imported.skippedSessions, "la que choco se cuenta")
+        assertEquals(
+            EditStack(listOf(Edit.Exposure(-0.9f))).toJson(),
+            SessionIndexStore.load(target, id)?.first?.toJson(),
+            "la sesion local se queda como estaba",
+        )
+    }
+
+    @Test
+    fun `una entrada que apunta fuera del directorio se ignora`() {
+        val dir = tmpDir()
+        val escape = File(dir.parentFile, "robado.txt")
+        escape.delete()
+
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry(BackupArchive.MANIFEST))
+            zip.write("""{"format":1,"app":"revela"}""".toByteArray())
+            zip.closeEntry()
+            for (name in listOf("../robado.txt", "../../robado.txt", "/etc/passwd", "sessions/../../robado.txt")) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write("deberia no existir".toByteArray())
+                zip.closeEntry()
+            }
+            zip.putNextEntry(ZipEntry("revela_favoritos.json"))
+            zip.write("""["crop"]""".toByteArray())
+            zip.closeEntry()
+        }
+
+        val imported = assertIs<BackupArchive.ImportResult.Imported>(
+            BackupArchive.import(dir, ByteArrayInputStream(out.toByteArray()))
+        )
+        assertFalse(escape.exists(), "nada escrito fuera del directorio de la aplicacion")
+        assertEquals(listOf("crop"), FavoritesStore.load(dir), "y lo legitimo del mismo zip si entra")
+    }
+
+    @Test
+    fun `un zip cualquiera no es una copia de revela`() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry("vacaciones.jpg"))
+            zip.write(ByteArray(16))
+            zip.closeEntry()
+        }
+        assertEquals(
+            BackupArchive.ImportResult.NotABackup,
+            BackupArchive.import(tmpDir(), ByteArrayInputStream(out.toByteArray())),
+        )
+    }
+
+    @Test
+    fun `algo que no es ni un zip se rechaza sin explotar`() {
+        assertEquals(
+            BackupArchive.ImportResult.NotABackup,
+            BackupArchive.import(tmpDir(), ByteArrayInputStream("hola".toByteArray())),
+        )
+    }
+
+    @Test
+    fun `una copia de una version futura se rechaza diciendo por que`() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry(BackupArchive.MANIFEST))
+            zip.write("""{"format":99,"app":"revela"}""".toByteArray())
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("revela_favoritos.json"))
+            zip.write("""["crop"]""".toByteArray())
+            zip.closeEntry()
+        }
+        val dir = tmpDir()
+        val result = BackupArchive.import(dir, ByteArrayInputStream(out.toByteArray()))
+        assertEquals(BackupArchive.ImportResult.TooNew(99), result)
+        assertFalse(File(dir, "revela_favoritos.json").exists(), "y no deja nada a medias")
+    }
+
+    @Test
+    fun `el tope de sesiones de la copia es el mismo que el de la biblioteca`() {
+        assertEquals(SessionIndexStore.MAX_SESSIONS, BackupArchive.SESSION_LIMIT)
+    }
+
+    @Test
+    fun `al fusionar no se pasa del tope y se van las mas antiguas`() {
+        val source = tmpDir()
+        repeat(40) { i ->
+            SessionIndexStore.upsert(
+                source, "content://media/external/images/media/9$i",
+                EditStack(listOf(Edit.Exposure(0.1f))), GeometryModel(),
+                now = 1_000_000L + i, resolvedName = "nueva$i.jpg",
+            )
+        }
+        val bytes = exportToBytes(source)
+
+        val target = tmpDir()
+        repeat(40) { i ->
+            SessionIndexStore.upsert(
+                target, "content://media/external/images/media/1$i",
+                EditStack(listOf(Edit.Exposure(0.1f))), GeometryModel(),
+                now = 1_000L + i, resolvedName = "vieja$i.jpg",
+            )
+        }
+
+        BackupArchive.import(target, ByteArrayInputStream(bytes))
+        val after = SessionIndexStore.list(target)
+        assertEquals(BackupArchive.SESSION_LIMIT, after.size, "recortado al tope")
+        assertTrue(
+            after.count { it.displayName.startsWith("nueva") } == 40,
+            "las 40 recien importadas son las mas recientes y se quedan todas",
+        )
+    }
+
+    @Test
+    fun `exportar una instalacion recien estrenada produce una copia vacia pero valida`() {
+        val dir = tmpDir()
+        val contents = BackupArchive.export(dir, ByteArrayOutputStream(), now = 1L)
+        assertTrue(contents.isEmpty, "no hay nada que guardar todavia")
+
+        val bytes = exportToBytes(dir)
+        val imported = assertIs<BackupArchive.ImportResult.Imported>(
+            BackupArchive.import(tmpDir(), ByteArrayInputStream(bytes))
+        )
+        assertTrue(imported.added.isEmpty, "y restaurarla no inventa nada")
+    }
+
+    @Test
+    fun `el manifiesto dice de que aplicacion y de que version es la copia`() {
+        val dir = tmpDir()
+        populate(dir)
+        val bytes = exportToBytes(dir)
+
+        val manifest = java.util.zip.ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            generateSequence { zip.nextEntry }
+                .firstOrNull { it.name == BackupArchive.MANIFEST }
+                ?.let { String(zip.readBytes()) }
+        }
+        assertTrue(manifest != null && "\"app\":\"revela\"" in manifest, "se escribe de quien es: $manifest")
+        assertTrue("\"format\":1" in manifest!!, "y con que version del formato")
+        assertTrue("0.1.11" in manifest, "y que version de la aplicacion lo hizo")
+    }
+
+    @Test
+    fun `la copia no lleva las fotos, solo lo que pesa poco`() {
+        val source = tmpDir()
+        populate(source)
+        val bytes = exportToBytes(source)
+        assertTrue(bytes.size < 64 * 1024, "una copia de dos sesiones ocupa ${bytes.size} bytes")
+    }
+}

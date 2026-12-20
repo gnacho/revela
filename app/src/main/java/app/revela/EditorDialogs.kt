@@ -2,6 +2,8 @@ package app.revela
 
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,7 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.exifinterface.media.ExifInterface
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,6 +53,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.revela.core.AppSettings
+import app.revela.core.BackupArchive
+import app.revela.core.SettingsStore
 import app.revela.core.CustomStyle
 import app.revela.core.CustomStylesCodec
 
@@ -57,23 +65,114 @@ import app.revela.core.CustomStylesCodec
  * Separados de MainActivity porque se comunican solo por parametros y callbacks (#17).
  */
 
-/** Preferencias de la app: formato y calidad por defecto, tema e idioma. */
+/** Preferencias de la app: formato y calidad por defecto, tema, idioma y copia de seguridad. */
 @Composable
 fun SettingsDialog(
     settings: AppSettings,
     onSave: (AppSettings, systemDark: Boolean) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onImported: () -> Unit = {},
 ) {
     var cfgPng by remember { mutableStateOf(settings.exportPng) }
     var cfgQuality by remember { mutableIntStateOf(settings.exportQuality) }
     var cfgLang by remember { mutableStateOf(settings.language) }
     var cfgTheme by remember { mutableStateOf(settings.theme) }
     val systemDark = isSystemInDarkTheme()
+
+    val context = LocalContext.current
+    val res = LocalResources.current
+    val scope = rememberCoroutineScope()
+    var backupMessage by remember { mutableStateOf("") }
+    var imported by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+
+    val exportBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        scope.launch {
+            backupMessage = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri).use { out ->
+                        requireNotNull(out) { "no output stream" }
+                        BackupArchive.export(
+                            dir = context.filesDir,
+                            out = out,
+                            appVersion = BuildConfig.VERSION_NAME,
+                        )
+                    }
+                }.fold(
+                    {
+                        res.getString(
+                            R.string.backup_exported,
+                            res.getQuantityString(R.plurals.backup_n_sessions, it.sessions, it.sessions),
+                            res.getQuantityString(R.plurals.backup_n_looks, it.looks, it.looks),
+                        )
+                    },
+                    { res.getString(R.string.backup_export_failed) },
+                )
+            }
+            busy = false
+        }
+    }
+
+    val importBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri).use { input ->
+                        requireNotNull(input) { "no input stream" }
+                        BackupArchive.import(context.filesDir, input)
+                    }
+                }.getOrNull()
+            }
+            backupMessage = when (outcome) {
+                is BackupArchive.ImportResult.Imported ->
+                    if (outcome.added.isEmpty) {
+                        res.getString(R.string.backup_import_nothing_new)
+                    } else {
+                        imported = true
+                        // La copia trae sus propios ajustes y acaban de pisar el fichero. Si los
+                        // campos de arriba siguieran mostrando los de antes, darle a Guardar
+                        // desharia parte de lo que el usuario acaba de restaurar.
+                        val restored = SettingsStore.load(context.filesDir)
+                        cfgPng = restored.exportPng
+                        cfgQuality = restored.exportQuality
+                        cfgLang = restored.language
+                        cfgTheme = restored.theme
+                        res.getString(
+                            R.string.backup_imported,
+                            res.getQuantityString(
+                                R.plurals.backup_n_sessions,
+                                outcome.added.sessions,
+                                outcome.added.sessions,
+                            ),
+                            res.getQuantityString(
+                                R.plurals.backup_n_looks,
+                                outcome.added.looks,
+                                outcome.added.looks,
+                            ),
+                        )
+                    }
+                is BackupArchive.ImportResult.TooNew -> res.getString(R.string.backup_too_new)
+                BackupArchive.ImportResult.TooBig -> res.getString(R.string.backup_too_big)
+                BackupArchive.ImportResult.NotABackup, null ->
+                    res.getString(R.string.backup_not_a_backup)
+            }
+            busy = false
+        }
+    }
+
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (imported) onImported() else onDismiss() },
         title = { Text(stringResource(R.string.settings)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.default_export), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = !cfgPng, onClick = { cfgPng = false }, label = { Text(stringResource(R.string.format_jpeg)) })
@@ -130,24 +229,65 @@ fun SettingsDialog(
                         label = { Text(stringResource(R.string.english)) }
                     )
                 }
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.backup), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(stringResource(R.string.backup_hint), fontSize = 12.sp, color = Ui.textDim)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        enabled = !busy,
+                        onClick = { exportBackup.launch(defaultBackupName()) },
+                    ) { Text(stringResource(R.string.backup_export)) }
+                    OutlinedButton(
+                        enabled = !busy,
+                        onClick = { importBackup.launch(BACKUP_MIME_TYPES) },
+                    ) { Text(stringResource(R.string.backup_import)) }
+                }
+                if (backupMessage.isNotEmpty()) {
+                    Text(backupMessage, fontSize = 12.sp)
+                }
+                if (imported) {
+                    Text(
+                        stringResource(R.string.backup_import_restart),
+                        fontSize = 12.sp,
+                        color = Ui.textDim,
+                    )
+                }
             }
         },
         confirmButton = {
-            Button(onClick = {
-                onSave(
-                    settings.copy(
-                        exportPng = cfgPng, exportQuality = cfgQuality,
-                        language = cfgLang, theme = cfgTheme
-                    ),
-                    systemDark
-                )
-            }) { Text(stringResource(R.string.save)) }
+            Button(
+                enabled = !busy,
+                onClick = {
+                    onSave(
+                        settings.copy(
+                            exportPng = cfgPng, exportQuality = cfgQuality,
+                            language = cfgLang, theme = cfgTheme
+                        ),
+                        systemDark
+                    )
+                    if (imported) onImported()
+                },
+            ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            OutlinedButton(
+                enabled = !busy,
+                onClick = { if (imported) onImported() else onDismiss() },
+            ) { Text(stringResource(R.string.cancel)) }
         }
     )
 }
+
+/**
+ * Lo que se ofrece al elegir fichero. "application/zip" basta en la mayoria de proveedores, pero
+ * bastantes gestores de archivos marcan los zip como octet-stream, y entonces el fichero que el
+ * usuario acaba de exportar le saldria en gris.
+ */
+private val BACKUP_MIME_TYPES = arrayOf("application/zip", "application/octet-stream")
+
+/** Nombre sugerido: con la fecha delante se ordenan solos en la carpeta de destino. */
+private fun defaultBackupName(today: LocalDate = LocalDate.now()): String =
+    "revela-${today.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))}.zip"
 
 /** Confirmacion de descartar todas las ediciones. */
 @Composable

@@ -210,4 +210,73 @@ class SessionIndexStoreTest {
         assertFalse(SessionIndexStore.hasLook(dir, sinLook))
         assertTrue(SessionIndexStore.hasLook(dir, conLook))
     }
+
+    @Test
+    fun `relocate muda la sesion a otra foto conservando ediciones, miniatura y nota`() {
+        val dir = tmpDir()
+        val old = SessionIndexStore.upsert(
+            dir, "content://media/external/images/media/1", stackWithExposure(), GeometryModel(),
+            now = 1000L, resolvedName = "vieja.jpg"
+        )
+        SessionIndexStore.saveThumb(dir, old, byteArrayOf(1, 2, 3, 4))
+        SessionIndexStore.setNote(dir, old, "la del verano")
+
+        val nuevo = SessionIndexStore.relocate(
+            dir, old, "content://media/external/images/media/2",
+            now = 2000L, resolvedName = "nueva.jpg"
+        )
+
+        assertNotNull(nuevo, "devuelve el id nuevo")
+        assertEquals(
+            stackWithExposure().toJson(),
+            SessionIndexStore.load(dir, nuevo!!)?.first?.toJson(),
+            "las ediciones viajan enteras"
+        )
+        val entry = SessionIndexStore.list(dir).single()
+        assertEquals(nuevo, entry.id, "y en el indice solo queda la mudada")
+        assertEquals("content://media/external/images/media/2", entry.uri, "apuntando a la foto nueva")
+        assertEquals("nueva.jpg", entry.displayName, "con el nombre de la foto nueva")
+        assertEquals("la del verano", entry.note, "la nota se conserva")
+        assertTrue(
+            File(File(dir, "thumbs"), "$nuevo.png").readBytes().contentEquals(byteArrayOf(1, 2, 3, 4)),
+            "la miniatura se conserva"
+        )
+        assertFalse(File(File(dir, "sessions"), "$old.json").exists(), "la vieja no se queda duplicada")
+        assertFalse(File(File(dir, "thumbs"), "$old.png").exists(), "ni su miniatura")
+    }
+
+    @Test
+    fun `relocate a la misma foto no hace nada`() {
+        val dir = tmpDir()
+        val id = SessionIndexStore.upsert(
+            dir, "content://a/1", stackWithExposure(), GeometryModel(), now = 1000L
+        )
+        assertEquals(id, SessionIndexStore.relocate(dir, id, "content://a/1", now = 2000L))
+        assertEquals(1, SessionIndexStore.list(dir).size, "sigue habiendo una sola sesion")
+    }
+
+    @Test
+    fun `relocate respeta la sesion que ya tiene la foto de destino`() {
+        val dir = tmpDir()
+        val origen = SessionIndexStore.upsert(
+            dir, "content://a/origen", stackWithExposure(), GeometryModel(), now = 1000L
+        )
+        val destino = SessionIndexStore.upsert(
+            dir, "content://a/destino", EditStack(listOf(Edit.Contrast(0.7f))), GeometryModel(), now = 2000L
+        )
+
+        assertEquals(destino, SessionIndexStore.relocate(dir, origen, "content://a/destino", now = 3000L))
+        assertEquals(
+            EditStack(listOf(Edit.Contrast(0.7f))).toJson(),
+            SessionIndexStore.load(dir, destino)?.first?.toJson(),
+            "lo que ya habia para esa foto manda"
+        )
+        assertEquals(listOf(destino), SessionIndexStore.list(dir).map { it.id }, "y la de origen se va")
+    }
+
+    @Test
+    fun `relocate de una sesion que no existe devuelve null`() {
+        val dir = tmpDir()
+        assertNull(SessionIndexStore.relocate(dir, "noexiste", "content://a/1", now = 1000L))
+    }
 }
