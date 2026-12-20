@@ -1033,6 +1033,10 @@ fun EditorScreen(
 
     /** Gira el marco en cuartos de vuelta (90 grados por pulsacion). */
     fun rotateBy(quarters: Int) {
+        // Los puntos ya colocados giran con la foto: estan escritos en fracciones del
+        // lienzo que se ve, y ese lienzo acaba de cambiar (#182). Va antes de tocar la
+        // geometria para que nadie pueda leer la pila a medio girar.
+        stack.turnPoints(quarters)
         geometry = geometry.copy(quarterTurns = geometry.quarterTurns + quarters)
         viewScale = 1f
         viewOffset = Offset.Zero
