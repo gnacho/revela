@@ -279,4 +279,44 @@ class SessionIndexStoreTest {
         val dir = tmpDir()
         assertNull(SessionIndexStore.relocate(dir, "noexiste", "content://a/1", now = 1000L))
     }
+
+    @Test
+    fun `loadFor encuentra la sesion por la URI cuando nadie le dice el id`() {
+        val dir = tmpDir()
+        SessionIndexStore.upsert(dir, "content://a/1", stackWithExposure(), GeometryModel(), now = 1000L)
+        // Otra sesion posterior: la vieja SessionStore solo guardaba la ultima, y por eso
+        // abrir cualquier otra foto fuera de la biblioteca perdia lo guardado.
+        SessionIndexStore.upsert(
+            dir, "content://a/2", EditStack(listOf(Edit.Contrast(0.7f))), GeometryModel(), now = 2000L
+        )
+
+        assertEquals(
+            stackWithExposure().toJson(),
+            SessionIndexStore.loadFor(dir, null, "content://a/1")?.first?.toJson(),
+            "la foto abierta por URI recupera SU pila, no la de la ultima editada"
+        )
+    }
+
+    @Test
+    fun `loadFor prefiere el id cuando viene dado`() {
+        val dir = tmpDir()
+        val id = SessionIndexStore.upsert(
+            dir, "content://a/1", stackWithExposure(), GeometryModel(), now = 1000L
+        )
+        assertEquals(
+            stackWithExposure().toJson(),
+            SessionIndexStore.loadFor(dir, id, "content://a/otra-distinta")?.first?.toJson(),
+            "manda el id de la tarjeta que se ha tocado"
+        )
+    }
+
+    @Test
+    fun `loadFor de una foto sin sesion devuelve null`() {
+        val dir = tmpDir()
+        SessionIndexStore.upsert(dir, "content://a/1", stackWithExposure(), GeometryModel(), now = 1000L)
+        assertNull(
+            SessionIndexStore.loadFor(dir, null, "content://a/nunca-editada"),
+            "una foto nueva empieza vacia"
+        )
+    }
 }
