@@ -1517,8 +1517,12 @@ fun EditorScreen(
                 val frameW = w / g.cropWidthNorm
                 val frameH = h / g.cropHeightNorm
                 val cover = coverScale(g.totalRotationDeg, frameAspect)
-                val offsetXdp = with(density) { (-g.cropLeft * frameW).toDp() }
-                val offsetYdp = with(density) { (-g.cropTop * frameH).toDp() }
+                // La caja del encuadre desborda el visor y `requiredSize` la centra; esto
+                // es lo que falta desde ese centrado hasta el recorte pedido (#129).
+                val offsetXpx = app.revela.core.ViewportMath.cropOffset(frameW, g.cropLeft, g.cropWidthNorm)
+                val offsetYpx = app.revela.core.ViewportMath.cropOffset(frameH, g.cropTop, g.cropHeightNorm)
+                val offsetXdp = with(density) { offsetXpx.toDp() }
+                val offsetYdp = with(density) { offsetYpx.toDp() }
                 val frameWdp = with(density) { frameW.toDp() }
                 val frameHdp = with(density) { frameH.toDp() }
                 val boxWdp = with(density) { w.toDp() }
@@ -1562,8 +1566,11 @@ fun EditorScreen(
                                         viewScale = newScale
                                         // Limite de pan: la foto no puede salirse del recuadro
                                         // (borde de la imagen escalada siempre dentro del viewport).
-                                        val offXpx = -g.cropLeft * frameW
-                                        val offYpx = -g.cropTop * frameH
+                                        // El mismo desplazamiento que el layout: si el
+                                        // limite del arrastre usa otro, la foto se puede
+                                        // sacar del visor por un lado y no por el otro.
+                                        val offXpx = offsetXpx
+                                        val offYpx = offsetYpx
                                         fun clampAxis(img: Float, box: Float, offPx: Float, cur: Float, delta: Float): Float {
                                             val imgLeft = (box - img) / 2f + offPx
                                             val c = box / 2f

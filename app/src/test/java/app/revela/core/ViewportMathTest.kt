@@ -170,4 +170,74 @@ class ViewportMathTest {
             0.001f
         )
     }
+
+    // --- La ventana del editor es la que se exporta (#129) --------------------
+
+    /** Trozo del lienzo que acaba viendose, dado el desplazamiento que se aplique. */
+    private fun ventana(frameSide: Float, visor: Float, offset: Float): Pair<Float, Float> {
+        // `requiredSize` centra lo que desborda; el offset se suma a ese centrado.
+        val izq = (visor - frameSide) / 2f + offset
+        return Pair(-izq, -izq + visor)
+    }
+
+    @Test
+    fun `un recorte 1 a 1 de una foto 4 a 3 ensena el trozo que se exporta`() {
+        // La medida del emulador: lienzo de 3000 px, recorte centrado de 2250.
+        val lienzo = 3000f
+        val cropSize = 0.75f
+        val cropLeft = 0.125f
+        val visor = lienzo * cropSize
+
+        val (desde, hasta) = ventana(
+            lienzo, visor, ViewportMath.cropOffset(lienzo, cropLeft, cropSize)
+        )
+
+        assertEquals(375f, desde, 0.5f, "el exportado empieza en 375 px")
+        assertEquals(2625f, hasta, 0.5f, "y acaba en 2625 px")
+    }
+
+    @Test
+    fun `un recorte centrado no necesita desplazamiento`() {
+        // Lo que se hacia antes (-cropLeft * lado) desplazaba justo aqui, que es el caso
+        // mas comun de todos: cualquier preset de proporcion sale centrado.
+        assertEquals(0f, ViewportMath.cropOffset(3000f, 0.125f, 0.75f), 0.001f)
+        assertEquals(0f, ViewportMath.cropOffset(2250f, 0.2f, 0.6f), 0.001f)
+    }
+
+    @Test
+    fun `un recorte pegado a un borde ensena ese borde`() {
+        val lienzo = 1000f
+        val cropSize = 0.5f
+
+        val pegadoIzq = ventana(lienzo, lienzo * cropSize, ViewportMath.cropOffset(lienzo, 0f, cropSize))
+        val pegadoDer = ventana(lienzo, lienzo * cropSize, ViewportMath.cropOffset(lienzo, 0.5f, cropSize))
+
+        assertEquals(0f, pegadoIzq.first, 0.001f, "pegado a la izquierda se ve desde el 0")
+        assertEquals(500f, pegadoIzq.second, 0.001f)
+        assertEquals(500f, pegadoDer.first, 0.001f, "pegado a la derecha se ve hasta el final")
+        assertEquals(1000f, pegadoDer.second, 0.001f)
+    }
+
+    @Test
+    fun `sin recorte no hay desplazamiento`() {
+        assertEquals(0f, ViewportMath.cropOffset(1440f, 0f, 1f), 0.001f)
+    }
+
+    @Test
+    fun `la ventana dibujada y la que leen los toques son la misma`() {
+        // El toque se normaliza con cropLeft; si lo dibujado no empieza ahi, el dedo y
+        // los pixeles senalan sitios distintos. Esto los ata.
+        val lienzo = 3000f
+        for ((cropLeft, cropSize) in listOf(0f to 0.5f, 0.125f to 0.75f, 0.4f to 0.6f, 0.5f to 0.5f)) {
+            val visor = lienzo * cropSize
+            val (desde, _) = ventana(lienzo, visor, ViewportMath.cropOffset(lienzo, cropLeft, cropSize))
+            val toqueEnElBordeIzq = ViewportMath.normalized(
+                0f, 0f, visor, visor, cropLeft, cropLeft, cropSize, cropSize
+            ).first
+            assertEquals(
+                toqueEnElBordeIzq * lienzo, desde, 0.5f,
+                "recorte $cropLeft/$cropSize: el borde izquierdo dibujado y el del toque"
+            )
+        }
+    }
 }
