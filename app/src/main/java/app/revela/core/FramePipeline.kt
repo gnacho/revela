@@ -71,7 +71,12 @@ object FramePipeline {
         // la imagen en la que se midieron las caras (#176). Las caras llegan en fracciones
         // de esa imagen, asi que sin esto un cuarto de vuelta dejaba el alisado y el foco a
         // medio ancho de donde estaba la cara. Cero = el lienzo es el que vio el detector.
-        quarterTurns: Int = 0
+        quarterTurns: Int = 0,
+        // Grados de enderezado que el renderizador ya ha horneado DESPUES de los cuartos,
+        // recorte al rectangulo inscrito incluido (#179). Misma historia que [quarterTurns]:
+        // sin esto, a 20 grados el foco caia cerca de un sexto del alto por debajo de la
+        // cara. Cero = el lienzo no se ha enderezado.
+        straightenDeg: Float = 0f
     ) {
         if (identity) return
 
@@ -143,8 +148,11 @@ object FramePipeline {
                     // igual si viene del detector por la via del look o si la lleva escrita
                     // el edit de la herramienta, que tampoco sabe de giros porque lo que se
                     // guarda son fracciones de la foto tal cual se abrio (#176).
+                    //
+                    // En el mismo orden en que el renderizador hornea el lienzo: primero los
+                    // cuartos de vuelta y despues el enderezado, que ademas recorta (#179).
                     pixels, w, h, e.strength, e.smoothing, e.eyes, e.spotlight,
-                    e.face.turned(giro, caraW, caraH), e.style
+                    e.face.turned(giro, caraW, caraH).straightened(straightenDeg, w, h), e.style
                 )
                 is Edit.Noir -> FrameMath.applyNoir(
                     pixels, w, h, e.strength, e.brightness, e.wash, e.grain, e.style

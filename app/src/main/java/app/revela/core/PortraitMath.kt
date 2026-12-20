@@ -1,8 +1,11 @@
 package app.revela.core
 
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -210,6 +213,8 @@ object PortraitMath {
      * @param turns cuartos de vuelta que lleva la CABEZA respecto al lienzo, en el sentido
      *   de [FrameMath.rotateQuarter]. Cero es la cabeza derecha, que es como sale del
      *   detector; lo pone [turned] cuando el lienzo se gira debajo de la cara (#176).
+     * @param tiltDeg grados que lleva la cabeza ADEMAS de los cuartos de [turns], del
+     *   enderezado horneado en el lienzo; lo pone [straightened] (#179).
      */
     data class Face(
         val x: Float = 0.5f,
@@ -217,7 +222,8 @@ object PortraitMath {
         val radius: Float = 0.3f,
         val eyeDistance: Float = 0f,
         val found: Boolean = false,
-        val turns: Int = 0
+        val turns: Int = 0,
+        val tiltDeg: Float = 0f
     ) {
         /**
          * Los dos ojos, en pixeles, en el orden en que los ve la cara: izquierdo primero.
@@ -225,26 +231,30 @@ object PortraitMath {
          * Con la cabeza tumbada los ojos dejan de estar uno al lado del otro: a un cuarto de
          * vuelta estan uno encima del otro, y la coronilla, que es hacia donde se corre el
          * centro de los ojos respecto al de la cara, apunta a un lado. Por eso los dos ejes
-         * se sacan de [turns] en vez de darlos por horizontal y vertical.
+         * se sacan de [turns] y [tiltDeg] en vez de darlos por horizontal y vertical.
          */
         fun eyes(w: Int, h: Int): List<Pair<Float, Float>> {
             val d = if (eyeDistance > 0f) eyeDistance * w else radius * min(w, h) * 0.78f
             val alto = radius * min(w, h) * EYE_HEIGHT
             val t = ((turns % 4) + 4) % 4
             // Hacia donde mira el eje de los ojos (izquierda -> derecha de la cara) y hacia
-            // donde esta la coronilla, en pixeles del lienzo.
-            val (dx, dy) = when (t) {
+            // donde esta la coronilla, en pixeles del lienzo. Los cuartos de vuelta salen de
+            // una tabla y no de un seno, para que sigan siendo exactos: lo que hace el
+            // enderezado es girar esos mismos dos ejes sus grados (#179).
+            val (bdx, bdy) = when (t) {
                 1 -> 0f to 1f
                 2 -> -1f to 0f
                 3 -> 0f to -1f
                 else -> 1f to 0f
             }
-            val (ux, uy) = when (t) {
+            val (bux, buy) = when (t) {
                 1 -> 1f to 0f
                 2 -> 0f to 1f
                 3 -> -1f to 0f
                 else -> 0f to -1f
             }
+            val (dx, dy) = giraVector(bdx, bdy, tiltDeg)
+            val (ux, uy) = giraVector(bux, buy, tiltDeg)
             val cx = x * w + ux * alto
             val cy = y * h + uy * alto
             return listOf(
@@ -285,6 +295,66 @@ object PortraitMath {
             }
             return copy(x = nx, y = ny, eyeDistance = sep, turns = turns + t)
         }
+
+        /**
+         * La misma cara despues de enderezar el lienzo [straightenDeg] grados (#179).
+         *
+         * Hermana de [turned], y por el mismo motivo: los renderizadores hornean el
+         * enderezado antes de pintar, asi que al pase le llega un lienzo girado un angulo
+         * cualquiera y RECORTADO al rectangulo inscrito, con una cara que todavia habla del
+         * lienzo recto. A 20 grados eso dejaba el foco cerca de un sexto del alto por debajo
+         * de la cara.
+         *
+         * [canvasW] x [canvasH] son las del lienzo que YA llega, el recortado, y no hacen
+         * falta las del recto: el recorte conserva la proporcion (eso es lo que hace
+         * `StraightenBake.apply`, y lo que permite que la caja del encuadre case con el
+         * bitmap), y `largestInscribed` escala con el lienzo, asi que el factor del recorte
+         * se saca midiendo el inscrito de CUALQUIER lienzo con esa proporcion. Pedir las dos
+         * parejas seria pedirle al llamante que no se equivoque en una cuenta que se puede
+         * hacer aqui.
+         *
+         * El giro es alrededor del centro y el recorte va centrado, asi que el centro sigue
+         * siendo el centro: de ahi que el mapeo sea girar el vector desde el centro y
+         * volverlo a medir contra el lado nuevo.
+         */
+        fun straightened(straightenDeg: Float, canvasW: Int, canvasH: Int): Face {
+            // El apano de cuando no hay cara no se endereza, igual que no gira: dice "el
+            // centro del encuadre", y el centro sigue siendo el centro despues de enderezar.
+            if (straightenDeg == 0f || !found) return this
+            if (canvasW <= 0 || canvasH <= 0) return this
+            val rad = (straightenDeg * PI / 180f).toFloat()
+            val (iw, ih) = GeometryMath.largestInscribed(
+                canvasW.toFloat(), canvasH.toFloat(), rad, canvasW.toFloat() / canvasH
+            )
+            if (iw <= 0f || ih <= 0f) return this
+            // Cuanto mas grande era el lienzo recto que el recorte. Los dos lados encogen en
+            // la misma proporcion, que es lo que deja el radio (fracciones del lado corto) y
+            // la separacion de ojos (fracciones del ancho) con el mismo factor.
+            val k = canvasW / iw
+            // El mismo giro que hornea `StraightenBake`: horario para grados positivos,
+            // porque la y crece hacia abajo.
+            val c = cos(rad)
+            val s = sin(rad)
+            val px = (x - 0.5f) * canvasW * k
+            val py = (y - 0.5f) * canvasH * k
+            val rx = px * c - py * s
+            val ry = px * s + py * c
+            return copy(
+                x = rx / canvasW + 0.5f,
+                y = ry / canvasH + 0.5f,
+                radius = radius * k,
+                eyeDistance = eyeDistance * k,
+                tiltDeg = tiltDeg + straightenDeg
+            )
+        }
+    }
+
+    private fun giraVector(x: Float, y: Float, deg: Float): Pair<Float, Float> {
+        if (deg == 0f) return x to y
+        val rad = (deg * PI / 180f).toFloat()
+        val c = cos(rad)
+        val s = sin(rad)
+        return (x * c - y * s) to (x * s + y * c)
     }
 
     private fun dist(dx: Float, dy: Float) = sqrt(dx * dx + dy * dy)
