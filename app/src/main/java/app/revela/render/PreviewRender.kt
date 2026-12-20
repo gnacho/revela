@@ -174,8 +174,8 @@ object PreviewRender {
         quarterTurns: Int,
         identity: Boolean,
         // SIN valor por defecto a proposito: quien renderiza tiene que decir con que
-        // encuadre, porque de eso dependen la vineta, el marco y el texto (#137). La
-        // previa NO hornea el recorte, asi que la ventana es lo unico que sabe que trozo
+        // encuadre, porque de eso dependen el enderezado horneado, la vineta, el marco y el
+        // texto (#137, #140). El recorte NO se hornea: la ventana es lo que dice que trozo
         // del lienzo va a sobrevivir.
         geometry: app.revela.core.GeometryModel,
         edits: List<Edit> = stack.edits,
@@ -184,13 +184,31 @@ object PreviewRender {
     ): Bitmap = withContext(Dispatchers.Default) {
         if (identity) return@withContext base.toBitmap()
         val t0 = android.os.SystemClock.elapsedRealtime()
-        val (frame, fw, fh) = FrameMath.rotateQuarter(base.pixels, base.width, base.height, quarterTurns)
+        val (upright, upW, upH) = FrameMath.rotateQuarter(
+            base.pixels, base.width, base.height, quarterTurns
+        )
+        // El enderezado se hornea AQUI, antes de los pases, igual que en la exportacion
+        // (#139, #140). Antes la previa no lo horneaba y dejaba el giro al `rotationZ` del
+        // Composable, asi que los pases con forma o centro propios (marco, texto, mascaras,
+        // vineta) corrian sobre un lienzo distinto del que acaba en el fichero.
+        val (frame, fw, fh) = if (geometry.straightenDeg == 0f) {
+            Triple(upright, upW, upH)
+        } else {
+            val up = mutableBitmap(upright, upW, upH)
+            val baked = StraightenBake.apply(up, geometry.straightenDeg)
+            if (baked != up) up.recycle()
+            val px = IntArray(baked.width * baked.height)
+            baked.getPixels(px, 0, baked.width, 0, 0, baked.width, baked.height)
+            val t = Triple(px, baked.width, baked.height)
+            baked.recycle()
+            t
+        }
         val overlayFrame = if (edits.any { it is Edit.DoubleExpo }) {
             overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
         } else null
         FramePipeline.apply(
             frame, fw, fh, stack, edits, overlay = overlayFrame, masks = masks,
-            window = app.revela.core.FrameWindow.of(geometry, fw, fh, straightenTrimmed = false)
+            window = app.revela.core.FrameWindow.of(geometry, fw, fh)
         )
         val (gFrame, gW, gH) = app.revela.core.GeometryPass.apply(frame, fw, fh, edits)
         val bmp = mutableBitmap(gFrame, gW, gH)
@@ -198,7 +216,7 @@ object PreviewRender {
         // se vuelve a medir sobre el que de verdad llega al marco y al texto.
         TextCompositor.apply(
             bmp, edits,
-            app.revela.core.FrameWindow.of(geometry, gW, gH, straightenTrimmed = false)
+            app.revela.core.FrameWindow.of(geometry, gW, gH)
         )
         android.util.Log.i(
             "revela",

@@ -160,7 +160,7 @@ class FrameWindowInstrumentedTest {
             val previa = PreviewRender.render(
                 base, stack, quarterTurns = 0, identity = false, geometry = g
             )
-            val win = FrameWindow.of(g, previa.width, previa.height, straightenTrimmed = false)
+            val win = FrameWindow.of(g, previa.width, previa.height)
             val recorte = Bitmap.createBitmap(previa, win.left, win.top, win.width, win.height)
 
             val dif = rejilla(fichero).zip(rejilla(recorte)).map { abs(it.first - it.second) }
@@ -189,7 +189,7 @@ class FrameWindowInstrumentedTest {
         val previa = PreviewRender.render(
             base, stack, quarterTurns = 0, identity = false, geometry = g
         )
-        val win = FrameWindow.of(g, previa.width, previa.height, straightenTrimmed = false)
+        val win = FrameWindow.of(g, previa.width, previa.height)
         val recorte = Bitmap.createBitmap(previa, win.left, win.top, win.width, win.height)
 
         assertEquals(fichero.width, recorte.width, "el encuadre no mide lo mismo")
