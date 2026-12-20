@@ -54,70 +54,29 @@ data class FrameWindow(
         fun whole(w: Int, h: Int) = FrameWindow(0, 0, w, h, 0, 0, w, h)
 
         /**
-         * Ventana de [g] sobre un lienzo [w] x [h].
+         * Ventana de [g] sobre un lienzo [w] x [h] que YA trae horneados los cuartos de
+         * vuelta y el enderezado, que es lo que le llega a los pases por los dos lados: la
+         * exportacion lo hornea y la previa tambien desde #140.
          *
-         * [straightenTrimmed] dice si el lienzo YA viene recortado al rectangulo inscrito del
-         * enderezado. La exportacion lo recorta antes de los pases; la vista previa no lo
-         * recorta nunca (ahi el enderezado es un `rotationZ` del Composable), asi que para que
-         * las dos midan lo mismo hay que decirlo.
+         * El lienzo logico es por tanto el lienzo entero. Sigue haciendo falta decirlo porque
+         * las coordenadas que guarda el editor (el centro de la vineta entre ellas) son
+         * fracciones del lienzo COMPLETO, no del encuadre: el recorte va despues.
          */
-        fun of(
-            g: GeometryModel,
-            w: Int,
-            h: Int,
-            straightenTrimmed: Boolean
-        ): FrameWindow {
-            val rad = Math.toRadians(g.straightenDeg.toDouble()).toFloat()
-
-            // Lienzo logico: el completo, sin el recorte del enderezado, en coordenadas del
-            // lienzo de ahora. Si el enderezado ya se aplico, el lienzo de ahora es el
-            // inscrito y el logico es MAYOR, asi que empieza en negativo.
-            var canvasW = w.toFloat()
-            var canvasH = h.toFloat()
-            if (straightenTrimmed && g.straightenDeg != 0f) {
-                // largestInscribed escala con el lienzo cuando el aspecto no cambia, y el
-                // inscrito conserva el aspecto, asi que pedirlo otra vez sobre el propio
-                // inscrito devuelve el mismo factor y basta con dividir.
-                val (iw, _) = GeometryMath.largestInscribed(w.toFloat(), h.toFloat(), rad, w.toFloat() / h)
-                val s = iw / w
-                if (s > 0f) {
-                    canvasW = w / s
-                    canvasH = h / s
-                }
-            }
-            val canvasLeft = (w - canvasW) / 2f
-            val canvasTop = (h - canvasH) / 2f
-
-            // Ventana: el recorte se mide sobre el lienzo YA enderezado, que es lo que hace
-            // la exportacion desde siempre, asi que si el enderezado todavia no se ha
-            // aplicado hay que descontarlo primero. (El visor del editor lo mide sobre el
-            // lienzo entero, que es otra discrepancia, pero de las de su propia issue.)
-            var x = 0f
-            var y = 0f
-            var ww = w.toFloat()
-            var hh = h.toFloat()
-            if (!straightenTrimmed && g.straightenDeg != 0f) {
-                val (iw, ih) = GeometryMath.largestInscribed(ww, hh, rad, ww / hh)
-                x += (ww - iw) / 2f
-                y += (hh - ih) / 2f
-                ww = iw
-                hh = ih
-            }
-
+        fun of(g: GeometryModel, w: Int, h: Int): FrameWindow {
+            val width = (w * g.cropWidthNorm).roundToInt().coerceIn(1, w)
+            val height = (h * g.cropHeightNorm).roundToInt().coerceIn(1, h)
             // Misma aritmetica que el recorte final de la exportacion, a proposito: la ventana
             // TIENE que ser el mismo rectangulo que se recorta, o la vineta y el marco se
             // centran un pixel al lado de donde acaba la foto.
-            val width = (ww * g.cropWidthNorm).roundToInt().coerceIn(1, w)
-            val height = (hh * g.cropHeightNorm).roundToInt().coerceIn(1, h)
             return FrameWindow(
-                left = (x + ww * g.cropLeft).roundToInt().coerceIn(0, w - width),
-                top = (y + hh * g.cropTop).roundToInt().coerceIn(0, h - height),
+                left = (w * g.cropLeft).roundToInt().coerceIn(0, w - width),
+                top = (h * g.cropTop).roundToInt().coerceIn(0, h - height),
                 width = width,
                 height = height,
-                canvasLeft = canvasLeft.roundToInt(),
-                canvasTop = canvasTop.roundToInt(),
-                canvasWidth = canvasW.roundToInt(),
-                canvasHeight = canvasH.roundToInt()
+                canvasLeft = 0,
+                canvasTop = 0,
+                canvasWidth = w,
+                canvasHeight = h
             )
         }
     }

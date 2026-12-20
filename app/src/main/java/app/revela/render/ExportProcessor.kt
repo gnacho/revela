@@ -114,25 +114,11 @@ object ExportProcessor {
             val rotated = Bitmap.createBitmap(src, 0, 0, src.width, src.height, rotation, true)
             if (rotated != src) src.recycle()
 
-            var current = rotated
-            if (geometry.straightenDeg != 0f) {
-                val rad = Math.toRadians(geometry.straightenDeg.toDouble()).toFloat()
-                // Con el lienzo YA girado (que es la caja envolvente, un 16% mas grande a
-                // 15 grados) el recorte salia igual de generoso y el fichero conservaba las
-                // esquinas vacias del giro, en negro. Tampoco era ya 4:3 (#135).
-                val (iw, ih) = GeometryMath.largestInscribed(
-                    uprightW.toFloat(), uprightH.toFloat(), rad,
-                    uprightW.toFloat() / uprightH.toFloat()
-                )
-                val left = ((rotated.width - iw) / 2f).roundToInt()
-                val top = ((rotated.height - ih) / 2f).roundToInt()
-                val trimmed = Bitmap.createBitmap(
-                    rotated, left, top, iw.roundToInt().coerceAtMost(rotated.width - left),
-                    ih.roundToInt().coerceAtMost(rotated.height - top)
-                )
-                if (trimmed != rotated) rotated.recycle()
-                current = trimmed
-            }
+            // El recorte al rectangulo inscrito del enderezado, el MISMO que hornea la previa
+            // (#139, #140): con el lienzo ya girado, que es la caja envolvente y a 15 grados
+            // mide un 16% mas, medir sobre ella dejaba las esquinas vacias en negro (#135).
+            var current = StraightenBake.trim(rotated, uprightW, uprightH, geometry.straightenDeg)
+            if (current != rotated) rotated.recycle()
 
             // 3. Pases de marco sobre el encuadre girado completo (mismo orden que la preview):
             //    sanar -> color global -> selectivo -> vineta.
@@ -155,13 +141,11 @@ object ExportProcessor {
                     // editor que perder la capa en silencio.
                     ?: overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
             } else null
-            // El lienzo ya viene recortado al rectangulo inscrito del enderezado, asi que
-            // aqui la ventana es solo el recorte (#137).
+            // El lienzo ya viene con los cuartos de vuelta y el enderezado horneados, igual
+            // que en la previa, asi que la ventana es solo el recorte (#137).
             FramePipeline.apply(
                 framePixels, frameW, frameH, stack, overlay = overlayFrame,
-                window = app.revela.core.FrameWindow.of(
-                    geometry, frameW, frameH, straightenTrimmed = true
-                )
+                window = app.revela.core.FrameWindow.of(geometry, frameW, frameH)
             )
             // Pase geometrico (Expand/Perspective/HeadPose) sobre el frame compuesto;
             // puede cambiar el tamano del lienzo
@@ -169,15 +153,13 @@ object ExportProcessor {
             current = mutableBitmap(gFrame, gW, gH)
             TextCompositor.apply(
                 current, stack.edits,
-                app.revela.core.FrameWindow.of(geometry, gW, gH, straightenTrimmed = true)
+                app.revela.core.FrameWindow.of(geometry, gW, gH)
             )
 
             // El MISMO rectangulo que han usado la vineta, el marco y el texto: si se
             // calculase aparte, bastaria un redondeo distinto para que el borde del marco
             // quedase medio pixel fuera del recorte.
-            val win = app.revela.core.FrameWindow.of(
-                geometry, current.width, current.height, straightenTrimmed = true
-            )
+            val win = app.revela.core.FrameWindow.of(geometry, current.width, current.height)
 
             val cropped = Bitmap.createBitmap(current, win.left, win.top, win.width, win.height)
             if (cropped != current) current.recycle()

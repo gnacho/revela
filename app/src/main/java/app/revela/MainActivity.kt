@@ -537,6 +537,10 @@ fun EditorScreen(
     var base by remember { mutableStateOf<BaseImage?>(null) }
     var originalBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
+    // Grados que la previa YA lleva horneados (cuartos de vuelta + enderezado). El visor gira
+    // solo lo que falta: mientras se arrastra el enderezado el render va por detras, y sin
+    // esta resta el giro se aplicaria dos veces (#140).
+    var previewBakedDeg by remember { mutableFloatStateOf(0f) }
     var stack by remember { mutableStateOf(EditStack()) }
     var stackVersion by remember { mutableIntStateOf(0) }
     var geometry by remember { mutableStateOf(GeometryModel()) }
@@ -1186,16 +1190,17 @@ fun EditorScreen(
         (workingEdit as? Edit.Portrait)?.let { if (!it.faceFound) workingEdit = it.withFace(found) }
     }
 
-    // Clave del encuadre: mover el recorte o el enderezado cambia donde caen la vineta, el
-    // marco y el texto, asi que la previa tiene que rehacerse (#137). Solo cuando hay en la
-    // pila alguna capa a la que le importe: sin ellas, arrastrar el recorte no cambia un
-    // solo pixel del render y rehacerlo en cada frame del gesto seria tirar trabajo.
-    val windowKey = if (stack.edits.any { app.revela.core.FramePipeline.isWindowSensitive(it) }) {
-        val g = geometry
-        "${g.cropLeft},${g.cropTop},${g.cropWidthNorm},${g.cropHeightNorm},${g.straightenDeg}"
-    } else {
-        ""
-    }
+    // Clave del render geometrico. El enderezado va SIEMPRE: desde #140 la previa lo hornea,
+    // asi que cambia los pixeles aunque la pila este vacia. El recorte solo cuando hay en la
+    // pila alguna capa a la que le importe donde acaba la foto (#137): sin ellas, arrastrar el
+    // recorte no cambia un solo pixel del render y rehacerlo en cada frame seria tirar trabajo.
+    val windowKey = geometry.straightenDeg.toString() +
+        if (stack.edits.any { app.revela.core.FramePipeline.isWindowSensitive(it) }) {
+            val g = geometry
+            "|${g.cropLeft},${g.cropTop},${g.cropWidthNorm},${g.cropHeightNorm}"
+        } else {
+            ""
+        }
 
     LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImage, maskTarget, maskInverted, maskStrokes, windowKey) {
         val b = base ?: return@LaunchedEffect
@@ -1210,6 +1215,7 @@ fun EditorScreen(
                 snapshotEdits, overlayImage, snapshotMasks
             )
             preview = bmp
+            previewBakedDeg = snapshotGeometry.totalRotationDeg
         }
     }
 
@@ -1531,7 +1537,15 @@ fun EditorScreen(
 
                 val frameW = w / g.cropWidthNorm
                 val frameH = h / g.cropHeightNorm
-                val cover = coverScale(g.totalRotationDeg, frameAspect)
+                // Lo que le queda por girar al bitmap que hay en pantalla. La previa trae los
+                // cuartos de vuelta y el enderezado YA horneados (#140), asi que normalmente
+                // es 0 y la foto se dibuja recta; mientras se arrastra el enderezado es la
+                // diferencia con el ultimo render, que es lo que hace que el gesto se vea
+                // fluido sin esperar a que el render acabe. La original no lleva nada
+                // horneado, asi que ahi sigue siendo el giro entero.
+                val bakedDeg = if (showOriginal) 0f else previewBakedDeg
+                val pendingDeg = g.totalRotationDeg - bakedDeg
+                val cover = coverScale(pendingDeg, frameAspect)
                 // La caja del encuadre desborda el visor y `requiredSize` la centra; esto
                 // es lo que falta desde ese centrado hasta el recorte pedido (#129).
                 val offsetXpx = app.revela.core.ViewportMath.cropOffset(frameW, g.cropLeft, g.cropWidthNorm)
@@ -1542,7 +1556,10 @@ fun EditorScreen(
                 val frameHdp = with(density) { frameH.toDp() }
                 val boxWdp = with(density) { w.toDp() }
                 val boxHdp = with(density) { h.toDp() }
-                val oddTurnsImg = ((g.quarterTurns % 4) + 4) % 4 % 2 == 1
+                // La caja de la imagen se mide en el aspecto del bitmap que hay dentro: la
+                // previa ya viene girada (su aspecto es el del encuadre), la original no, y
+                // para esa hay que pedir la caja traspuesta y dejar que el giro la encaje.
+                val oddTurnsImg = showOriginal && ((g.quarterTurns % 4) + 4) % 4 % 2 == 1
                 val imgWdp = if (oddTurnsImg) frameHdp else frameWdp
                 val imgHdp = if (oddTurnsImg) frameWdp else frameHdp
 
@@ -1624,7 +1641,7 @@ fun EditorScreen(
                                     photoDrawnHpx = coords.size.height * cover * viewScale
                                 }
                                 .graphicsLayer {
-                                    rotationZ = g.totalRotationDeg
+                                    rotationZ = pendingDeg
                                     scaleX = cover
                                     scaleY = cover
                                 }
