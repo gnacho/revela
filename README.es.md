@@ -19,7 +19,7 @@
   </picture>
 </p>
 
-revela es un editor de fotos para Android que funciona sin conexión, al estilo de Snapseed: tocas una herramienta, arrastras para ajustar y nada sale del teléfono. Sin cuenta, sin nube, sin seguimiento y sin anuncios. Está escrito de cero, sin código, recursos ni nombres de Google ni de Nik Software.
+revela es un editor de fotos para Android que funciona sin conexión, al estilo de Snapseed: tocas una herramienta, arrastras para ajustar y nada sale del teléfono. Sin cuenta, sin nube, sin seguimiento y sin anuncios. Es un clon deliberado, escrito de cero. No lleva código ni recursos de Google ni de Nik Software; los nombres de las herramientas sí son los suyos, a propósito, para que quien venga de Snapseed sepa dónde está.
 
 ## Por qué existe
 

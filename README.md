@@ -19,7 +19,7 @@
   </picture>
 </p>
 
-revela is an offline photo editor for Android in the style of Snapseed: tap a tool, drag to adjust, nothing leaves the phone. No account, no cloud, no tracking, no ads. It is a clean-room implementation, with no code, assets or names from Google or Nik Software.
+revela is an offline photo editor for Android in the style of Snapseed: tap a tool, drag to adjust, nothing leaves the phone. No account, no cloud, no tracking, no ads. It is a deliberate clone, written from scratch. None of Google's or Nik Software's code or assets are in it; the tool names are theirs on purpose, so that anyone arriving from Snapseed knows where they are.
 
 ## Why does this exist?
 
