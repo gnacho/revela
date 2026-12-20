@@ -9,6 +9,8 @@ import kotlinx.serialization.json.Json
 data class AppSettings(
     val exportPng: Boolean = false,
     val exportQuality: Int = 92,
+    /** Lado mayor del fichero exportado; 0 = el de la foto (#160). */
+    val exportMaxSide: Int = ExportSize.DEFAULT,
     val sortMode: String = "recent",   // recent | oldest | name_az | name_za
     val viewMode: String = "grid",     // grid | list
     val language: String = "system",   // system | es | en
