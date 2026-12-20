@@ -1,5 +1,6 @@
 package app.revela.render
 
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -8,6 +9,7 @@ import android.graphics.Matrix
 import android.net.Uri
 import android.provider.MediaStore
 import android.os.Environment
+import androidx.core.net.toUri
 import androidx.exifinterface.media.ExifInterface
 import app.revela.core.ColorMath
 import app.revela.core.Edit
@@ -133,8 +135,17 @@ object ExportProcessor {
             val framePixels = IntArray(frameW * frameH)
             current.getPixels(framePixels, 0, frameW, 0, 0, frameW, frameH)
             current.recycle()
-            val overlayFrame = if (stack.edits.any { it is Edit.DoubleExpo }) {
-                overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
+            // La 2a foto se vuelve a decodificar aqui, al tamano del marco, igual que la
+            // foto que se esta editando: la que trae el editor viene acotada a
+            // PREVIEW_MAX_SIDE, y mezclarla tal cual metia en el fichero una imagen
+            // ampliada desde 1440 px. Medido en un damero, el detalle de 2 px del fichero
+            // desaparecia entero y el de 4 px se quedaba en un tercio (#128).
+            val expo = stack.edits.filterIsInstance<Edit.DoubleExpo>().firstOrNull()
+            val overlayFrame = if (expo != null) {
+                decodeOverlay(resolver, expo.uri, maxOf(frameW, frameH))
+                    // Si la 2a foto ya no se puede abrir, mejor la que tenga cargada el
+                    // editor que perder la capa en silencio.
+                    ?: overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
             } else null
             FramePipeline.apply(framePixels, frameW, frameH, stack, overlay = overlayFrame)
             // Pase geometrico (Expand/Perspective/HeadPose) sobre el frame compuesto;
@@ -201,6 +212,44 @@ object ExportProcessor {
             resolver.update(target, done, null, null)
             target
         }
+    }
+
+    /**
+     * La 2a foto de la doble exposicion, decodificada al tamano con el que se va a mezclar.
+     *
+     * [maxSide] es el lado mayor del marco: la misma resolucion que la foto en la que se
+     * mezcla, que es lo que hace falta para que el fichero conserve su detalle. Devuelve
+     * null si no hay URI (sesiones viejas) o si la foto ya no se puede abrir, y entonces
+     * decide quien llama.
+     */
+    private fun decodeOverlay(
+        resolver: ContentResolver,
+        uri: String?,
+        maxSide: Int
+    ): app.revela.core.OverlayFrame? {
+        if (uri.isNullOrBlank()) return null
+        val bytes = runCatching {
+            resolver.openInputStream(uri.toUri())?.use { it.readBytes() }
+        }.getOrNull() ?: run {
+            android.util.Log.w("revela", "export: la 2a foto no se pudo abrir")
+            return null
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            android.util.Log.w("revela", "export: la 2a foto no es una imagen decodificable")
+            return null
+        }
+        val sample = app.revela.core.SampleSize.forMaxSide(
+            maxOf(bounds.outWidth, bounds.outHeight), maxSide
+        )
+        val bmp = decodeWithFallback(bytes, sample) ?: return null
+        val px = IntArray(bmp.width * bmp.height)
+        bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+        android.util.Log.i("revela", "export: 2a foto ${bmp.width}x${bmp.height} sample=$sample")
+        val frame = app.revela.core.OverlayFrame(px, bmp.width, bmp.height)
+        bmp.recycle()
+        return frame
     }
 
     /**
