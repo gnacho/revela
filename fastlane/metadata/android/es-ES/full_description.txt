@@ -1,4 +1,4 @@
-revela es un editor de fotos que funciona como funciona Snapseed: tocas una herramienta y arrastras sobre la foto para ajustarla. En vertical eliges el parámetro, en horizontal lo ajustas. Nada sale del teléfono, no hay cuenta que crear y la foto de partida no se toca nunca.
+revela es un editor de fotos que funciona como funciona Snapseed: tocas una herramienta y arrastras sobre la foto para ajustarla. En vertical eliges el parámetro, en horizontal lo ajustas. Tus fotos no salen del teléfono, no hay cuenta que crear y la foto de partida no se toca nunca.
 
 Es un clon deliberado, escrito de cero. No lleva código ni recursos de Google ni de Nik Software; los nombres de las herramientas sí son los suyos, a propósito, para que quien venga de Snapseed sepa dónde está. Todo el motor de imagen es Kotlin puro sobre la CPU, sin shaders de GPU y sin librerías nativas.
 
@@ -27,3 +27,5 @@ Es un clon deliberado, escrito de cero. No lleva código ni recursos de Google n
 <b>Privacidad</b>
 
 Sin analítica, sin informes de fallos, sin publicidad y sin cuentas. Esta compilación va sin el actualizador propio de la aplicación, porque de actualizar se encarga F-Droid, y con él se va el permiso INTERNET: no puede salir a la red en absoluto.
+
+Hay una cosa que sí sale del teléfono, y la hace el sistema, no la aplicación. Si tienes activada la copia de seguridad de Android, copia cuatro ficheros a tu Google Drive: tus ajustes, tus favoritos, tus elementos ocultos y tus estilos guardados, cifrados de extremo a extremo con el PIN del dispositivo. Las fotos, las sesiones de edición y las miniaturas quedan fuera a propósito. Puedes desactivarla para revela en los ajustes de Android.
