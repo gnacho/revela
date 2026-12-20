@@ -285,4 +285,25 @@ class BackupArchiveTest {
         val bytes = exportToBytes(source)
         assertTrue(bytes.size < 64 * 1024, "una copia de dos sesiones ocupa ${bytes.size} bytes")
     }
+
+
+    @Test
+    fun `importar no pisa las capas ocultas de una sesion que ya estaba aqui`() {
+        val source = tmpDir()
+        populate(source)
+        HiddenLayers.save(source, "sesion-del-backup", setOf(Tool.GRAIN))
+
+        val target = tmpDir()
+        HiddenLayers.save(target, "sesion-mia", setOf(Tool.VIGNETTE))
+        BackupArchive.import(target, ByteArrayInputStream(exportToBytes(source)))
+
+        assertEquals(
+            setOf(Tool.VIGNETTE), HiddenLayers.load(target, "sesion-mia"),
+            "mi sesion sigue aqui tras importar, asi que su ocultacion tiene que seguir tambien"
+        )
+        assertEquals(
+            setOf(Tool.GRAIN), HiddenLayers.load(target, "sesion-del-backup"),
+            "y la de la copia se suma"
+        )
+    }
 }

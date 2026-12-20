@@ -185,7 +185,16 @@ object BackupArchive {
         var hidden = false
         files["revela_settings.json"]?.let { File(dir, "revela_settings.json").writeBytes(it); settings = true }
         files["revela_favoritos.json"]?.let { File(dir, "revela_favoritos.json").writeBytes(it); favourites = true }
-        files["revela_ocultas.json"]?.let { File(dir, "revela_ocultas.json").writeBytes(it); hidden = true }
+        // Las capas ocultas NO son una preferencia: van por sesion, y las sesiones se fusionan
+        // sin pisar. Escribir el fichero entero borraria la ocultacion de sesiones que la
+        // importacion ha dejado a proposito como estaban.
+        files["revela_ocultas.json"]?.let { bytes ->
+            val incoming = HiddenLayers.decode(String(bytes))
+            val mine = HiddenLayers.loadAll(dir)
+            val merged = incoming + mine
+            if (merged != mine) File(dir, "revela_ocultas.json").writeText(HiddenLayers.encode(merged))
+            hidden = incoming.isNotEmpty()
+        }
 
         return ImportResult.Imported(
             added = Contents(sessionMerge.added, looksAdded, settings, favourites, hidden),

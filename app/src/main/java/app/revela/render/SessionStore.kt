@@ -19,7 +19,26 @@ object SessionStore {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    private fun file(context: Context) = java.io.File(context.filesDir, "revela_session.json")
+    private fun file(dir: java.io.File) = java.io.File(dir, "revela_session.json")
+
+    private fun file(context: Context) = file(context.filesDir)
+
+    /**
+     * Olvida el vestigio si guarda una de estas fotos.
+     *
+     * Hace falta al borrar una sesion: si no, la foto vuelve con sus ediciones puestas pese
+     * a que la biblioteca ha dicho que las borraba, porque al no encontrar nada en el indice
+     * la restauracion acaba cayendo aqui.
+     */
+    fun forget(dir: java.io.File, uris: Set<String>) {
+        if (uris.isEmpty()) return
+        val f = file(dir)
+        if (!f.exists()) return
+        val data = runCatching {
+            json.decodeFromString(SessionData.serializer(), f.readText())
+        }.getOrNull() ?: return
+        if (data.uri in uris) runCatching { f.delete() }
+    }
 
     fun save(context: Context, uri: Uri, stack: EditStack, geometry: GeometryModel) {
         runCatching {

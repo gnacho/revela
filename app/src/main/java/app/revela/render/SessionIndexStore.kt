@@ -5,6 +5,7 @@ import app.revela.core.EditStack
 import app.revela.core.GeometryModel
 import app.revela.core.SessionEntry
 import app.revela.core.SessionIndexCodec
+import app.revela.core.HiddenLayers
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.serialization.Serializable
@@ -172,6 +173,7 @@ object SessionIndexStore {
             runCatching { saveThumb(dir, id, thumbFile(dir, oldId).readBytes()) }
         }
         if (old.note.isNotEmpty()) setNote(dir, id, old.note)
+        HiddenLayers.move(dir, oldId, id)
         delete(dir, oldId)
         return id
     }
@@ -179,9 +181,12 @@ object SessionIndexStore {
     fun delete(dir: File, id: String) {
         sessionFile(dir, id).delete()
         thumbFile(dir, id).delete()
+        // Si no, reabrir esa misma foto resucita las capas que estaban ocultas
+        HiddenLayers.clearAll(dir, setOf(id))
         val entries = SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
-            .filterNot { it.id == id }
-        indexFile(dir).writeText(SessionIndexCodec.toJson(entries))
+        // Y esto, o la foto vuelve con sus ediciones puestas pese a haberlas borrado
+        entries.firstOrNull { it.id == id }?.let { SessionStore.forget(dir, setOf(it.uri)) }
+        indexFile(dir).writeText(SessionIndexCodec.toJson(entries.filterNot { it.id == id }))
     }
 
     /** Nota libre asociada a una sesion (cadena vacia = sin nota). Devuelve true si actualizo una entrada. */
@@ -218,6 +223,8 @@ object SessionIndexStore {
             if (e.thumbPath.isNotEmpty()) File(dir, e.thumbPath).delete()
             keep.removeAll { it.id == e.id }
         }
+        HiddenLayers.clearAll(dir, evict.map { it.id }.toSet())
+        SessionStore.forget(dir, evict.map { it.uri }.toSet())
         indexFile(dir).writeText(SessionIndexCodec.toJson(keep))
     }
 
