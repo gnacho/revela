@@ -772,7 +772,9 @@ fun EditorScreen(
         val b = base ?: return
         runCatching {
             val bmp = withContext(Dispatchers.Default) {
-                app.revela.render.ThumbRender.forEdits(b, stack, stack.edits, geometry.quarterTurns, 256)
+                app.revela.render.ThumbRender.forEdits(
+                    b, stack, stack.edits, hiddenLayers, geometry.quarterTurns, 256
+                )
             }
             val stream = ByteArrayOutputStream()
             bmp.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, stream)
@@ -1191,8 +1193,10 @@ fun EditorScreen(
             val map = mutableMapOf<String, ImageBitmap>()
             for (cs in customStyles) {
                 val st = runCatching { EditStack.fromJson(cs.editsJson) }.getOrNull() ?: continue
+                // Ninguna: esto ensena como es ESE estilo, no el estado del editor,
+                // asi que lo que el usuario tenga oculto ahora no pinta nada aqui.
                 map[cs.id] = app.revela.render.ThumbRender.forEdits(
-                    b, st, st.edits, geometry.quarterTurns
+                    b, st, st.edits, emptySet(), geometry.quarterTurns
                 )
             }
             customThumbs = map
@@ -4511,7 +4515,7 @@ fun EditorScreen(
                 showExportDialog = false
                 scope.launch {
                     val result = ExportProcessor.export(
-                        context, sourceUri!!, stack, geometry, options, overlayImage
+                        context, sourceUri!!, stack, geometry, options, hiddenLayers, overlayImage
                     )
                     result.onFailure {
                         android.util.Log.e("revela", "export fallo", it)

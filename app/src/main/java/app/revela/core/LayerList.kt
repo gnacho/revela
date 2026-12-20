@@ -39,4 +39,14 @@ object LayerList {
     /** Edits que se deben renderizar: los que no estan ocultos y no son de valor neutro. */
     fun visibleEdits(edits: List<Edit>, hidden: Set<String>): List<Edit> =
         edits.filterNot { it.toolId in hidden }
+
+    /**
+     * La pila tal y como se esta viendo: sin las capas ocultas.
+     *
+     * Ocultar una capa es como se compara con y sin un ajuste, asi que lo que se pinta es
+     * esto y lo que se guarda en el fichero tambien. Las capas ocultas siguen en la pila
+     * que se persiste, que es justo lo que permite volver a mostrarlas con sus valores.
+     */
+    fun visibleStack(stack: EditStack, hidden: Set<String>): EditStack =
+        if (hidden.isEmpty()) stack else EditStack(visibleEdits(stack.edits, hidden), stack.masks)
 }

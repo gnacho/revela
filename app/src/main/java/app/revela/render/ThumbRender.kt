@@ -37,9 +37,15 @@ object ThumbRender {
         base: BaseImage,
         stack: EditStack,
         edits: List<Edit>,
+        /** Capas ocultas. Sin default: la tarjeta de la biblioteca tiene que ensenar lo mismo que el editor. */
+        hidden: Set<String>,
         quarterTurns: Int,
         maxSide: Int = 220
-    ): ImageBitmap = renderEdits(preparedBase(base, quarterTurns, maxSide), stack, edits)
+    ): ImageBitmap = renderEdits(
+        preparedBase(base, quarterTurns, maxSide),
+        app.revela.core.LayerList.visibleStack(stack, hidden),
+        app.revela.core.LayerList.visibleEdits(edits, hidden)
+    )
 
     private data class Prepared(val px: IntArray, val w: Int, val h: Int)
 

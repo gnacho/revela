@@ -34,12 +34,18 @@ object ExportProcessor {
     suspend fun export(
         context: Context,
         sourceUri: Uri,
-        stack: EditStack,
+        fullStack: EditStack,
         geometry: GeometryModel,
         options: ExportOptions,
+        /**
+         * Capas ocultas. Sin default a proposito: el fichero tiene que ser la foto que se
+         * estaba mirando, y quien exporta es quien sabe que hay oculto.
+         */
+        hidden: Set<String>,
         overlay: BaseImage? = null
     ): Result<Uri> = withContext(Dispatchers.IO) {
         runCatching {
+            val stack = app.revela.core.LayerList.visibleStack(fullStack, hidden)
             val t0 = android.os.SystemClock.elapsedRealtime()
             android.util.Log.i("revela", "export: inicio")
             val resolver = context.contentResolver

@@ -60,7 +60,7 @@ class ExportInstrumentedTest {
     fun exporta_con_la_orientacion_horneada_y_exif_normal() = runBlocking {
         val src = sourceJpeg(900, 600, ExifInterface.ORIENTATION_ROTATE_90, "src-cw.jpg")
         val result = ExportProcessor.export(
-            context, src, EditStack(), GeometryModel(), ExportOptions(png = false, quality = 90)
+            context, src, EditStack(), GeometryModel(), ExportOptions(png = false, quality = 90), hidden = emptySet()
         )
         val uri = result.getOrThrow()
         exported += uri
@@ -84,7 +84,7 @@ class ExportInstrumentedTest {
     fun el_giro_manual_se_suma_al_del_exif() = runBlocking {
         val src = sourceJpeg(900, 600, ExifInterface.ORIENTATION_ROTATE_90, "src-giro.jpg")
         val result = ExportProcessor.export(
-            context, src, EditStack(), GeometryModel(quarterTurns = 1), ExportOptions()
+            context, src, EditStack(), GeometryModel(quarterTurns = 1), ExportOptions(), hidden = emptySet()
         )
         val uri = result.getOrThrow()
         exported += uri
@@ -106,7 +106,7 @@ class ExportInstrumentedTest {
             apply(Edit.TextOverlay(content = "Revela", sizePct = 0.12f, font = app.revela.core.TextFont.SERIF))
         }
         val uri = ExportProcessor.export(
-            context, src, stack, GeometryModel(), ExportOptions(png = true)
+            context, src, stack, GeometryModel(), ExportOptions(png = true), hidden = emptySet()
         ).getOrThrow()
         exported += uri
 
@@ -136,7 +136,7 @@ class ExportInstrumentedTest {
         val src = sourceJpeg(8000, 6000, ExifInterface.ORIENTATION_NORMAL, "src-48mp.jpg")
         val result = ExportProcessor.export(
             context, src, EditStack(listOf(Edit.Exposure(0.3f))), GeometryModel(),
-            ExportOptions(maxSide = 4096)
+            ExportOptions(maxSide = 4096), hidden = emptySet()
         )
         val uri = result.getOrThrow()
         exported += uri
@@ -149,7 +149,7 @@ class ExportInstrumentedTest {
     fun exportar_en_png_produce_un_png() = runBlocking {
         val src = sourceJpeg(300, 200, ExifInterface.ORIENTATION_NORMAL, "src-png.jpg")
         val result = ExportProcessor.export(
-            context, src, EditStack(), GeometryModel(), ExportOptions(png = true)
+            context, src, EditStack(), GeometryModel(), ExportOptions(png = true), hidden = emptySet()
         )
         val uri = result.getOrThrow()
         exported += uri
@@ -162,8 +162,57 @@ class ExportInstrumentedTest {
     fun exportar_un_uri_inexistente_devuelve_un_fallo_no_una_excepcion() = runBlocking {
         val uri = Uri.fromFile(File(context.cacheDir, "no-existe.jpg"))
         val result = ExportProcessor.export(
-            context, uri, EditStack(), GeometryModel(), ExportOptions()
+            context, uri, EditStack(), GeometryModel(), ExportOptions(), hidden = emptySet()
         )
         assertTrue(result.isFailure)
+    }
+
+
+    @Test
+    fun una_capa_oculta_no_se_cuela_en_el_fichero() = runBlocking {
+        // El fichero tiene que ser la foto que estaba en pantalla. Ocultar una capa es como
+        // se compara con y sin un ajuste, y eso no puede dejar de ser cierto justo al guardar.
+        val src = sourceJpeg(120, 80, ExifInterface.ORIENTATION_NORMAL, "src-hidden.jpg")
+        val stack = EditStack(listOf(Edit.Bnw(filter = "neutral")))
+
+        val conLaCapaOculta = ExportProcessor.export(
+            context, src, stack, GeometryModel(), ExportOptions(png = true),
+            hidden = setOf(app.revela.core.Tool.BNW)
+        ).getOrThrow()
+        exported += conLaCapaOculta
+        val sinNadaQueOcultar = ExportProcessor.export(
+            context, src, EditStack(), GeometryModel(), ExportOptions(png = true),
+            hidden = emptySet()
+        ).getOrThrow()
+        exported += sinNadaQueOcultar
+
+        assertEquals(
+            saturacionMedia(sinNadaQueOcultar), saturacionMedia(conLaCapaOculta),
+            0.01f,
+            "con el blanco y negro oculto el fichero tiene que salir en color"
+        )
+    }
+
+    /** Saturacion media en HSL, 0 = la imagen no tiene color. */
+    private fun saturacionMedia(uri: android.net.Uri): Float {
+        val bmp = context.contentResolver.openInputStream(uri)!!.use {
+            BitmapFactory.decodeStream(it)
+        }!!
+        var total = 0.0
+        var n = 0
+        for (y in 0 until bmp.height step 3) {
+            for (x in 0 until bmp.width step 3) {
+                val c = bmp.getPixel(x, y)
+                val r = ((c shr 16) and 0xFF) / 255f
+                val g = ((c shr 8) and 0xFF) / 255f
+                val b = (c and 0xFF) / 255f
+                val max = maxOf(r, g, b)
+                val min = minOf(r, g, b)
+                val l = (max + min) / 2f
+                total += if (max == min) 0f else (max - min) / (1f - kotlin.math.abs(2f * l - 1f) + 1e-6f)
+                n++
+            }
+        }
+        return (total / n).toFloat()
     }
 }

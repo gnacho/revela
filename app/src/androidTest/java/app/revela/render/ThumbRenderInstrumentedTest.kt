@@ -1,0 +1,83 @@
+package app.revela.render
+
+import android.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.revela.core.Edit
+import app.revela.core.EditStack
+import app.revela.core.Tool
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * La tarjeta de la biblioteca tiene que ensenar lo mismo que el editor.
+ *
+ * Renderizaba la pila entera, ocultas incluidas, asi que con una capa oculta la misma
+ * foto salia en pantalla dos veces y en dos estados distintos (#116).
+ */
+@RunWith(AndroidJUnit4::class)
+class ThumbRenderInstrumentedTest {
+
+    /** Lienzo de un gris con color: si algo lo convierte a gris neutro se nota. */
+    private fun base(w: Int = 60, h: Int = 40): BaseImage =
+        BaseImage(IntArray(w * h) { Color.rgb(200, 90, 40) }, w, h)
+
+    private fun saturacionMedia(img: ImageBitmap): Float {
+        val bmp = img.asAndroidBitmap()
+        var total = 0.0
+        var n = 0
+        for (y in 0 until bmp.height) {
+            for (x in 0 until bmp.width) {
+                val c = bmp.getPixel(x, y)
+                val r = ((c shr 16) and 0xFF)
+                val g = ((c shr 8) and 0xFF)
+                val b = (c and 0xFF)
+                total += (maxOf(r, g, b) - minOf(r, g, b)) / 255.0
+                n++
+            }
+        }
+        return (total / n).toFloat()
+    }
+
+    @Test
+    fun una_capa_oculta_no_sale_en_la_miniatura_de_la_biblioteca() {
+        val stack = EditStack(listOf(Edit.Bnw(filter = "neutral")))
+
+        val conLaCapaOculta = ThumbRender.forEdits(
+            base(), stack, stack.edits, hidden = setOf(Tool.BNW), quarterTurns = 0
+        )
+        val talCual = ThumbRender.forEdits(
+            base(), stack, stack.edits, hidden = emptySet(), quarterTurns = 0
+        )
+
+        assertTrue(
+            saturacionMedia(talCual) < 0.02f,
+            "el blanco y negro visible deja la miniatura sin color"
+        )
+        assertTrue(
+            saturacionMedia(conLaCapaOculta) > 0.2f,
+            "con esa capa oculta la miniatura tiene que salir en color, como el editor"
+        )
+    }
+
+    @Test
+    fun sin_nada_oculto_la_miniatura_no_cambia() {
+        val stack = EditStack(listOf(Edit.Exposure(0.3f)))
+
+        val a = ThumbRender.forEdits(
+            base(), stack, stack.edits, hidden = emptySet(), quarterTurns = 0
+        )
+        val b = ThumbRender.forEdits(
+            base(), stack, stack.edits, hidden = setOf(Tool.VIGNETTE), quarterTurns = 0
+        )
+
+        // Ocultar una herramienta que no esta en la pila no puede cambiar el render.
+        assertEquals(
+            a.asAndroidBitmap().getPixel(5, 5), b.asAndroidBitmap().getPixel(5, 5),
+            "ocultar lo que no hay no toca ni un pixel"
+        )
+    }
+}

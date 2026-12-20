@@ -4,6 +4,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class HiddenLayersTest {
@@ -127,5 +128,28 @@ class HiddenLayersTest {
         HiddenLayers.save(dir, "destino", setOf(Tool.GRAIN))
         HiddenLayers.move(dir, "sin-nada", "destino")
         assertEquals(setOf(Tool.GRAIN), HiddenLayers.load(dir, "destino"))
+    }
+
+
+    @Test
+    fun visibleStackDropsHiddenLayersAndKeepsMasks() {
+        val stack = EditStack(
+            listOf(Edit.Exposure(0.5f), Edit.Vignette(0.4f)),
+            mapOf(Tool.EXPOSURE to LayerMask(listOf(HealStroke(radiusNorm = 0.3f, xs = listOf(0.5f), ys = listOf(0.5f)))))
+        )
+
+        val visible = LayerList.visibleStack(stack, setOf(Tool.VIGNETTE))
+
+        assertEquals(listOf(Tool.EXPOSURE), visible.edits.map { it.toolId })
+        assertEquals(stack.masks.keys, visible.masks.keys, "las mascaras siguen siendo las suyas")
+    }
+
+    @Test
+    fun visibleStackWithNothingHiddenIsTheSameStack() {
+        val stack = EditStack(listOf(Edit.Exposure(0.5f)))
+        assertSame(
+            stack, LayerList.visibleStack(stack, emptySet()),
+            "sin nada oculto no hace falta copiar la pila"
+        )
     }
 }
