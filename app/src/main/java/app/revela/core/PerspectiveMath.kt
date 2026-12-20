@@ -1,6 +1,8 @@
 package app.revela.core
 
 import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
 /**
@@ -115,21 +117,39 @@ object PerspectiveMath {
         return out
     }
 
-    /** Muestreo bilineal con clamp al borde. */
+    /**
+     * Muestreo bilineal con clamp al borde.
+     *
+     * [u] y [v] van de 0 a 1 sobre la EXTENSION de la imagen: 0 es el borde de fuera del
+     * primer pixel y 1 el borde de fuera del ultimo, asi que el centro del pixel `x` cae
+     * en `(x + 0.5) / w`. De ahi el `- 0.5f`: es la cuenta inversa de la que hacen quienes
+     * llaman, y con ella un remuestreo 1:1 devuelve cada pixel sobre si mismo.
+     *
+     * Antes era `u * (w - 1)`, que coloca la imagen sobre las ESQUINAS: acertaba en el
+     * centro y fallaba medio pixel en los dos bordes. Medido en un damero mezclado a 1:1
+     * con opacidad 1 (que es la identidad), la desviacion de la luminosidad caia de 100 a
+     * 66,75 con celdas de 2 px y a 96,05 con celdas de 16 px (#132).
+     */
     fun sampleBilinear(src: IntArray, w: Int, h: Int, u: Float, v: Float): Int {
-        val uc = u.coerceIn(0f, 1f) * (w - 1)
-        val vc = v.coerceIn(0f, 1f) * (h - 1)
-        val x0 = uc.toInt().coerceIn(0, w - 1)
-        val y0 = vc.toInt().coerceIn(0, h - 1)
+        val uc = u.coerceIn(0f, 1f) * w - 0.5f
+        val vc = v.coerceIn(0f, 1f) * h - 0.5f
+        val x0 = floor(uc).toInt().coerceIn(0, w - 1)
+        val y0 = floor(vc).toInt().coerceIn(0, h - 1)
         val x1 = (x0 + 1).coerceAtMost(w - 1)
         val y1 = (y0 + 1).coerceAtMost(h - 1)
-        val fx = uc - x0
-        val fy = vc - y0
+        // Medio pixel por fuera a cada lado: ahi no hay vecino, se clava el del borde.
+        val fx = (uc - x0).coerceIn(0f, 1f)
+        val fy = (vc - y0).coerceIn(0f, 1f)
         val p00 = src[y0 * w + x0]; val p10 = src[y0 * w + x1]
         val p01 = src[y1 * w + x0]; val p11 = src[y1 * w + x1]
         return mixPixel(mixPixel(p00, p10, fx), mixPixel(p01, p11, fx), fy)
     }
 
+    /**
+     * Mezcla dos pixeles. REDONDEA en vez de truncar: truncando, un `t` de 0,9999999 (lo
+     * que deja la coma flotante al remuestrear un pixel sobre si mismo) devolvia 229 de un
+     * 230, y todo truncamiento tira hacia abajo, asi que el sesgo es siempre a oscurecer.
+     */
     private fun mixPixel(a: Int, b: Int, t: Float): Int {
         if (t <= 0f) return a
         if (t >= 1f) return b
@@ -137,10 +157,10 @@ object PerspectiveMath {
         val ra = (a shr 16) and 0xFF; val rb = (b shr 16) and 0xFF
         val ga = (a shr 8) and 0xFF; val gb = (b shr 8) and 0xFF
         val ba = a and 0xFF; val bb = b and 0xFF
-        val o = (ia + (ib - ia) * t).toInt()
-        val r = (ra + (rb - ra) * t).toInt()
-        val g = (ga + (gb - ga) * t).toInt()
-        val bl = (ba + (bb - ba) * t).toInt()
+        val o = (ia + (ib - ia) * t).roundToInt()
+        val r = (ra + (rb - ra) * t).roundToInt()
+        val g = (ga + (gb - ga) * t).roundToInt()
+        val bl = (ba + (bb - ba) * t).roundToInt()
         return (o shl 24) or (r shl 16) or (g shl 8) or bl
     }
 }
