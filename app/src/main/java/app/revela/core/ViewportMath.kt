@@ -44,6 +44,22 @@ object ViewportMath {
     fun fitShift(visibleH: Float, scale: Float): Float = (visibleH - visibleH * scale) / 2f
 
     /**
+     * Desplazamiento de la caja del encuadre dentro del visor para que se vea el trozo
+     * recortado y no otro (#129).
+     *
+     * La caja mide el lienzo entero ([frameSide]) y el visor solo el recorte, asi que
+     * la caja desborda; `Modifier.requiredSize` deja desbordar y CENTRA lo que sobra.
+     * Partiendo de ahi centrado, lo que falta es la diferencia hasta el recorte pedido,
+     * que es cero justo cuando el recorte ya esta centrado.
+     *
+     * Antes se sumaba `-cropStart * frameSide` sobre ese centrado, que es la cuenta de
+     * colocar la caja pegada al borde, no centrada: con un 1:1 de una foto 4:3 el editor
+     * ensenaba la imagen 375 px (el 12,5%) a la derecha de lo que acababa en el fichero.
+     */
+    fun cropOffset(frameSide: Float, cropStart: Float, cropSizeNorm: Float): Float =
+        frameSide * ((1f - cropSizeNorm) / 2f - cropStart)
+
+    /**
      * Toque sobre la caja de la foto -> coordenada normalizada de la IMAGEN completa.
      *
      * [boxW] y [boxH] son el tamano de la caja de la foto, que es el sistema de
