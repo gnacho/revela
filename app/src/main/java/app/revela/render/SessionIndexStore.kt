@@ -46,6 +46,18 @@ object SessionIndexStore {
         SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
             .sortedByDescending { it.lastOpenedAt }
 
+    /**
+     * Recupera la sesion de una foto sepa el llamante su id o no.
+     *
+     * Desde la biblioteca se toca una tarjeta y el id viene dado. Pero una foto tambien se
+     * abre desde el selector de la app, desde el boton de editar de otra aplicacion, o al
+     * recrearse la actividad despues de que el sistema mate el proceso, y en esos casos lo
+     * unico que hay es la URI. Como el id es el hash de la URI, con eso basta: por aqui
+     * pasan todas las entradas y todas encuentran lo que ya estaba guardado.
+     */
+    fun loadFor(dir: File, sessionId: String?, uri: String): Pair<EditStack, GeometryModel>? =
+        sessionId?.let { load(dir, it) } ?: load(dir, idFor(uri))
+
     fun load(dir: File, id: String): Pair<EditStack, GeometryModel>? = runCatching {
         val data = json.decodeFromString(SessionData.serializer(), sessionFile(dir, id).readText())
         Pair(EditStack.fromJson(data.editsJson), data.geometry)

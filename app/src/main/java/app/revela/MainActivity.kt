@@ -984,9 +984,16 @@ fun EditorScreen(
                 workingEdit = null
                 workingRemoval = null
                 overlayImage = null
-                val restored = loaded?.let { SessionStore.load(context, uri) }
+                // Cambiar de foto sin pasar por la biblioteca es cambiar de foto igual: la
+                // sesion de la nueva se busca por su URI, y sus capas ocultas con ella, que
+                // si no se quedarian aplicandose las de la foto que acabamos de dejar.
+                val restored = SessionIndexStore.loadFor(context.filesDir, null, uri.toString())
+                    ?: SessionStore.load(context, uri)
                 stack = restored?.first ?: EditStack()
                 geometry = restored?.second ?: GeometryModel()
+                hiddenLayers = HiddenLayers.load(
+                    context.filesDir, SessionIndexStore.idFor(uri.toString())
+                )
                 stackVersion++
             }
         }
@@ -1071,8 +1078,13 @@ fun EditorScreen(
         originalBitmap = loaded.toBitmap()
         sourceUri = target
         hiddenLayers = HiddenLayers.load(context.filesDir, SessionIndexStore.idFor(target.toString()))
-        val restored = initialSessionId?.let { SessionIndexStore.load(context.filesDir, it) }
-            ?: SessionStore.load(context, target)
+        // Por id si venimos de la biblioteca, y si no por la URI, que es lo unico que trae
+        // el selector, el boton de editar de otra app o una actividad recreada. SessionStore
+        // solo guarda la ULTIMA foto editada, asi que queda de ultimo recurso para las
+        // sesiones escritas antes de que existiera el indice.
+        val restored = SessionIndexStore.loadFor(
+            context.filesDir, initialSessionId, target.toString()
+        ) ?: SessionStore.load(context, target)
         stack = restored?.first ?: EditStack()
         geometry = restored?.second ?: GeometryModel()
         stackVersion++
