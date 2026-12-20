@@ -99,7 +99,7 @@ class NewToolsTest {
         stack.apply(Edit.Grain(0.4f))
         stack.apply(Edit.Glow(0.6f))
         stack.apply(Edit.LensBlur(0.5f))
-        stack.apply(Edit.DoubleExpo("screen", 0.8f))
+        stack.apply(Edit.DoubleExpo("screen", 0.8f, uri = "content://x"))
         stack.apply(Edit.TextOverlay("hola", 0xFFFF0000L, 0.2f, "top"))
         stack.apply(Edit.Frame(0xFF000000L, 0.1f))
 

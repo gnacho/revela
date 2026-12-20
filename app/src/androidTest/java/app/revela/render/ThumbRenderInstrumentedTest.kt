@@ -47,10 +47,10 @@ class ThumbRenderInstrumentedTest {
         val stack = EditStack(listOf(Edit.Bnw(filter = "neutral")))
 
         val conLaCapaOculta = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = setOf(Tool.BNW), quarterTurns = 0
+            base(), stack, stack.edits, hidden = setOf(Tool.BNW), overlay = null, quarterTurns = 0
         )
         val talCual = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = emptySet(), quarterTurns = 0
+            base(), stack, stack.edits, hidden = emptySet(), overlay = null, quarterTurns = 0
         )
 
         assertTrue(
@@ -68,16 +68,57 @@ class ThumbRenderInstrumentedTest {
         val stack = EditStack(listOf(Edit.Exposure(0.3f)))
 
         val a = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = emptySet(), quarterTurns = 0
+            base(), stack, stack.edits, hidden = emptySet(), overlay = null, quarterTurns = 0
         )
         val b = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = setOf(Tool.VIGNETTE), quarterTurns = 0
+            base(), stack, stack.edits, hidden = setOf(Tool.VIGNETTE), overlay = null, quarterTurns = 0
         )
 
         // Ocultar una herramienta que no esta en la pila no puede cambiar el render.
         assertEquals(
             a.asAndroidBitmap().getPixel(5, 5), b.asAndroidBitmap().getPixel(5, 5),
             "ocultar lo que no hay no toca ni un pixel"
+        )
+    }
+
+    @Test
+    fun la_tarjeta_ensena_la_segunda_foto_de_la_doble_exposicion() {
+        // La capa guardaba sus ajustes pero no la foto, asi que la tarjeta no podia
+        // ensenarla ni queriendo (#126).
+        val stack = EditStack(listOf(Edit.DoubleExpo(opacity = 1f, uri = "content://irrelevante")))
+        val azul = BaseImage(IntArray(60 * 40) { Color.rgb(20, 40, 220) }, 60, 40)
+
+        val conLaMezcla = ThumbRender.forEdits(
+            base(), stack, stack.edits, hidden = emptySet(), overlay = azul, quarterTurns = 0
+        )
+        val sinEspecificar = ThumbRender.forEdits(
+            base(), stack, stack.edits, hidden = emptySet(), overlay = null, quarterTurns = 0
+        )
+
+        val mezclado = conLaMezcla.asAndroidBitmap().getPixel(30, 20)
+        val solo = sinEspecificar.asAndroidBitmap().getPixel(30, 20)
+        assertTrue(
+            (mezclado and 0xFF) > (solo and 0xFF) + 40,
+            "a opacidad 1 la mezcla con una foto azul tiene que azulear la tarjeta"
+        )
+    }
+
+    @Test
+    fun una_capa_de_doble_exposicion_oculta_tampoco_sale_en_la_tarjeta() {
+        val stack = EditStack(listOf(Edit.DoubleExpo(opacity = 1f, uri = "content://irrelevante")))
+        val azul = BaseImage(IntArray(60 * 40) { Color.rgb(20, 40, 220) }, 60, 40)
+
+        val oculta = ThumbRender.forEdits(
+            base(), stack, stack.edits, hidden = setOf(Tool.DOUBLE_EXPO), overlay = azul,
+            quarterTurns = 0
+        )
+        val limpia = ThumbRender.forEdits(
+            base(), EditStack(), emptyList(), hidden = emptySet(), overlay = azul, quarterTurns = 0
+        )
+
+        assertEquals(
+            limpia.asAndroidBitmap().getPixel(30, 20), oculta.asAndroidBitmap().getPixel(30, 20),
+            "tener cargada la 2a foto no puede saltarse que la capa este oculta"
         )
     }
 }

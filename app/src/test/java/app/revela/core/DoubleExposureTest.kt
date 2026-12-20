@@ -98,7 +98,10 @@ class DoubleExposureTest {
     @Test
     fun `codec de doble exposicion conserva la transformacion`() {
         val stack = EditStack(listOf(
-            Edit.DoubleExpo(blend = "overlay", opacity = 0.7f, scale = 1.4f, rotationDeg = 15f, offsetX = 0.1f, offsetY = -0.2f)
+            Edit.DoubleExpo(
+                blend = "overlay", opacity = 0.7f, scale = 1.4f, rotationDeg = 15f,
+                offsetX = 0.1f, offsetY = -0.2f, uri = "content://x"
+            )
         ))
         val back = EditStack.fromJson(stack.toJson())
         val e = back.edits.single() as Edit.DoubleExpo
@@ -107,5 +110,52 @@ class DoubleExposureTest {
         assertEquals(15f, e.rotationDeg)
         assertEquals(0.1f, e.offsetX)
         assertEquals(-0.2f, e.offsetY)
+        assertEquals("content://x", e.uri)
+    }
+
+
+    // --- La capa se acuerda de su foto (#126) --------------------------------
+
+    @Test
+    fun `la capa guarda cual es la segunda foto`() {
+        val json = EditStack(
+            listOf(Edit.DoubleExpo(opacity = 0.8f, uri = "content://media/external/images/media/7"))
+        ).toJson()
+
+        val vuelta = EditStack.fromJson(json).edits.filterIsInstance<Edit.DoubleExpo>().single()
+
+        assertEquals("content://media/external/images/media/7", vuelta.uri)
+        assertEquals(0.8f, vuelta.opacity)
+    }
+
+    @Test
+    fun `una sesion guardada antes del arreglo se abre sin la capa muerta`() {
+        // Esto es literalmente lo que habia en disco: la capa sin con que hacerla.
+        val viejo = """{"edits":[{"type":"exposure","value":0.2},{"type":"doubleExpo","opacity":1.0}]}"""
+
+        val vuelta = EditStack.fromJson(viejo)
+
+        assertTrue(
+            vuelta.edits.none { it is Edit.DoubleExpo },
+            "una capa que no puede pintar nada no es una capa, es un vestigio"
+        )
+        assertEquals(1, vuelta.edits.size, "y el resto de la pila no se toca")
+    }
+
+    @Test
+    fun `la doble exposicion con su foto vuelve entera de disco`() {
+        val json = """{"edits":[{"type":"doubleExpo","opacity":1.0,"uri":"content://x"}]}"""
+
+        assertEquals(
+            "content://x",
+            EditStack.fromJson(json).edits.filterIsInstance<Edit.DoubleExpo>().single().uri
+        )
+    }
+
+    @Test
+    fun `la foto no cambia los ajustes de la capa`() {
+        val sin = Edit.DoubleExpo(blend = "screen", opacity = 0.3f, scale = 1.4f)
+
+        assertEquals(sin, sin.copy(uri = "content://x").copy(uri = null))
     }
 }

@@ -39,12 +39,18 @@ object ThumbRender {
         edits: List<Edit>,
         /** Capas ocultas. Sin default: la tarjeta de la biblioteca tiene que ensenar lo mismo que el editor. */
         hidden: Set<String>,
+        /**
+         * La segunda foto de la doble exposicion, si la capa la tiene cargada. Sin default
+         * por lo mismo que [hidden]: una tarjeta sin la mezcla no es esta foto (#126).
+         */
+        overlay: BaseImage?,
         quarterTurns: Int,
         maxSide: Int = 220
     ): ImageBitmap = renderEdits(
         preparedBase(base, quarterTurns, maxSide),
         app.revela.core.LayerList.visibleStack(stack, hidden),
-        app.revela.core.LayerList.visibleEdits(edits, hidden)
+        app.revela.core.LayerList.visibleEdits(edits, hidden),
+        overlay
     )
 
     private data class Prepared(val px: IntArray, val w: Int, val h: Int)
@@ -67,9 +73,17 @@ object ThumbRender {
         return Prepared(px, w, h)
     }
 
-    private fun renderEdits(prep: Prepared, stack: EditStack, edits: List<Edit>): ImageBitmap {
+    private fun renderEdits(
+        prep: Prepared,
+        stack: EditStack,
+        edits: List<Edit>,
+        overlay: BaseImage? = null
+    ): ImageBitmap {
         val copy = prep.px.copyOf()
-        FramePipeline.apply(copy, prep.w, prep.h, stack, edits)
+        FramePipeline.apply(
+            copy, prep.w, prep.h, stack, edits,
+            overlay = overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
+        )
         return Bitmap.createBitmap(copy, prep.w, prep.h, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
 }
