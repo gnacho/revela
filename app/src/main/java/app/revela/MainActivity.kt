@@ -923,6 +923,22 @@ fun EditorScreen(
         HiddenLayers.save(context.filesDir, id, hiddenLayers)
     }
 
+    /**
+     * Quitar TODAS las ediciones de la foto.
+     *
+     * Una sola, porque estaba escrita dos veces y las dos copias se separaron: a la del
+     * menu le faltaba limpiar las capas ocultas (#118) y ademas reemplazaba el objeto en
+     * vez de vaciarlo, con lo que el revert no se podia deshacer (#120).
+     */
+    fun revertAll() {
+        stack.reset(emptyList())
+        geometry = GeometryModel()
+        hiddenLayers = emptySet()
+        stackVersion++
+        persistSession()
+        persistHidden()
+    }
+
     /** Filtro B/N comprometido en la pila (o null si no hay). */
     fun currentBnwFilter(): String? = stack.edits.filterIsInstance<Edit.Bnw>().lastOrNull()?.filter
 
@@ -1175,6 +1191,21 @@ fun EditorScreen(
                 i += stride
             }
             histBins = bins
+        }
+    }
+
+    // Una capa oculta es siempre una capa que existe: ocultar no borra el edit, solo deja
+    // de pintarlo. Todo lo que quede fuera de la pila sobra, y dejarlo tiene consecuencias
+    // porque la clave es la herramienta y no esa capa concreta: deshacer, revertir o
+    // aplicar un estilo reemplazan la pila, y la siguiente capa de esa herramienta naceria
+    // oculta (#118). Mantener la invariante aqui, en vez de en cada sitio que toca la pila,
+    // es lo que hace que no haya una proxima puerta; y de paso repara lo ya escrito en
+    // disco por las versiones que tenian el fallo.
+    LaunchedEffect(stackVersion) {
+        val pruned = LayerList.prunedHidden(stack.edits, hiddenLayers)
+        if (pruned != hiddenLayers) {
+            hiddenLayers = pruned
+            persistHidden()
         }
     }
 
@@ -4215,10 +4246,7 @@ fun EditorScreen(
     if (showRevertConfirm) {
         RevertAllDialog(
             onConfirm = {
-                stack = EditStack()
-                geometry = GeometryModel()
-                stackVersion++
-                persistSession()
+                revertAll()
                 showRevertConfirm = false
             },
             onDismiss = { showRevertConfirm = false }
@@ -4232,7 +4260,9 @@ fun EditorScreen(
                     val cs = CustomStyle(
                         id = "c" + System.currentTimeMillis(),
                         name = name,
-                        editsJson = stack.toJson()
+                        // Lo que se ve: guardar un estilo es "que otras fotos queden como
+                        // esta", y una capa oculta esta fuera de esta (#119).
+                        editsJson = LayerList.visibleStack(stack, hiddenLayers).toJson()
                     )
                     customStyles = customStyles + cs
                     app.revela.render.CustomStylesStore.save(context, customStyles)
@@ -4359,14 +4389,7 @@ fun EditorScreen(
                     persistHidden()
                 }
             },
-            onRevert = {
-                stack.reset(emptyList())
-                geometry = GeometryModel()
-                hiddenLayers = emptySet()
-                stackVersion++
-                persistSession()
-                persistHidden()
-            },
+            onRevert = { revertAll() },
             onToggle = { row ->
                 hiddenLayers = if (row.hidden) hiddenLayers - row.toolId else hiddenLayers + row.toolId
                 stackVersion++
