@@ -49,13 +49,29 @@ object SessionIndexCodec {
     }
 
     /**
+     * El selector de fotos no da el nombre del fichero: devuelve el id de la fila con la
+     * extension pegada, "143.jpg" para `.../photopicker/media/143`. Medido igual por
+     * `GetContent` que por `PickVisualMedia`, asi que no es cosa del contrato.
+     *
+     * Se exige que el numero sea EXACTAMENTE el ultimo segmento del URI, y no cualquier
+     * nombre numerico: una foto que de verdad se llame `20261220.jpg` conserva su nombre.
+     */
+    fun isUriIdWithExtension(resolved: String, uri: String): Boolean {
+        val stem = resolved.substringBeforeLast('.')
+        if (stem == resolved || stem.isEmpty()) return false
+        return stem.all { it.isDigit() } && stem == displayNameFromUri(uri)
+    }
+
+    /**
      * Nombre que se ensena en la biblioteca, por orden de preferencia:
      * el que devuelve el proveedor, el ultimo segmento del URI si es legible, y si no
-     * la fecha de la edicion.
+     * la fecha de la foto.
      */
     fun displayName(resolved: String?, uri: String, fallbackDate: String): String {
         val provider = resolved?.trim().orEmpty()
-        if (provider.isNotEmpty() && !isOpaqueId(provider)) return clamp(provider)
+        if (provider.isNotEmpty() && !isOpaqueId(provider) && !isUriIdWithExtension(provider, uri)) {
+            return clamp(provider)
+        }
         val fromUri = displayNameFromUri(uri)
         if (!isOpaqueId(fromUri)) return clamp(fromUri)
         return clamp(fallbackDate.ifBlank { fromUri })
