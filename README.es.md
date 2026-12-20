@@ -104,6 +104,8 @@ Requisitos: Android 10 (API 29) o posterior.
 
 A partir de ahí, la aplicación te avisa cuando hay una versión nueva y puede instalarla ella misma (ver [Privacidad y actualizaciones](#privacidad-y-actualizaciones)).
 
+**Si ya tienes la 0.1.11 o anterior, la siguiente versión necesita un empujón.** Le ha cambiado el identificador de aplicación, porque el anterior invertido daba un dominio que es de otra persona, así que Android la ve como una aplicación distinta: se instala al lado de la que tienes y acabas con dos iconos iguales. Instala la nueva, comprueba que abre y luego desinstala la revela vieja. Tus fotos no se tocan, porque la aplicación nunca escribe en ellas, pero las sesiones de edición y los estilos guardados viven en el almacenamiento privado de la aplicación antigua y no viajan. Desde fuera no hay forma de evitarlo, y de que no vuelva a pasar se ocupa la [#96](https://github.com/gnacho/revela/issues/96).
+
 <details>
 <summary><strong>Compilarlo tú</strong></summary>
 

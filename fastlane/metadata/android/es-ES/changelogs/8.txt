@@ -1,0 +1,3 @@
+Esta versión lleva un identificador de aplicación nuevo, así que Android la instala al lado de la revela que ya tienes en vez de actualizarla. Instálala, comprueba que abre y desinstala la anterior. Tus fotos no se tocan. Las sesiones de edición y los estilos guardados se quedan en la aplicación antigua, y eso desde fuera no tiene arreglo.
+
+El identificador anterior invertido daba un dominio de otra persona, por eso ha cambiado.
