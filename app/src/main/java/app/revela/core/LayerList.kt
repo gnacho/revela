@@ -49,4 +49,18 @@ object LayerList {
      */
     fun visibleStack(stack: EditStack, hidden: Set<String>): EditStack =
         if (hidden.isEmpty()) stack else EditStack(visibleEdits(stack.edits, hidden), stack.masks)
+
+    /**
+     * Las capas ocultas que siguen teniendo capa.
+     *
+     * Ocultar no borra el edit, solo deja de pintarlo, asi que una capa oculta es SIEMPRE
+     * una capa que existe y cualquier id que no este en la pila sobra. Mantener eso es lo
+     * que evita que deshacer, revertir o aplicar un estilo dejen atras la ocultacion de la
+     * pila anterior y la siguiente capa de esa herramienta nazca oculta (#118).
+     */
+    fun prunedHidden(edits: List<Edit>, hidden: Set<String>): Set<String> {
+        if (hidden.isEmpty()) return hidden
+        val present = edits.mapTo(HashSet()) { it.toolId }
+        return if (hidden.all { it in present }) hidden else hidden.filterTo(HashSet()) { it in present }
+    }
 }

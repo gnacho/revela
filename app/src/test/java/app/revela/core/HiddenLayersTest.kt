@@ -152,4 +152,42 @@ class HiddenLayersTest {
             "sin nada oculto no hace falta copiar la pila"
         )
     }
+
+    @Test
+    fun prunedHiddenDropsLayersThatNoLongerExist() {
+        // Deshacer, revertir o aplicar un estilo cambian la pila por otra. La clave de la
+        // ocultacion es la herramienta, no esa capa, asi que lo que sobra no se queda
+        // quieto: se pega a la siguiente capa de la misma herramienta.
+        val pruned = LayerList.prunedHidden(
+            listOf(Edit.Exposure(0.5f)), setOf(Tool.EXPOSURE, Tool.LOOK)
+        )
+
+        assertEquals(setOf(Tool.EXPOSURE), pruned, "el look ya no esta en la pila")
+    }
+
+    @Test
+    fun prunedHiddenKeepsEverythingWhenEveryLayerIsStillThere() {
+        val hidden = setOf(Tool.EXPOSURE)
+        val edits = listOf(Edit.Exposure(0.5f), Edit.Vignette(0.3f))
+
+        assertSame(
+            hidden, LayerList.prunedHidden(edits, hidden),
+            "si no sobra nada no hace falta ni copiar el conjunto"
+        )
+    }
+
+    @Test
+    fun prunedHiddenOnAnEmptyStackHidesNothing() {
+        assertEquals(
+            emptySet(), LayerList.prunedHidden(emptyList(), setOf(Tool.LOOK)),
+            "sin ediciones no hay nada que ocultar"
+        )
+    }
+
+    @Test
+    fun prunedHiddenWithNothingHiddenIsNotAProblem() {
+        assertEquals(
+            emptySet(), LayerList.prunedHidden(listOf(Edit.Exposure(0.5f)), emptySet())
+        )
+    }
 }
