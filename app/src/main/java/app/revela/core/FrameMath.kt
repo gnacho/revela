@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** Rotacion por cuartos de 90 grados como remapeo de indices (barato, sin GPU). */
@@ -364,7 +365,9 @@ object FrameMath {
             unsharp(pixels, blurred, w, h, structure)
         }
         if (sharpening != 0f) {
-            val radius = 1
+            // Un filo mide lo mismo en la foto se mire al tamano que se mire, asi que el
+            // radio va con la imagen igual que el de la estructura de aqui arriba.
+            val radius = scaledToImage(w, h, 1f)
             val blurred = boxBlur(pixels, w, h, radius)
             unsharp(pixels, blurred, w, h, sharpening)
         }
@@ -849,9 +852,10 @@ object FrameMath {
     ) {
         if (strength <= 0f) return
         val amplitude = 60f
-        // El tamano es el lado del grumo en pixeles: el ruido se muestrea en una rejilla
-        // mas gruesa, que es lo que separa un grano fino de pelicula de uno de 400 ISO.
-        val block = grainBlock(size)
+        // El tamano es el lado del grumo: el ruido se muestrea en una rejilla mas gruesa,
+        // que es lo que separa un grano fino de pelicula de uno de 400 ISO. En pixeles de
+        // ESTA imagen, para que el grumo ocupe lo mismo en la pantalla y en el fichero.
+        val block = grainBlock(size, w, h)
         for (y in 0 until h) {
             for (x in 0 until w) {
                 val i = y * w + x
@@ -910,10 +914,43 @@ object FrameMath {
         }
     }
 
-    /** Lado del grumo de grano en pixeles para un tamano 0..1. */
-    fun grainBlock(size: Float): Int = 1 + (size.coerceIn(0f, 1f) * GRAIN_MAX_BLOCK).toInt()
+    /**
+     * Lado largo contra el que se miden los efectos que se cuentan en pixeles (#123, #124).
+     *
+     * El grano y el enfoque tienen un tamano propio: el grumo de una pelicula de 400 ISO,
+     * el ancho del filo que realza el enfoque. Escrito en pixeles pelados, ese tamano deja
+     * de significar lo mismo en cuanto cambia la resolucion, y la app renderiza la misma
+     * foto a tres tamanos: la vista previa a 1440 de lado largo como mucho, la miniatura de
+     * la biblioteca a 220 y el fichero hasta 4096. El mismo ajuste salia distinto en cada
+     * uno, asi que lo que se juzgaba en pantalla no era lo que se guardaba.
+     *
+     * La referencia es el tope de la vista previa porque el valor que el usuario eligio lo
+     * eligio mirandola. Medido ahi, el resto se deduce.
+     */
+    const val REFERENCE_SIDE = 1440f
 
-    /** Grumo maximo que puede pedir el tamano, en pixeles menos uno. */
+    /**
+     * Un tamano en pixeles medido sobre [REFERENCE_SIDE], llevado a la imagen que toque.
+     *
+     * El suelo de un pixel no es un detalle: por debajo de la referencia el tamano ideal
+     * baja de la unidad y no hay rejilla mas fina que el pixel, asi que una miniatura de 220
+     * sigue saliendo mas marcada de la cuenta. A ese tamano es inevitable, y una miniatura
+     * ni se exporta ni se juzga a tamano completo.
+     */
+    fun scaledToImage(w: Int, h: Int, atReference: Float): Int =
+        max(1, (atReference * max(w, h) / REFERENCE_SIDE).roundToInt())
+
+    /**
+     * Lado del grumo de grano en pixeles para un tamano 0..1 sobre una imagen de w x h.
+     *
+     * El salto por escalones es el de siempre, para que a la resolucion de referencia el
+     * grumo salga con el mismo numero de pixeles que antes de #123: lo que cambia no es lo
+     * que se ve en la vista previa, sino que el fichero por fin se le parezca.
+     */
+    fun grainBlock(size: Float, w: Int, h: Int): Int =
+        scaledToImage(w, h, (1 + (size.coerceIn(0f, 1f) * GRAIN_MAX_BLOCK).toInt()).toFloat())
+
+    /** Grumo maximo que puede pedir el tamano a la resolucion de referencia, menos uno. */
     const val GRAIN_MAX_BLOCK = 5f
 
     /** Hash entero determinista (x, y, canal) -> ruido -1..1 con semilla fija. */
