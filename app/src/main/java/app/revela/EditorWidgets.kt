@@ -3,10 +3,13 @@ package app.revela
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,11 +20,13 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.max
@@ -131,5 +136,41 @@ fun StyleChips(
                 modifier = Modifier.padding(horizontal = 3.dp)
             )
         }
+    }
+}
+
+/**
+ * Franjas de los bordes donde el gesto de retroceso del sistema no manda (#151).
+ *
+ * Crop, Perspectiva y Expand ponen sus tiradores en el borde mismo de la foto, que en una
+ * pantalla de 1080 px cae dentro de los 20dp que el sistema se reserva para el gesto de
+ * atras. Arrastrar el de la izquierda no movia nada: sacaba de la aplicacion. Medido con
+ * `dumpsys activity activities`, la actividad en primer plano despues del arrastre ya no
+ * era revela.
+ *
+ * Van seis trozos y no la caja entera a proposito: el sistema solo concede 200dp por lado y
+ * descarta el resto, y la foto mide mas que eso. Asi se cubren las esquinas y el centro de
+ * cada lado, que es donde estan los tiradores de las tres herramientas, y sobra presupuesto.
+ *
+ * Las cajas no llevan nada que escuche punteros, asi que los gestos siguen llegando al
+ * overlay que tienen debajo.
+ */
+@Composable
+fun BoxScope.EdgeGestureShield(
+    anchoBorde: Dp = 28.dp,
+    altoTrozo: Dp = 64.dp
+) {
+    val sitios = listOf(
+        Alignment.TopStart, Alignment.CenterStart, Alignment.BottomStart,
+        Alignment.TopEnd, Alignment.CenterEnd, Alignment.BottomEnd
+    )
+    sitios.forEach { sitio ->
+        Box(
+            modifier = Modifier
+                .align(sitio)
+                .width(anchoBorde)
+                .height(altoTrozo)
+                .systemGestureExclusion()
+        )
     }
 }
