@@ -126,6 +126,27 @@ object PreviewRender {
      * Un DNG sin previa usable no es lo mismo que un fichero roto, y merece que se diga
      * en vez de soltar el error generico de siempre.
      */
+    /**
+     * True cuando la foto no se abre porque la app ya no la alcanza: o el permiso de lectura
+     * ya no esta, o el fichero se ha ido. Se distingue de "no se decodifica" (un RAW sin previa,
+     * un JPEG roto) porque en ese caso senalar otra foto no arregla nada.
+     *
+     * Android no deja exportar los permisos de una URI, asi que esto es exactamente lo que pasa
+     * con las sesiones restauradas de una copia, o despues de un cambio de applicationId.
+     */
+    fun isUnreachable(resolver: ContentResolver, uri: Uri): Boolean = try {
+        resolver.openInputStream(uri).use { it == null }
+    } catch (e: SecurityException) {
+        android.util.Log.w("revela", "sin acceso a $uri (${e.javaClass.simpleName})")
+        true
+    } catch (e: java.io.FileNotFoundException) {
+        android.util.Log.w("revela", "ya no esta $uri (${e.javaClass.simpleName})")
+        true
+    } catch (e: Exception) {
+        android.util.Log.w("revela", "no se puede comprobar $uri (${e.javaClass.simpleName})")
+        false
+    }
+
     fun cannotOpenMessage(resolver: ContentResolver, uri: Uri): Int =
         if (RawPreview.isRaw(resolver, uri)) {
             app.revela.R.string.raw_no_preview

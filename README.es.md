@@ -52,6 +52,7 @@ Snapseed es el editor al que volvía siempre, y lleva años a medio gas: alguna 
 - **No destructivo por construcción**: el fichero original no se toca nunca. Cada foto guarda su sesión, así que abrirla una semana después te deja justo donde lo dejaste.
 - **Abre DNG** leyendo la previa incrustada, que es lo que hace que un raw de 50 MB se abra en lo que tarda un JPEG.
 - **Exporta** a JPEG o PNG en `Imágenes/revela`, arrastrando el EXIF y dejando la orientación ya aplicada.
+- **Copia de seguridad en un fichero tuyo**: desde Ajustes se exportan tus sesiones, miniaturas, estilos guardados y preferencias a un único zip, donde tú decidas dejarlo, y se vuelve a importar sin pisar nada de lo que ya tengas. Tus fotos no van dentro, que es por lo que ocupa tan poco. Android no deja que una aplicación se lleve el permiso para leer una foto al reinstalar, así que una sesión restaurada te pide señalar su foto una vez y luego sigue donde estaba.
 - **Inglés y español**, claro y oscuro y seguir al sistema, todo desde Ajustes.
 
 ## Capturas
@@ -104,7 +105,7 @@ Requisitos: Android 10 (API 29) o posterior.
 
 A partir de ahí, la aplicación te avisa cuando hay una versión nueva y puede instalarla ella misma (ver [Privacidad y actualizaciones](#privacidad-y-actualizaciones)).
 
-**Si ya tienes la 0.1.11 o anterior, la siguiente versión necesita un empujón.** Le ha cambiado el identificador de aplicación, porque el anterior invertido daba un dominio que es de otra persona, así que Android la ve como una aplicación distinta: se instala al lado de la que tienes y acabas con dos iconos iguales. Instala la nueva, comprueba que abre y luego desinstala la revela vieja. Tus fotos no se tocan, porque la aplicación nunca escribe en ellas, pero las sesiones de edición y los estilos guardados viven en el almacenamiento privado de la aplicación antigua y no viajan. Desde fuera no hay forma de evitarlo, y de que no vuelva a pasar se ocupa la [#96](https://github.com/gnacho/revela/issues/96).
+**Si ya tienes la 0.1.11 o anterior, la siguiente versión necesita un empujón.** Le ha cambiado el identificador de aplicación, porque el anterior invertido daba un dominio que es de otra persona, así que Android la ve como una aplicación distinta: se instala al lado de la que tienes y acabas con dos iconos iguales. Instala la nueva, comprueba que abre y luego desinstala la revela vieja. Tus fotos no se tocan, porque la aplicación nunca escribe en ellas, pero las sesiones de edición y los estilos guardados viven en el almacenamiento privado de la aplicación antigua y no viajan. Así que antes de desinstalar la antigua, entra en sus Ajustes y exporta una copia de seguridad: la aplicación nueva puede importarla y tu trabajo viaja contigo.
 
 <details>
 <summary><strong>Compilarlo tú</strong></summary>

@@ -29,3 +29,5 @@ It is a deliberate clone, written from scratch. None of Google's or Nik Software
 No analytics, no crash reporting, no advertising, no accounts. This build is compiled without the app's own updater, because F-Droid does the updating, and without it goes the INTERNET permission: it cannot reach the network at all.
 
 One thing does leave the phone, and it is the system doing it rather than the app. If you have Android's backup turned on, it copies four files to your Google Drive: your settings, your favourites, your hidden items and your saved looks, end-to-end encrypted with your device PIN. Photos, edit sessions and thumbnails are deliberately left out of it. You can turn it off for revela in Android's settings.
+
+If you would rather keep your own copy, Settings exports your sessions, saved looks and preferences into a single file, wherever you choose to put it, and imports it back without overwriting anything you already have. Your photos are never in it.

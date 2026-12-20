@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Sort
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material3.AlertDialog
@@ -105,7 +106,8 @@ fun HomeScreen(
     /** False en el sabor fdroid: la app no se actualiza sola y el menu no tiene nada que ofrecer. */
     updatesEnabled: Boolean,
     onCheckUpdates: () -> Unit,
-    onShowUpdate: () -> Unit
+    onShowUpdate: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val context = LocalContext.current
     // Igual que en el editor: los textos vienen de LocalResources para seguir al idioma vivo.
@@ -215,15 +217,26 @@ fun HomeScreen(
             }) {
                 Icon(Icons.Filled.AddPhotoAlternate, stringResource(R.string.open_photo), tint = Ui.icon)
             }
-            // "Buscar actualizaciones": pregunta a GitHub si no hay nada conocido y
-            // reabre el aviso cuando ya se sabe que hay una versión nueva. Es lo unico que
-            // cuelga de este menu, asi que en el sabor fdroid el menu entero desaparece.
-            if (updatesEnabled) Box {
+            Box {
                 IconButton(onClick = { updateMenuOpen = true }) {
                     Icon(Icons.Outlined.MoreVert, stringResource(R.string.menu), tint = Ui.icon)
                 }
                 DropdownMenu(expanded = updateMenuOpen, onDismissRequest = { updateMenuOpen = false }) {
+                    // Los ajustes tambien se abren desde aqui, no solo desde el editor. Es donde
+                    // esta la copia de seguridad, y restaurar una es justo lo que haces nada mas
+                    // instalar, cuando todavia no has abierto ninguna foto.
                     DropdownMenuItem(
+                        text = { Text(stringResource(R.string.settings), color = Ui.text, fontSize = 14.sp) },
+                        onClick = {
+                            updateMenuOpen = false
+                            onOpenSettings()
+                        },
+                        leadingIcon = { Icon(Icons.Outlined.Settings, null, tint = Ui.icon) }
+                    )
+                    // "Buscar actualizaciones": pregunta a GitHub si no hay nada conocido y
+                    // reabre el aviso cuando ya se sabe que hay una versión nueva. El sabor
+                    // fdroid no se actualiza solo, asi que alli esta fila no existe.
+                    if (updatesEnabled) DropdownMenuItem(
                         text = {
                             Column {
                                 Text(

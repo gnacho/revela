@@ -1,3 +1,3 @@
-Esta versión lleva un identificador de aplicación nuevo, así que Android la instala al lado de la revela que ya tienes en vez de actualizarla. Instálala, comprueba que abre y desinstala la anterior. Tus fotos no se tocan. Las sesiones de edición y los estilos guardados se quedan en la aplicación antigua, y eso desde fuera no tiene arreglo.
+Ajustes ya puede exportar todo lo que has hecho a un solo fichero: sesiones, miniaturas, estilos guardados y preferencias. Al importarlo nunca se pisa lo que ya tengas. Tus fotos no van dentro, así que ocupa poco.
 
-El identificador anterior invertido daba un dominio de otra persona, por eso ha cambiado.
+Esta versión lleva además un identificador de aplicación nuevo, así que Android la instala al lado de la revela que ya tienes en vez de actualizarla. Exporta primero una copia desde la antigua, instala esta, impórtala y desinstala la anterior.

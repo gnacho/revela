@@ -52,6 +52,7 @@ Snapseed is the editor I kept going back to, and it has been coasting for years:
 - **Non-destructive by construction**: the original file is never written to. Each photo keeps its session, so reopening it a week later lands exactly where you left off.
 - **Opens DNG** by reading the embedded preview, which is what makes a 50 MB raw file open in the time a JPEG does.
 - **Exports** to JPEG or PNG into `Pictures/revela`, carrying the EXIF over and baking the orientation in.
+- **Backup to a file you keep**: Settings exports your sessions, thumbnails, saved looks and preferences into a single zip, wherever you choose to put it, and imports it back without overwriting anything you already have. Your photos are never in it, which is why it stays small. Android does not let an app carry the permission to read a photo across a reinstall, so a restored session asks you to point at its photo once and then picks up where it was.
 - **English and Spanish**, light and dark and follow-the-system, all switchable in Settings.
 
 ## Screenshots
@@ -104,7 +105,7 @@ Requirements: Android 10 (API 29) or newer.
 
 From then on the app tells you when a newer release is out and can install it for you (see [Privacy and updates](#privacy-and-updates)).
 
-**If you already have 0.1.11 or older, the next release needs a hand.** Its application ID changed, because the old one reversed to a domain somebody else owns, so Android sees it as a different app: it installs beside the one you have and you end up with two identical icons. Install the new one, check it opens, then uninstall the old revela. Your photos are untouched, since the app never writes to them, but edit sessions and saved looks live in the old app's private storage and do not come across. There is no way around that from outside, and [#96](https://github.com/gnacho/revela/issues/96) is about making sure it cannot happen again.
+**If you already have 0.1.11 or older, the next release needs a hand.** Its application ID changed, because the old one reversed to a domain somebody else owns, so Android sees it as a different app: it installs beside the one you have and you end up with two identical icons. Install the new one, check it opens, then uninstall the old revela. Your photos are untouched, since the app never writes to them, but edit sessions and saved looks live in the old app's private storage and do not come across. So before you uninstall the old one, open its Settings and export a backup: the new app can import it and your work comes across.
 
 <details>
 <summary><strong>Build it yourself</strong></summary>

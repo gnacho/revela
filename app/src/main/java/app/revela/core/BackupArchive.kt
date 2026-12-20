@@ -1,0 +1,298 @@
+package app.revela.core
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/**
+ * Copia de seguridad del trabajo del usuario en un unico zip: sesiones de edicion con sus
+ * miniaturas, estilos guardados, favoritos, capas ocultas y ajustes.
+ *
+ * Lo que NO entra son las fotos. Las sesiones referencian imagenes por URI de MediaStore, asi
+ * que el zip pesa poco y no le sirve de nada a quien no tenga ya las fotos. Esa misma razon
+ * tiene su cara mala: restaurado en OTRO telefono, esas URI no resuelven y las sesiones quedan
+ * apuntando a fotos que ahi no existen. En el mismo telefono (reinstalar, o el cambio de
+ * applicationId de la issue #95) resuelven perfectamente, que es el caso que importa.
+ *
+ * Trabaja sobre File y streams, sin tocar Android, para poder probarlo en la JVM.
+ */
+object BackupArchive {
+
+    /** Version del formato del zip. Un numero mayor en el fichero significa que no sabemos leerlo. */
+    const val FORMAT = 1
+
+    const val MANIFEST = "revela_backup.json"
+
+    /** Tope de lo que aceptamos descomprimir, para que un zip hostil no llene el disco. */
+    const val MAX_TOTAL_BYTES = 200L * 1024 * 1024
+
+    /**
+     * Lista blanca de nombres sueltos. Al escribir solo estos y validar el resto contra las dos
+     * expresiones de abajo, una entrada tipo "../../algo" no tiene por donde colarse: no se
+     * normaliza ninguna ruta, simplemente no se reconoce y se ignora.
+     */
+    private val PLAIN_FILES = listOf(
+        "revela_settings.json",
+        "revela_favoritos.json",
+        "revela_estilos.json",
+        "revela_ocultas.json",
+        "revela_index.json",
+        "revela_session.json",
+    )
+
+    private val SESSION_ENTRY = Regex("^sessions/[0-9a-f]{1,32}\\.json$")
+    private val THUMB_ENTRY = Regex("^thumbs/[0-9a-f]{1,32}\\.png$")
+
+    @Serializable
+    data class Manifest(
+        val format: Int,
+        val app: String = "revela",
+        val createdAt: Long = 0L,
+        val appVersion: String = "",
+    )
+
+    /** Que hay dentro de un zip, o que se acaba de anadir al importarlo. */
+    data class Contents(
+        val sessions: Int = 0,
+        val looks: Int = 0,
+        val settings: Boolean = false,
+        val favourites: Boolean = false,
+        val hiddenLayers: Boolean = false,
+    ) {
+        val isEmpty: Boolean
+            get() = sessions == 0 && looks == 0 && !settings && !favourites && !hiddenLayers
+    }
+
+    sealed interface ImportResult {
+        /**
+         * Lo que entro y lo que se respeto. Importar nunca pisa lo que ya tienes: las sesiones
+         * se reconocen por id y los estilos por nombre, y los que chocan se cuentan en skipped.
+         */
+        data class Imported(
+            val added: Contents,
+            val skippedSessions: Int = 0,
+            val skippedLooks: Int = 0,
+        ) : ImportResult
+
+        /** No es un zip de revela, o esta roto. */
+        data object NotABackup : ImportResult
+
+        /** Lo hizo una version mas nueva de la aplicacion y no sabemos leerlo. */
+        data class TooNew(val format: Int) : ImportResult
+
+        /** Pasa del tope que aceptamos descomprimir. */
+        data object TooBig : ImportResult
+    }
+
+    private class TooBigException : Exception()
+
+    // encodeDefaults para que el manifiesto diga de que app es aunque el valor sea el de siempre:
+    // un fichero de copia que no se describe a si mismo no sirve de nada dentro de un ano.
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    // ---------------------------------------------------------------- export
+
+    fun export(
+        dir: File,
+        out: OutputStream,
+        now: Long = System.currentTimeMillis(),
+        appVersion: String = "",
+    ): Contents {
+        var sessions = 0
+        var looks = 0
+        var settings = false
+        var favourites = false
+        var hidden = false
+
+        ZipOutputStream(out.buffered()).use { zip ->
+            val manifest = Manifest(format = FORMAT, createdAt = now, appVersion = appVersion)
+            zip.writeFile(MANIFEST, json.encodeToString(Manifest.serializer(), manifest).toByteArray())
+
+            for (name in PLAIN_FILES) {
+                val f = File(dir, name)
+                if (!f.isFile) continue
+                zip.writeFile(name, f.readBytes())
+                when (name) {
+                    "revela_settings.json" -> settings = true
+                    "revela_favoritos.json" -> favourites = true
+                    "revela_ocultas.json" -> hidden = true
+                    "revela_estilos.json" ->
+                        looks = CustomStylesCodec.fromJson(f.readText()).size
+                }
+            }
+
+            // Solo lo que el indice reconoce: si hay basura suelta en sessions/ o thumbs/ de
+            // alguna version anterior, no tiene sentido arrastrarla a la copia.
+            val index = SessionIndexCodec.fromJson(File(dir, "revela_index.json").textOrEmpty())
+            for (entry in index) {
+                val session = File(File(dir, "sessions"), "${entry.id}.json")
+                if (!session.isFile) continue
+                zip.writeFile("sessions/${entry.id}.json", session.readBytes())
+                sessions++
+                val thumb = File(File(dir, "thumbs"), "${entry.id}.png")
+                if (thumb.isFile) zip.writeFile("thumbs/${entry.id}.png", thumb.readBytes())
+            }
+        }
+
+        return Contents(sessions, looks, settings, favourites, hidden)
+    }
+
+    // ---------------------------------------------------------------- import
+
+    fun import(dir: File, input: InputStream): ImportResult {
+        val read = runCatching { readWhitelisted(input) }
+        if (read.exceptionOrNull() is TooBigException) return ImportResult.TooBig
+        val files = read.getOrNull() ?: return ImportResult.NotABackup
+        val manifestBytes = files[MANIFEST] ?: return ImportResult.NotABackup
+        val manifest = runCatching {
+            json.decodeFromString(Manifest.serializer(), String(manifestBytes))
+        }.getOrNull() ?: return ImportResult.NotABackup
+        if (manifest.app != "revela") return ImportResult.NotABackup
+        if (manifest.format > FORMAT) return ImportResult.TooNew(manifest.format)
+
+        var looksAdded = 0
+        var looksSkipped = 0
+        files["revela_estilos.json"]?.let { bytes ->
+            val incoming = CustomStylesCodec.fromJson(String(bytes))
+            val mine = CustomStylesCodec.fromJson(File(dir, "revela_estilos.json").textOrEmpty())
+            val taken = mine.map { it.name.trim().lowercase() }.toMutableSet()
+            val merged = mine.toMutableList()
+            for (style in incoming) {
+                if (!taken.add(style.name.trim().lowercase())) {
+                    looksSkipped++
+                } else {
+                    merged += style
+                    looksAdded++
+                }
+            }
+            if (looksAdded > 0) {
+                File(dir, "revela_estilos.json").writeText(CustomStylesCodec.toJson(merged))
+            }
+        }
+
+        val sessionMerge = mergeSessions(dir, files)
+
+        // Preferencias: estas si se aplican tal cual. Restaurar una copia y que el idioma o la
+        // calidad de exportacion se queden en los de este telefono seria la sorpresa contraria.
+        var settings = false
+        var favourites = false
+        var hidden = false
+        files["revela_settings.json"]?.let { File(dir, "revela_settings.json").writeBytes(it); settings = true }
+        files["revela_favoritos.json"]?.let { File(dir, "revela_favoritos.json").writeBytes(it); favourites = true }
+        files["revela_ocultas.json"]?.let { File(dir, "revela_ocultas.json").writeBytes(it); hidden = true }
+
+        return ImportResult.Imported(
+            added = Contents(sessionMerge.added, looksAdded, settings, favourites, hidden),
+            skippedSessions = sessionMerge.skipped,
+            skippedLooks = looksSkipped,
+        )
+    }
+
+    private data class SessionMerge(val added: Int, val skipped: Int)
+
+    private fun mergeSessions(dir: File, files: Map<String, ByteArray>): SessionMerge {
+        val incomingIndex = files["revela_index.json"]
+            ?.let { SessionIndexCodec.fromJson(String(it)) }
+            ?: return SessionMerge(0, 0)
+
+        val indexFile = File(dir, "revela_index.json")
+        val mine = SessionIndexCodec.fromJson(indexFile.textOrEmpty())
+        val mineIds = mine.map { it.id }.toSet()
+        val known = mineIds.toMutableSet()
+        val merged = mine.toMutableList()
+        var added = 0
+        var skipped = 0
+
+        for (entry in incomingIndex) {
+            val body = files["sessions/${entry.id}.json"]
+            if (body == null) continue
+            if (!known.add(entry.id)) {
+                skipped++
+                continue
+            }
+            File(dir, "sessions").mkdirs()
+            File(File(dir, "sessions"), "${entry.id}.json").writeBytes(body)
+            files["thumbs/${entry.id}.png"]?.let {
+                File(dir, "thumbs").mkdirs()
+                File(File(dir, "thumbs"), "${entry.id}.png").writeBytes(it)
+            }
+            merged += entry
+            added++
+        }
+
+        if (added == 0) return SessionMerge(0, skipped)
+
+        // El mismo tope que la biblioteca: las mas viejas se caen, y sus ficheros con ellas.
+        val ordered = merged.sortedByDescending { it.lastOpenedAt }
+        val keep = ordered.take(SESSION_LIMIT)
+        for (dropped in ordered.drop(SESSION_LIMIT)) {
+            File(File(dir, "sessions"), "${dropped.id}.json").delete()
+            File(File(dir, "thumbs"), "${dropped.id}.png").delete()
+        }
+        indexFile.writeText(SessionIndexCodec.toJson(keep))
+        return SessionMerge(keep.count { it.id !in mineIds }, skipped)
+    }
+
+    /**
+     * Mismo tope que SessionIndexStore.MAX_SESSIONS. Vive aqui duplicado a proposito: este
+     * fichero no depende de la capa de render, y un test lo ata a la constante de verdad.
+     */
+    const val SESSION_LIMIT = 60
+
+    // ---------------------------------------------------------------- lectura
+
+    /** Lee el zip quedandose solo con los nombres que reconocemos, y parando si se pasa de tamano. */
+    private fun readWhitelisted(input: InputStream): Map<String, ByteArray> {
+        val out = HashMap<String, ByteArray>()
+        var total = 0L
+        ZipInputStream(input.buffered()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val name = entry.name
+                val wanted = name == MANIFEST ||
+                    name in PLAIN_FILES ||
+                    SESSION_ENTRY.matches(name) ||
+                    THUMB_ENTRY.matches(name)
+                if (!wanted || entry.isDirectory) {
+                    zip.closeEntry()
+                    continue
+                }
+                val bytes = zip.readBoundedBytes(MAX_TOTAL_BYTES - total)
+                total += bytes.size
+                out[name] = bytes
+                zip.closeEntry()
+            }
+        }
+        return out
+    }
+
+    private fun InputStream.readBoundedBytes(limit: Long): ByteArray {
+        if (limit <= 0) throw TooBigException()
+        val buffer = ByteArrayOutputStream()
+        val chunk = ByteArray(16 * 1024)
+        var left = limit
+        while (left > 0) {
+            val n = read(chunk, 0, minOf(chunk.size.toLong(), left).toInt())
+            if (n <= 0) break
+            buffer.write(chunk, 0, n)
+            left -= n
+        }
+        // Si se agoto el presupuesto justo y aun queda algo que leer, el zip se pasa del tope.
+        if (left == 0L && read() != -1) throw TooBigException()
+        return buffer.toByteArray()
+    }
+
+    private fun ZipOutputStream.writeFile(name: String, bytes: ByteArray) {
+        putNextEntry(ZipEntry(name))
+        write(bytes)
+        closeEntry()
+    }
+
+    private fun File.textOrEmpty(): String = if (isFile) readText() else ""
+}

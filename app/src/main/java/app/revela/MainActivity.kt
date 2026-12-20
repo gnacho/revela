@@ -1,5 +1,6 @@
 package app.revela
 
+import android.content.Intent
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -71,6 +72,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
@@ -344,6 +346,8 @@ class MainActivity : ComponentActivity() {
                     var showWelcome by remember {
                         mutableStateOf(!WelcomeStore.isSeen(context.filesDir))
                     }
+                    // Los ajustes de la biblioteca: los mismos del editor, abiertos desde HOME.
+                    var showHomeSettings by remember { mutableStateOf(false) }
 
                     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
 
@@ -384,7 +388,8 @@ class MainActivity : ComponentActivity() {
                                 updateState = updateState,
                                 updatesEnabled = updatesEnabled,
                                 onCheckUpdates = updateViewModel::checkNow,
-                                onShowUpdate = updateViewModel::showAnnouncement
+                                onShowUpdate = updateViewModel::showAnnouncement,
+                                onOpenSettings = { showHomeSettings = true }
                             )
                             else -> key(startUri) {
                             EditorScreen(
@@ -395,9 +400,37 @@ class MainActivity : ComponentActivity() {
                                     homeTick++
                                     screen = "home"
                                 },
-                                onChanged = { homeTick++ }
+                                onChanged = { homeTick++ },
+                                onRelinked = { uri ->
+                                    homeTick++
+                                    startSessionId =
+                                        app.revela.render.SessionIndexStore.idFor(uri.toString())
+                                    startUri = uri
+                                }
                             )
                             }
+                        }
+                        if (showHomeSettings) {
+                            SettingsDialog(
+                                settings = appSettings,
+                                onSave = { updated, systemDark ->
+                                    val langChanged = updated.language != appSettings.language
+                                    val themeChanged = updated.theme != appSettings.theme
+                                    appSettings = updated
+                                    app.revela.core.SettingsStore.save(context.filesDir, appSettings)
+                                    Ui.setDark(app.revela.core.ThemeMode.isDark(updated.theme, systemDark))
+                                    showHomeSettings = false
+                                    if (langChanged || themeChanged) recreate()
+                                },
+                                onDismiss = { showHomeSettings = false },
+                                // Restaurar una copia reescribe el indice, los estilos y los
+                                // ajustes a la vez: recrear es mas honesto que ir refrescando
+                                // estado suelto y confiar en no olvidarse de ninguno.
+                                onImported = {
+                                    showHomeSettings = false
+                                    recreate()
+                                },
+                            )
                         }
                         // Estilo compartido por otra app: se pregunta antes de meterlo, y
                         // se pregunta encima de la pantalla que haya, que puede ser la de
@@ -474,7 +507,9 @@ fun EditorScreen(
     initialSessionId: String? = null,
     stylesTick: Int = 0,
     onHome: () -> Unit = {},
-    onChanged: () -> Unit = {}
+    onChanged: () -> Unit = {},
+    /** La sesion abierta se ha mudado a otra foto: el editor hay que rehacerlo sobre ella. */
+    onRelinked: (Uri) -> Unit = {}
 ) {
     val context = LocalContext.current
     // Las cadenas se piden a LocalResources, no a context.getString: el Context de Compose
@@ -957,6 +992,38 @@ fun EditorScreen(
         }
     }
 
+    // Sesion guardada cuya foto ya no se alcanza: id de la sesion a la espera de que el
+    // usuario vuelva a senalar donde esta la foto.
+    var relinkSession by remember { mutableStateOf<String?>(null) }
+
+    val relinkPicker = rememberLauncherForActivityResult(OpenImageDocument()) { picked: Uri? ->
+        val sessionId = relinkSession
+        if (picked == null || sessionId == null) {
+            relinkSession = null
+            onHome()
+            return@rememberLauncherForActivityResult
+        }
+        // Esta vez si se pide permiso persistente, que es justo lo que faltaba.
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                picked, Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        scope.launch {
+            val name = withContext(Dispatchers.IO) {
+                queryDisplayName(context, picked)
+            }
+            withContext(Dispatchers.IO) {
+                SessionIndexStore.relocate(
+                    context.filesDir, sessionId, picked.toString(), resolvedName = name
+                )
+            }
+            relinkSession = null
+            onChanged()
+            onRelinked(picked)
+        }
+    }
+
     // Selector de la 2a imagen para doble exposicion
     val overlayPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -978,6 +1045,18 @@ fun EditorScreen(
         val loaded = PreviewRender.decode(context.contentResolver, target)
         if (loaded == null) {
             android.util.Log.w("revela", "no se pudo abrir $target")
+            // Una sesion guardada cuya foto ya no se alcanza no es un callejon sin salida: las
+            // ediciones siguen aqui, solo falta volver a senalar donde esta la foto. Pasa al
+            // restaurar una copia, porque Android no deja exportar los permisos de una URI.
+            val sessionId = initialSessionId
+            if (sessionId != null &&
+                withContext(Dispatchers.IO) {
+                    PreviewRender.isUnreachable(context.contentResolver, target)
+                }
+            ) {
+                relinkSession = sessionId
+                return@LaunchedEffect
+            }
             Toast.makeText(
                 context,
                 resources.getString(
@@ -4131,6 +4210,31 @@ fun EditorScreen(
         )
     }
 
+    // La foto de una sesion guardada ya no se alcanza. En vez de echar al usuario a la
+    // biblioteca con un aviso que se va solo, se le dice que ha pasado y se le ofrece
+    // senalar donde esta la foto: las ediciones no se han perdido.
+    if (relinkSession != null) {
+        AlertDialog(
+            onDismissRequest = {
+                relinkSession = null
+                onHome()
+            },
+            title = { Text(stringResource(R.string.relink_title)) },
+            text = { Text(stringResource(R.string.relink_body)) },
+            confirmButton = {
+                Button(onClick = { relinkPicker.launch("image/*") }) {
+                    Text(stringResource(R.string.relink_find))
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = {
+                    relinkSession = null
+                    onHome()
+                }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
     // Detalles de la imagen: dimensiones + EXIF basico de la foto original
     if (showImageDetails) {
         ImageDetailsDialog(uri = sourceUri, onDismiss = { showImageDetails = false })
@@ -4149,7 +4253,13 @@ fun EditorScreen(
                 showSettings = false
                 if (langChanged || themeChanged) (context as? android.app.Activity)?.recreate()
             },
-            onDismiss = { showSettings = false }
+            onDismiss = { showSettings = false },
+            // Restaurar una copia toca el indice de sesiones, los estilos y los ajustes a la vez.
+            // Recrear es mas honesto que ir refrescando estado suelto y esperar no olvidar nada.
+            onImported = {
+                showSettings = false
+                (context as? android.app.Activity)?.recreate()
+            },
         )
     }
 

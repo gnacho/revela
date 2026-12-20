@@ -501,4 +501,27 @@
     <string name="look_corrupt">The code is cut or altered. Copy it again, whole.</string>
     <string name="look_bad_stack">The code is read but carries no edits that can be applied.</string>
     <string name="look_imported">Look imported: %1$s</string>
+    <string name="backup">Backup</string>
+    <string name="backup_hint">Your edit sessions, saved looks and settings in one file. Not your photos: those are never copied, and sessions point at photos already on this phone, so restoring them somewhere else will not find them.</string>
+    <string name="backup_export">Export</string>
+    <string name="backup_import">Import</string>
+    <string name="backup_exported">Saved: %1$s and %2$s.</string>
+    <string name="backup_export_failed">The backup could not be written.</string>
+    <string name="backup_imported">Restored: %1$s and %2$s. Anything you already had was left alone.</string>
+    <string name="backup_import_nothing_new">Nothing new in there: you already have all of it.</string>
+    <string name="backup_import_restart">Closing this reloads the app so the restored work shows up.</string>
+    <string name="backup_not_a_backup">That file is not a revela backup.</string>
+    <string name="backup_too_new">That backup comes from a newer version of revela.</string>
+    <string name="backup_too_big">That file is too big to be a revela backup.</string>
+    <plurals name="backup_n_sessions">
+        <item quantity="one">%d session</item>
+        <item quantity="other">%d sessions</item>
+    </plurals>
+    <plurals name="backup_n_looks">
+        <item quantity="one">%d look</item>
+        <item quantity="other">%d looks</item>
+    </plurals>
+    <string name="relink_title">Where is this photo?</string>
+    <string name="relink_body">revela cannot reach the photo this session was made from. Android does not let an app carry the permission to read a photo across a backup or a reinstall, so it has to be granted again. Your edits are safe: point at the photo and the session picks up where it was.</string>
+    <string name="relink_find">Find the photo</string>
 </resources>
