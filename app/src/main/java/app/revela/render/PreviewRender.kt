@@ -213,8 +213,9 @@ object PreviewRender {
             frame, fw, fh, stack, edits, overlay = overlayFrame, masks = masks,
             window = app.revela.core.FrameWindow.of(geometry, fw, fh), face = face,
             // El giro ya esta horneado unas lineas mas arriba y las caras hablan del lienzo
-            // de antes, asi que el pase necesita saber cuanto se ha girado (#176).
-            quarterTurns = quarterTurns
+            // de antes, asi que el pase necesita saber cuanto se ha girado (#176) y cuanto se
+            // ha enderezado (#179), en ese mismo orden, que es el que se hornea aqui.
+            quarterTurns = quarterTurns, straightenDeg = geometry.straightenDeg
         )
         val (gFrame, gW, gH) = app.revela.core.GeometryPass.apply(frame, fw, fh, edits)
         val bmp = mutableBitmap(gFrame, gW, gH)

@@ -120,6 +120,89 @@ class StraightenBakeInstrumentedTest {
         return Pair(sx / tot / bmp.width, sy / tot / bmp.height)
     }
 
+    /** La misma foto plana con un disco oscuro en (fx, fy), para saber donde acaba un punto. */
+    private fun conMarca(w: Int, h: Int, fx: Float, fy: Float, name: String): Uri {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(gris)
+        val cx = (fx * w).toInt()
+        val cy = (fy * h).toInt()
+        val r = (0.05f * minOf(w, h)).toInt()
+        for (y in (cy - r).coerceAtLeast(0)..(cy + r).coerceAtMost(h - 1)) {
+            for (x in (cx - r).coerceAtLeast(0)..(cx + r).coerceAtMost(w - 1)) {
+                val dx = (x - cx).toFloat()
+                val dy = (y - cy).toFloat()
+                if (dx * dx + dy * dy <= r * r) bmp.setPixel(x, y, Color.rgb(20, 20, 20))
+            }
+        }
+        val f = File(context.cacheDir, name)
+        f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+        return Uri.fromFile(f)
+    }
+
+    /** Centro de masa de lo que se ha oscurecido, en fracciones del encuadre. */
+    private fun centroOscuro(bmp: Bitmap): Pair<Double, Double> {
+        val base = gris shr 16 and 0xFF
+        var sx = 0.0
+        var sy = 0.0
+        var tot = 0.0
+        var y = 0
+        while (y < bmp.height) {
+            var x = 0
+            while (x < bmp.width) {
+                val d = (base - (bmp.getPixel(x, y) shr 16 and 0xFF)).coerceAtLeast(0).toDouble()
+                sx += x * d
+                sy += y * d
+                tot += d
+                x += 2
+            }
+            y += 2
+        }
+        assertTrue(tot > 1.0, "no se ha oscurecido nada")
+        return Pair(sx / tot / bmp.width, sy / tot / bmp.height)
+    }
+
+    @Test
+    fun el_foco_del_retrato_cae_sobre_la_cara_con_la_foto_enderezada() = runBlocking {
+        // #179: el enderezado se hornea antes de los pases y ademas recorta al inscrito, asi
+        // que el pase recibia un lienzo girado y mas pequeno con una cara que hablaba del
+        // lienzo recto. Donde acaba la cara no se calcula aqui: se mide, poniendo un disco
+        // oscuro justo en ella y dejando que la misma tuberia lo hornee.
+        val w = 1600
+        val h = 1200
+        val faceX = 0.34f
+        val faceY = 0.62f
+        val plano = planoPng(w, h, "cara-plano.png")
+        val marcada = conMarca(w, h, faceX, faceY, "cara-marca.png")
+        val retrato = EditStack(
+            listOf(
+                Edit.Portrait(
+                    strength = 1f, spotlight = 1f, faceX = faceX, faceY = faceY,
+                    faceRadius = 0.16f, faceFound = true
+                )
+            )
+        )
+
+        for (grados in floatArrayOf(0f, 20f, -12f)) {
+            val g = GeometryModel(straightenDeg = grados)
+            // Donde ha ido a parar la cara, segun los pixeles.
+            val (dondeX, dondeY) = centroOscuro(exporta(marcada, EditStack(), g))
+            // Y donde ha caido el foco, en el fichero y en la pantalla.
+            val (focoFX, focoFY) = centroClaro(exporta(plano, retrato, g))
+            val (focoPX, focoPY) = centroClaro(previa(w, h, retrato, g))
+            assertTrue(
+                abs(focoFX - dondeX) < 0.03 && abs(focoFY - dondeY) < 0.03,
+                "a $grados grados la cara acaba en (${"%.3f".format(dondeX)}, ${"%.3f".format(dondeY)}) " +
+                    "y el foco del fichero en (${"%.3f".format(focoFX)}, ${"%.3f".format(focoFY)})"
+            )
+            assertTrue(
+                abs(focoPX - dondeX) < 0.03 && abs(focoPY - dondeY) < 0.03,
+                "a $grados grados la cara acaba en (${"%.3f".format(dondeX)}, ${"%.3f".format(dondeY)}) " +
+                    "y el foco de la pantalla en (${"%.3f".format(focoPX)}, ${"%.3f".format(focoPY)})"
+            )
+        }
+    }
+
     private fun esRojo(c: Int) = (c shr 16 and 0xFF) > 200 && (c shr 8 and 0xFF) < 80
 
     /** Grosor del borde rojo, medido en nueve puntos a lo largo del lado. */

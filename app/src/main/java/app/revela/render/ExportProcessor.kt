@@ -218,7 +218,11 @@ object ExportProcessor {
                 // midio sobre el base del editor, que ya venia con la orientacion EXIF
                 // aplicada, asi que contarla otra vez aqui la mandaria al lado contrario
                 // justo en las fotos de movil, que son las que traen EXIF (#176).
-                quarterTurns = geometry.quarterTurns
+                //
+                // El enderezado no tiene version del EXIF: es el de la geometria y ya esta
+                // horneado aqui tambien, recorte al rectangulo inscrito incluido (#179).
+                quarterTurns = geometry.quarterTurns,
+                straightenDeg = geometry.straightenDeg
             )
             // Pase geometrico (Expand/Perspective/HeadPose) sobre el frame compuesto;
             // puede cambiar el tamano del lienzo
