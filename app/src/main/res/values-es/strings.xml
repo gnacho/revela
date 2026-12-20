@@ -298,7 +298,7 @@
 
     <!-- Home: filtros y notas -->
     <string name="filter_all">Todas</string>
-    <string name="filter_looks">Con look</string>
+    <string name="filter_looks">Con estilo</string>
     <string name="filter_notes">Con nota</string>
     <string name="filter_empty">No hay ediciones con este filtro.</string>
     <string name="note_menu">Nota</string>
