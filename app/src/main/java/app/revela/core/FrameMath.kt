@@ -944,7 +944,7 @@ object FrameMath {
      * el ancho del filo que realza el enfoque. Escrito en pixeles pelados, ese tamano deja
      * de significar lo mismo en cuanto cambia la resolucion, y la app renderiza la misma
      * foto a tres tamanos: la vista previa a 1440 de lado largo como mucho, la miniatura de
-     * la biblioteca a 220 y el fichero hasta 4096. El mismo ajuste salia distinto en cada
+     * la biblioteca a 220 y el fichero al tamano de la foto (#160). El mismo ajuste salia distinto en cada
      * uno, asi que lo que se juzgaba en pantalla no era lo que se guardaba.
      *
      * La referencia es el tope de la vista previa porque el valor que el usuario eligio lo

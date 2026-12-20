@@ -256,9 +256,12 @@
     <string name="export_saved">Saved to Pictures/revela.</string>
     <string name="export_error">Error exporting: %1$s</string>
     <string name="share_image">Share image</string>
+    <string name="export_size">Size</string>
+    <string name="size_original">Original</string>
+    <string name="size_px">%1$d px</string>
     <string name="export_image">Export image</string>
     <string name="share_after_export">Share after export</string>
-    <string name="export_save_hint">Saved to Pictures/revela (max 4096 px per side).</string>
+    <string name="export_save_hint">Saved to Pictures/revela.</string>
     <string name="export">Export</string>
     <string name="customize_toolbar">Customize tool bar</string>
     <string name="customize_toolbar_short">Customize</string>

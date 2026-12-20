@@ -75,6 +75,9 @@ fun SettingsDialog(
 ) {
     var cfgPng by remember { mutableStateOf(settings.exportPng) }
     var cfgQuality by remember { mutableIntStateOf(settings.exportQuality) }
+    var cfgMaxSide by remember {
+        mutableIntStateOf(app.revela.core.ExportSize.sanitise(settings.exportMaxSide))
+    }
     var cfgLang by remember { mutableStateOf(settings.language) }
     var cfgTheme by remember { mutableStateOf(settings.theme) }
     val systemDark = isSystemInDarkTheme()
@@ -186,6 +189,21 @@ fun SettingsDialog(
                         valueRange = 60f..100f
                     )
                 }
+                Text(stringResource(R.string.export_size), fontSize = 13.sp)
+                // FlowRow y no Row: los cuatro chips no caben de una tirada en un movil
+                // normal y el ultimo se salia del dialogo sin que se viera (medido: "1080 px"
+                // quedaba fuera de la pantalla de 1080 px de ancho).
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    app.revela.core.ExportSize.OPTIONS.forEach { opcion ->
+                        FilterChip(
+                            selected = cfgMaxSide == opcion,
+                            onClick = { cfgMaxSide = opcion },
+                            label = { Text(exportSizeLabel(opcion)) }
+                        )
+                    }
+                }
                 Text(
                     stringResource(R.string.export_saved_hint),
                     fontSize = 12.sp,
@@ -261,6 +279,7 @@ fun SettingsDialog(
                     onSave(
                         settings.copy(
                             exportPng = cfgPng, exportQuality = cfgQuality,
+                            exportMaxSide = cfgMaxSide,
                             language = cfgLang, theme = cfgTheme
                         ),
                         systemDark

@@ -256,9 +256,12 @@
     <string name="export_saved">Guardado en Imágenes/revela.</string>
     <string name="export_error">Error al exportar: %1$s</string>
     <string name="share_image">Compartir imagen</string>
+    <string name="export_size">Tamaño</string>
+    <string name="size_original">Original</string>
+    <string name="size_px">%1$d px</string>
     <string name="export_image">Exportar imagen</string>
     <string name="share_after_export">Compartir tras exportar</string>
-    <string name="export_save_hint">Se guarda en Imágenes/revela (máx 4096 px de lado).</string>
+    <string name="export_save_hint">Se guarda en Imágenes/revela.</string>
     <string name="export">Exportar</string>
     <string name="customize_toolbar">Personalizar barra de herramientas</string>
     <string name="customize_toolbar_short">Personalizar</string>

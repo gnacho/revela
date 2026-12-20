@@ -22,6 +22,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.revela.render.ExportOptions
 
+/** Etiqueta de un tope de exportacion: "Original" o los pixeles del lado mayor (#160). */
+@Composable
+fun exportSizeLabel(maxSide: Int): String =
+    if (maxSide == app.revela.core.ExportSize.ORIGINAL) stringResource(R.string.size_original)
+    else stringResource(R.string.size_px, maxSide)
+
 /** Dialogo de exportacion: formato, calidad y compartir (#17). */
 @Composable
 fun ExportDialog(
@@ -32,6 +38,9 @@ fun ExportDialog(
     var png by remember { mutableStateOf(defaults.exportPng) }
     var quality by remember { mutableIntStateOf(defaults.exportQuality) }
     var share by remember { mutableStateOf(false) }
+    var maxSide by remember {
+        mutableIntStateOf(app.revela.core.ExportSize.sanitise(defaults.exportMaxSide))
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -50,6 +59,21 @@ fun ExportDialog(
                         valueRange = 60f..100f
                     )
                 }
+                Text(stringResource(R.string.export_size), fontSize = 13.sp)
+                // FlowRow y no Row: los cuatro chips no caben de una tirada en un movil
+                // normal y el ultimo se salia del dialogo sin que se viera (medido: "1080 px"
+                // quedaba fuera de la pantalla de 1080 px de ancho).
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    app.revela.core.ExportSize.OPTIONS.forEach { opcion ->
+                        FilterChip(
+                            selected = maxSide == opcion,
+                            onClick = { maxSide = opcion },
+                            label = { Text(exportSizeLabel(opcion)) }
+                        )
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = share, onCheckedChange = { share = it })
                     Text(stringResource(R.string.share_after_export), fontSize = 13.sp)
@@ -62,7 +86,7 @@ fun ExportDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onExport(ExportOptions(png = png, quality = quality), share) }) {
+            Button(onClick = { onExport(ExportOptions(png = png, quality = quality, maxSide = maxSide), share) }) {
                 Text(stringResource(R.string.export))
             }
         },

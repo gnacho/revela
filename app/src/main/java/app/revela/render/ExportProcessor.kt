@@ -17,6 +17,7 @@ import app.revela.core.EditStack
 import app.revela.core.FramePipeline
 import app.revela.core.GeometryMath
 import app.revela.core.GeometryModel
+import androidx.core.graphics.scale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,7 +25,9 @@ import kotlinx.coroutines.withContext
 data class ExportOptions(
     val png: Boolean = false,
     val quality: Int = 92,          // solo JPEG (60..100)
-    val maxSide: Int = 4096         // acota memoria; 0 = sin limite
+    // Lado mayor del fichero; 0 = el de la foto. Lo elige el usuario en el dialogo (#160).
+    // Antes valia 4096 fijo y nadie podia tocarlo, asi que una foto de 6000 px salia a 3000.
+    val maxSide: Int = app.revela.core.ExportSize.DEFAULT
 )
 
 object ExportProcessor {
@@ -33,7 +36,42 @@ object ExportProcessor {
      * Renderiza a resolucion completa y guarda en MediaStore (Carpeta Imagenes/revela).
      * Geometria (giro + enderezado + recorte) y color comparten la misma matematica que la preview.
      */
+    /**
+     * Exporta, y si la memoria no da para el tamano pedido, reintenta con la mitad de lado
+     * antes de rendirse (#160).
+     *
+     * El tope de 4096 px que habia antes existia justo para esto: el pase de marco tiene la
+     * foto entera en un `IntArray`, asi que 50 MP son 200 MB de un tiron. Pero cobrarselo a
+     * TODAS las exportaciones, recortando ademas a la potencia de dos de debajo, era pagar
+     * por adelantado un problema que casi nunca llega. Se intenta a tamano real y se baja
+     * solo si hace falta de verdad.
+     */
     suspend fun export(
+        context: Context,
+        sourceUri: Uri,
+        fullStack: EditStack,
+        geometry: GeometryModel,
+        options: ExportOptions,
+        hidden: Set<String>,
+        overlay: BaseImage? = null
+    ): Result<Uri> {
+        var ultimo: Throwable? = null
+        repeat(MAX_RENDER_ATTEMPTS) { intento ->
+            val r = exportOnce(
+                context, sourceUri, fullStack, geometry, options, hidden, overlay, intento
+            )
+            val fallo = r.exceptionOrNull()
+            if (fallo is OutOfMemoryError) {
+                ultimo = fallo
+                android.util.Log.w("revela", "export: sin memoria en el intento $intento, bajo el lado a la mitad")
+            } else {
+                return r
+            }
+        }
+        return Result.failure(ultimo ?: IllegalStateException("export agotado"))
+    }
+
+    private suspend fun exportOnce(
         context: Context,
         sourceUri: Uri,
         fullStack: EditStack,
@@ -44,7 +82,9 @@ object ExportProcessor {
          * estaba mirando, y quien exporta es quien sabe que hay oculto.
          */
         hidden: Set<String>,
-        overlay: BaseImage? = null
+        overlay: BaseImage?,
+        /** 0 es el tamano pedido; cada incremento parte el lado por dos. */
+        intento: Int
     ): Result<Uri> = withContext(Dispatchers.IO) {
         runCatching {
             val stack = app.revela.core.LayerList.visibleStack(fullStack, hidden)
@@ -72,7 +112,14 @@ object ExportProcessor {
             }
             android.util.Log.i("revela", "export: fuente ${bounds.outWidth}x${bounds.outHeight}")
             val srcMax = maxOf(bounds.outWidth, bounds.outHeight)
-            val sample = app.revela.core.SampleSize.forMaxSide(srcMax, options.maxSide)
+            // Por ENCIMA del techo, no por debajo: `inSampleSize` solo da potencias de dos
+            // y redondear a la de abajo era lo que tiraba los pixeles (#160). Lo que sobre
+            // se quita escalando, justo despues de decodificar.
+            // "Original" es un techo tambien: el de la propia foto. Asi el reintento por
+            // memoria tiene algo que partir por dos.
+            val pedido = if (options.maxSide > 0) options.maxSide else srcMax
+            val techo = maxOf(1, pedido shr intento)
+            val sample = app.revela.core.SampleSize.forAtLeast(srcMax, techo)
 
             // El EXIF se lee antes de decodificar para poder soltar los bytes del origen
             // en cuanto exista el bitmap.
@@ -94,9 +141,25 @@ object ExportProcessor {
             )
 
             // Si la memoria no da, se reintenta con la mitad de lado antes de rendirse.
-            val src = decodeWithFallback(bytes, sample)
+            val decodificada = decodeWithFallback(bytes, sample)
                 ?: error("no se pudo decodificar la imagen de origen")
-            android.util.Log.i("revela", "export: decodificada ${src.width}x${src.height} sample=$sample")
+            android.util.Log.i(
+                "revela",
+                "export: decodificada ${decodificada.width}x${decodificada.height} sample=$sample"
+            )
+            // Ajuste al techo EXACTO (#160). Si el reintento por memoria ya dejo el bitmap
+            // por debajo, aqui no se toca nada: encoger mas seria volver al problema.
+            val (destinoW, destinoH) = app.revela.core.ExportSize.fit(
+                decodificada.width, decodificada.height, techo
+            )
+            val src = if (destinoW != decodificada.width || destinoH != decodificada.height) {
+                decodificada.scale(destinoW, destinoH).also {
+                    if (it != decodificada) decodificada.recycle()
+                    android.util.Log.i("revela", "export: escalada al tope ${destinoW}x$destinoH")
+                }
+            } else {
+                decodificada
+            }
             bytes = ByteArray(0)   // el origen ya no hace falta: fuera de la cuenta de memoria
 
             // 2. Geometria: orientacion EXIF + rotacion total + enderezado + recorte.
@@ -276,6 +339,9 @@ object ExportProcessor {
     }
 
     private const val MAX_DECODE_ATTEMPTS = 4
+
+    /** Intentos de render completo: el tamano pedido y dos reducciones a la mitad. */
+    private const val MAX_RENDER_ATTEMPTS = 3
 
     /**
      * Copia metadatos basicos de la fuente. La orientacion de la salida es siempre NORMAL

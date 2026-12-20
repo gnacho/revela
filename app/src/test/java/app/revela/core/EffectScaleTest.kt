@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
  * Lo que se ve es lo que se guarda, tambien cuando el efecto tiene un tamano propio.
  *
  * La misma foto se renderiza a tres tamanos (miniatura 220, vista previa 1440, fichero
- * hasta 4096) y hay efectos que se miden en pixeles: el grumo del grano (#123) y el radio
+ * al tamano de la foto) y hay efectos que se miden en pixeles: el grumo del grano (#123) y el radio
  * del enfoque (#124). Medidos en pixeles pelados, el mismo ajuste salia distinto en cada
  * uno. Estas pruebas fijan que el tamano sea una fraccion de la foto.
  */
