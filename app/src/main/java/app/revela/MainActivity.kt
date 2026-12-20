@@ -706,7 +706,37 @@ fun EditorScreen(
 
     // Inicializa el estado de trabajo al entrar en cada herramienta geometrica
     LaunchedEffect(activeTool) {
+        /**
+         * Deja puesto el efecto de apertura de un filtro (#156, #157).
+         *
+         * Solo si no hay ya una capa suya en la pila: una edicion guardada se reabre tal y
+         * como se dejo, aunque fuera a cero. Y tiene que escribir en `workingEdit`, no solo
+         * calcularse en el panel, porque la vista previa se compone de la pila mas ESE
+         * edit: si no, el panel diria "Intensidad 50" sobre una foto sin tocar.
+         */
+        fun abrirCon(inicial: Edit) {
+            if (stack.edits.none { it.toolId == inicial.toolId }) workingEdit = inicial
+        }
         when (activeTool) {
+            EditorTool.PORTRAIT -> abrirCon(app.revela.core.OpeningLook.portrait())
+            EditorTool.NOIR -> abrirCon(app.revela.core.OpeningLook.noir())
+            EditorTool.HDR -> abrirCon(app.revela.core.OpeningLook.hdr())
+            EditorTool.GLOW -> abrirCon(app.revela.core.OpeningLook.glow())
+            EditorTool.GRAIN -> abrirCon(app.revela.core.OpeningLook.grain())
+            EditorTool.GRAINY_FILM -> abrirCon(app.revela.core.OpeningLook.grainyFilm())
+            EditorTool.DRAMA -> abrirCon(app.revela.core.OpeningLook.drama())
+            EditorTool.VINTAGE -> abrirCon(app.revela.core.OpeningLook.vintage())
+            EditorTool.RETROLUX -> abrirCon(app.revela.core.OpeningLook.retrolux())
+            EditorTool.GRUNGE -> abrirCon(app.revela.core.OpeningLook.grunge())
+            EditorTool.LENS_BLUR -> abrirCon(app.revela.core.OpeningLook.lensBlur())
+
+            // La vineta lleva su propio estado de trabajo, que es el que mira la vista previa.
+            EditorTool.VIGNETTE -> {
+                if (stack.edits.none { it.toolId == app.revela.core.Tool.VIGNETTE }) {
+                    workingVignette = app.revela.core.OpeningLook.vignette()
+                }
+            }
+
             EditorTool.PERSPECTIVE -> {
                 val existing = stack.edits.filterIsInstance<Edit.Perspective>().lastOrNull()
                 perspMode = existing?.mode ?: "free"
@@ -1005,8 +1035,18 @@ fun EditorScreen(
     fun resetTool(toolId: String) {
         stack.removeTool(toolId)
         stackVersion++
-        workingEdit = null
         workingRemoval = null
+        // Reiniciar devuelve la herramienta a como estaba al abrirla, no a un estado que el
+        // panel no sabe representar (#156): los filtros abren con el efecto puesto, asi que
+        // dejar `workingEdit` en nulo haria que el panel dijese "Intensidad 50" encima de
+        // una foto sin tocar. Quien quiera la foto limpia baja el deslizador a cero.
+        val apertura = app.revela.core.OpeningLook.forTool(toolId)
+        if (apertura is Edit.Vignette) {
+            workingVignette = apertura
+            workingEdit = null
+        } else {
+            workingEdit = apertura
+        }
         persistSession()
     }
 
@@ -2220,7 +2260,7 @@ fun EditorScreen(
                         EditorTool.VIGNETTE -> {
                             val curV = workingVignette
                                 ?: stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()
-                                ?: Edit.Vignette()
+                                ?: app.revela.core.OpeningLook.vignette()
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
@@ -2253,7 +2293,7 @@ fun EditorScreen(
                         EditorTool.LENS_BLUR -> {
                             val curL = (workingEdit as? Edit.LensBlur)
                                 ?: stack.edits.filterIsInstance<Edit.LensBlur>().firstOrNull()
-                                ?: Edit.LensBlur(radius = 0.35f, transition = 0.35f)
+                                ?: app.revela.core.OpeningLook.lensBlur()
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
@@ -2286,7 +2326,7 @@ fun EditorScreen(
                         EditorTool.VINTAGE -> {
                             val curV = (workingEdit as? Edit.Vintage)
                                 ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
-                                ?: Edit.Vintage()
+                                ?: app.revela.core.OpeningLook.vintage()
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
@@ -2608,7 +2648,7 @@ fun EditorScreen(
                                 ) {
                                     val currentV = workingVignette
                                         ?: stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()
-                                        ?: Edit.Vignette()
+                                        ?: app.revela.core.OpeningLook.vignette()
                                     ParamSlider(
                                         stringResource(R.string.outer_brightness),
                                         currentV.strength
@@ -2627,7 +2667,8 @@ fun EditorScreen(
                                         OutlinedButton(onClick = {
                                             stack.removeTool(Tool.VIGNETTE)
                                             stackVersion++
-                                            workingVignette = null
+                                            // Igual que el resto: vuelve a como abrio (#156).
+                                            workingVignette = app.revela.core.OpeningLook.vignette()
                                             persistSession()
                                         }) { Text(stringResource(R.string.remove)) }
                                         Button(onClick = {
@@ -3448,7 +3489,7 @@ fun EditorScreen(
                                 EditorTool.HDR -> {
                                     val cur = (workingEdit as? Edit.Hdr)
                                         ?: stack.edits.filterIsInstance<Edit.Hdr>().firstOrNull()
-                                        ?: Edit.Hdr()
+                                        ?: app.revela.core.OpeningLook.hdr()
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -3491,7 +3532,7 @@ fun EditorScreen(
                                 EditorTool.GRAIN -> {
                                     val cur = (workingEdit as? Edit.Grain)
                                         ?: stack.edits.filterIsInstance<Edit.Grain>().firstOrNull()
-                                        ?: Edit.Grain()
+                                        ?: app.revela.core.OpeningLook.grain()
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -3531,7 +3572,7 @@ fun EditorScreen(
                                 EditorTool.GLOW -> {
                                     val cur = (workingEdit as? Edit.Glow)
                                         ?: stack.edits.filterIsInstance<Edit.Glow>().firstOrNull()
-                                        ?: Edit.Glow()
+                                        ?: app.revela.core.OpeningLook.glow()
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -3571,7 +3612,7 @@ fun EditorScreen(
                                 EditorTool.LENS_BLUR -> {
                                     val cur = (workingEdit as? Edit.LensBlur)
                                         ?: stack.edits.filterIsInstance<Edit.LensBlur>().firstOrNull()
-                                        ?: Edit.LensBlur(radius = 0.35f, transition = 0.35f)
+                                        ?: app.revela.core.OpeningLook.lensBlur()
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -3623,14 +3664,14 @@ fun EditorScreen(
                                 EditorTool.DRAMA -> DramaPanel(
                                     cur = (workingEdit as? Edit.Drama)
                                         ?: stack.edits.filterIsInstance<Edit.Drama>().firstOrNull()
-                                        ?: Edit.Drama(),
+                                        ?: app.revela.core.OpeningLook.drama(),
                                     onEdit = { workingEdit = it },
                                     onReset = { resetTool(Tool.DRAMA) },
                                     onApply = {
                                         commitWorkingEdit(
                                             (workingEdit as? Edit.Drama)
                                                 ?: stack.edits.filterIsInstance<Edit.Drama>().firstOrNull()
-                                                ?: Edit.Drama()
+                                                ?: app.revela.core.OpeningLook.drama()
                                         )
                                         activeTool = null
                                     }
@@ -3639,14 +3680,14 @@ fun EditorScreen(
                                 EditorTool.VINTAGE -> VintagePanel(
                                     cur = (workingEdit as? Edit.Vintage)
                                         ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
-                                        ?: Edit.Vintage(),
+                                        ?: app.revela.core.OpeningLook.vintage(),
                                     onEdit = { workingEdit = it },
                                     onReset = { resetTool(Tool.VINTAGE) },
                                     onApply = {
                                         commitWorkingEdit(
                                             (workingEdit as? Edit.Vintage)
                                                 ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
-                                                ?: Edit.Vintage()
+                                                ?: app.revela.core.OpeningLook.vintage()
                                         )
                                         activeTool = null
                                     }
@@ -3655,14 +3696,14 @@ fun EditorScreen(
                                 EditorTool.GRAINY_FILM -> GrainyFilmPanel(
                                     cur = (workingEdit as? Edit.GrainyFilm)
                                         ?: stack.edits.filterIsInstance<Edit.GrainyFilm>().firstOrNull()
-                                        ?: Edit.GrainyFilm(),
+                                        ?: app.revela.core.OpeningLook.grainyFilm(),
                                     onEdit = { workingEdit = it },
                                     onReset = { resetTool(Tool.GRAINY_FILM) },
                                     onApply = {
                                         commitWorkingEdit(
                                             (workingEdit as? Edit.GrainyFilm)
                                                 ?: stack.edits.filterIsInstance<Edit.GrainyFilm>().firstOrNull()
-                                                ?: Edit.GrainyFilm()
+                                                ?: app.revela.core.OpeningLook.grainyFilm()
                                         )
                                         activeTool = null
                                     }
@@ -3671,14 +3712,14 @@ fun EditorScreen(
                                 EditorTool.RETROLUX -> RetroluxPanel(
                                     cur = (workingEdit as? Edit.Retrolux)
                                         ?: stack.edits.filterIsInstance<Edit.Retrolux>().firstOrNull()
-                                        ?: Edit.Retrolux(),
+                                        ?: app.revela.core.OpeningLook.retrolux(),
                                     onEdit = { workingEdit = it },
                                     onReset = { resetTool(Tool.RETROLUX) },
                                     onApply = {
                                         commitWorkingEdit(
                                             (workingEdit as? Edit.Retrolux)
                                                 ?: stack.edits.filterIsInstance<Edit.Retrolux>().firstOrNull()
-                                                ?: Edit.Retrolux()
+                                                ?: app.revela.core.OpeningLook.retrolux()
                                         )
                                         activeTool = null
                                     }
@@ -3687,14 +3728,14 @@ fun EditorScreen(
                                 EditorTool.GRUNGE -> GrungePanel(
                                     cur = (workingEdit as? Edit.Grunge)
                                         ?: stack.edits.filterIsInstance<Edit.Grunge>().firstOrNull()
-                                        ?: Edit.Grunge(),
+                                        ?: app.revela.core.OpeningLook.grunge(),
                                     onEdit = { workingEdit = it },
                                     onReset = { resetTool(Tool.GRUNGE) },
                                     onApply = {
                                         commitWorkingEdit(
                                             (workingEdit as? Edit.Grunge)
                                                 ?: stack.edits.filterIsInstance<Edit.Grunge>().firstOrNull()
-                                                ?: Edit.Grunge()
+                                                ?: app.revela.core.OpeningLook.grunge()
                                         )
                                         activeTool = null
                                     }
@@ -3703,14 +3744,14 @@ fun EditorScreen(
                                 EditorTool.NOIR -> NoirPanel(
                                     cur = (workingEdit as? Edit.Noir)
                                         ?: stack.edits.filterIsInstance<Edit.Noir>().firstOrNull()
-                                        ?: Edit.Noir(),
+                                        ?: app.revela.core.OpeningLook.noir(),
                                     onEdit = { workingEdit = it },
                                     onReset = { resetTool(Tool.NOIR) },
                                     onApply = {
                                         commitWorkingEdit(
                                             (workingEdit as? Edit.Noir)
                                                 ?: stack.edits.filterIsInstance<Edit.Noir>().firstOrNull()
-                                                ?: Edit.Noir()
+                                                ?: app.revela.core.OpeningLook.noir()
                                         )
                                         activeTool = null
                                     }
@@ -3719,7 +3760,7 @@ fun EditorScreen(
                                 EditorTool.PORTRAIT -> {
                                     val cur = (workingEdit as? Edit.Portrait)
                                         ?: stack.edits.filterIsInstance<Edit.Portrait>().firstOrNull()
-                                        ?: Edit.Portrait().withFace(detectedFace)
+                                        ?: app.revela.core.OpeningLook.portrait().withFace(detectedFace)
                                     PortraitPanel(
                                         cur = cur,
                                         onEdit = { workingEdit = it },
