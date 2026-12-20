@@ -2555,8 +2555,14 @@ fun EditorScreen(
                                         .background(Ui.panel)
                                         .padding(8.dp)
                                 ) {
+                                    // Con scroll y una sola linea: los cuatro chips piden mas
+                                    // ancho del que hay en 1080 px, y sin esto el ultimo se
+                                    // medía contra lo que sobraba y partía "Structure" en dos
+                                    // renglones (#148).
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.Center
                                     ) {
                                         SelParam.entries.forEach { p ->
@@ -2566,7 +2572,13 @@ fun EditorScreen(
                                                     selParam = p
                                                     dragValue = Float.NaN
                                                 },
-                                                label = { Text(stringResource(p.labelRes), fontSize = 12.sp) },
+                                                label = {
+                                                    Text(
+                                                        stringResource(p.labelRes),
+                                                        fontSize = 12.sp,
+                                                        maxLines = 1
+                                                    )
+                                                },
                                                 modifier = Modifier.padding(horizontal = 4.dp)
                                             )
                                         }
