@@ -2695,7 +2695,10 @@ fun EditorScreen(
                                     )
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.padding(vertical = 6.dp)
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState())
+                                            .padding(vertical = 6.dp)
                                     ) {
                                         listOf(
                                             "free" to R.string.free, "scale" to R.string.scale,
@@ -2718,7 +2721,7 @@ fun EditorScreen(
                                                         workingEdit = Edit.Perspective(perspCorners, id, perspFill)
                                                     }
                                                 },
-                                                label = { Text(stringResource(label)) }
+                                                label = { Text(stringResource(label), maxLines = 1) }
                                             )
                                         }
                                     }
@@ -2727,7 +2730,10 @@ fun EditorScreen(
                                     // lo que hay que recortar.
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.padding(bottom = 6.dp)
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState())
+                                            .padding(bottom = 6.dp)
                                     ) {
                                         listOf(
                                             "" to R.string.edge_fill,
@@ -2742,7 +2748,7 @@ fun EditorScreen(
                                                         ?.copy(fill = id)
                                                         ?: Edit.Perspective(perspCorners, perspMode, id)
                                                 },
-                                                label = { Text(stringResource(label), fontSize = 12.sp) }
+                                                label = { Text(stringResource(label), fontSize = 12.sp, maxLines = 1) }
                                             )
                                         }
                                     }
@@ -2863,11 +2869,16 @@ fun EditorScreen(
                                         onValueChange = { brushSize = it },
                                         valueRange = 0.02f..0.30f
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState())
+                                    ) {
                                         FilterChip(
                                             selected = maskInverted,
                                             onClick = { maskInverted = !maskInverted },
-                                            label = { Text(stringResource(R.string.mask_invert)) }
+                                            label = { Text(stringResource(R.string.mask_invert), maxLines = 1) }
                                         )
                                         OutlinedButton(
                                             onClick = {
@@ -2901,15 +2912,20 @@ fun EditorScreen(
                                         onValueChange = { brushAmount = it },
                                         valueRange = -1f..1f
                                     )
+                                    // Cuatro parametros no caben en 1080 px: "Dodge & burn"
+                                    // quedaba cortado contra el borde y era inalcanzable (#153).
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.padding(vertical = 4.dp)
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState())
+                                            .padding(vertical = 4.dp)
                                     ) {
                                         app.revela.core.BrushMath.PARAMS.forEach { (id, label) ->
                                             FilterChip(
                                                 selected = brushParam == id,
                                                 onClick = { brushParam = id },
-                                                label = { Text(stringResource(label)) }
+                                                label = { Text(stringResource(label), maxLines = 1) }
                                             )
                                         }
                                     }
