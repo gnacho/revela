@@ -67,6 +67,10 @@ object FramePipeline {
     ) {
         if (identity) return
 
+        // Un look es un identificador en la pila; sus capas de efecto se cuelan aqui, al
+        // pintar, y no en la pila del usuario (#159).
+        @Suppress("NAME_SHADOWING") val edits = LookExpansion.expand(edits)
+
         val colourRun = ArrayList<Edit>(4)
 
         fun flushColour() {
