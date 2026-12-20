@@ -288,11 +288,9 @@ object PortraitMath {
             if (t == 0 || !found) return this
             val anchoNuevo = if (t % 2 == 0) srcW else srcH
             val sep = if (anchoNuevo <= 0) eyeDistance else eyeDistance * srcW / anchoNuevo
-            val (nx, ny) = when (t) {
-                1 -> (1f - y) to x
-                2 -> (1f - x) to (1f - y)
-                else -> y to (1f - x)
-            }
+            // La misma cuenta que gira los puntos que coloca el dedo (#182): si fueran dos,
+            // la cara del detector y los puntos del usuario podrian acabar discrepando.
+            val (nx, ny) = PointTurn.fraction(x, y, t)
             return copy(x = nx, y = ny, eyeDistance = sep, turns = turns + t)
         }
 

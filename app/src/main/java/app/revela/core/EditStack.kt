@@ -565,6 +565,31 @@ class EditStack(
         return true
     }
 
+    /**
+     * Gira los puntos colocados [quarterTurns] cuartos, historial incluido (#182).
+     *
+     * Girar la foto no es una edicion, es cambiar el sistema de coordenadas en el que estan
+     * escritas TODAS las que hay, tambien las guardadas para deshacer: dejar las
+     * instantaneas en el marco de antes haria que el primer deshacer tras un giro devolviera
+     * los puntos al sitio equivocado. Por eso esto no apila un paso de deshacer; no hay nada
+     * que deshacer, y el propio giro se deshace girando al otro lado.
+     */
+    fun turnPoints(quarterTurns: Int) {
+        if (((quarterTurns % 4) + 4) % 4 == 0) return
+        fun gira(s: Snapshot) = Snapshot(
+            s.edits.map { PointTurn.edit(it, quarterTurns) },
+            s.masks.mapValues { (_, m) -> PointTurn.mask(m, quarterTurns) }
+        )
+        current = current.map { PointTurn.edit(it, quarterTurns) }
+        currentMasks = currentMasks.mapValues { (_, m) -> PointTurn.mask(m, quarterTurns) }
+        val undos = undoStack.map { gira(it) }
+        undoStack.clear()
+        undoStack.addAll(undos)
+        val redos = redoStack.map { gira(it) }
+        redoStack.clear()
+        redoStack.addAll(redos)
+    }
+
     fun undo(): Boolean {
         val previous = undoStack.removeLastOrNull() ?: return false
         redoStack.addLast(Snapshot(current, currentMasks))
