@@ -757,7 +757,11 @@ fun EditorScreen(
                 hpMouth = existing?.mouth
                 hpYawDeg = existing?.yawDeg ?: 0f
                 hpPitchDeg = existing?.pitchDeg ?: 0f
-                hpStep = 0
+                // Con los tres puntos ya puestos, el paso es el ultimo: si no, el panel
+                // pedia marcar el ojo izquierdo encima de una foto que ya estaba deformada,
+                // y el primer toque, el de quien iba a ARRASTRAR un punto, lo reasignaba
+                // (#163). El flujo de tres pasos se queda intacto para una capa sin puntos.
+                hpStep = if (hpLeft != null && hpRight != null && hpMouth != null) 3 else 0
                 workingEdit = existing
             }
             EditorTool.BRUSH -> {
@@ -4433,7 +4437,24 @@ fun EditorScreen(
                         strokeX.clear()
                         strokeY.clear()
                     }
-                    else -> {}
+                    // Confirmar es confirmar (#164). Antes esto era `else -> {}`, asi que el
+                    // tick de la barra se comia el trabajo de los catorce paneles que llevan
+                    // su propio boton Aplicar: se abria Noir, se pulsaba el tick y la foto
+                    // volvia a color con la pila vacia, sin avisar de nada.
+                    else -> {
+                        // Quitar una herramienta tambien se confirma: "Color" en Blanco y
+                        // negro no es un ajuste, es deshacer la conversion.
+                        // La vineta tiene su propia variable porque es la que mira el preview.
+                        val enCurso = if (activeTool == EditorTool.VIGNETTE) {
+                            workingVignette ?: workingEdit
+                        } else {
+                            workingEdit
+                        }
+                        if (app.revela.core.Confirm.applyTo(stack, workingRemoval, enCurso)) {
+                            stackVersion++
+                            persistSession()
+                        }
+                    }
                 }
                 workingAdj = null
                 workingGeometry = null
@@ -4441,6 +4462,8 @@ fun EditorScreen(
                 activePoint = -1
                 activeTool = null
                 workingEdit = null
+                workingVignette = null
+                workingRemoval = null
             }) { Icon(Icons.Outlined.Check, stringResource(R.string.done), tint = Ui.icon) }
         }
     }
