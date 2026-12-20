@@ -81,4 +81,22 @@ object ViewportMath {
         val fy = if (boxH > 0f) cropTop + y / boxH * cropHeightNorm else cropTop
         return Pair(fx.coerceIn(0f, 1f), fy.coerceIn(0f, 1f))
     }
+
+    /** Cuartos de vuelta que el bitmap que hay en pantalla todavia no lleva horneados. */
+    fun pendingTurns(wanted: Int, baked: Int): Int = (((wanted - baked) % 4) + 4) % 4
+
+    /**
+     * Forma de la caja del encuadre, medida sobre el bitmap que hay en pantalla.
+     *
+     * No se deduce de la foto base a proposito: Expand agranda el lienzo por los lados que
+     * pida el usuario, asi que la base y el lienzo dejan de tener la misma forma, y la foto
+     * salia estirada en el editor mientras el fichero salia bien (#143). El bitmap de la
+     * previa ya trae el Expand y el enderezado horneados; lo unico que puede faltarle son
+     * los cuartos de vuelta que el render aun no ha alcanzado, y esos transponen la caja.
+     */
+    fun canvasAspect(bitmapW: Int, bitmapH: Int, pendingTurns: Int): Float {
+        if (bitmapW <= 0 || bitmapH <= 0) return 1f
+        val a = bitmapW.toFloat() / bitmapH.toFloat()
+        return if (((pendingTurns % 4) + 4) % 4 % 2 == 1) 1f / a else a
+    }
 }

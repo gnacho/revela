@@ -240,4 +240,42 @@ class ViewportMathTest {
             )
         }
     }
+
+    // --- Forma del lienzo (#143) ---
+
+    @Test
+    fun el_lienzo_lo_mide_el_bitmap_y_no_la_foto_base() {
+        // Una foto 4:3 con el lienzo ampliado un 24% por arriba: el bitmap es 1200x1117 y
+        // esa es la forma que hay que dibujar. Deducirla de la base daba 1,333 y la foto
+        // salia estirada un 24% a lo ancho en el editor mientras el fichero salia bien.
+        assertEquals(1200f / 1117f, ViewportMath.canvasAspect(1200, 1117, 0), 1e-4f)
+        assertEquals(1200f / 900f, ViewportMath.canvasAspect(1200, 900, 0), 1e-4f)
+    }
+
+    @Test
+    fun un_cuarto_de_vuelta_sin_hornear_traspone_la_caja() {
+        // Dentro de Crop el giro todavia no ha llegado al render: el bitmap sigue siendo
+        // 4:3 y la caja tiene que pedirse 3:4 para que el giro del visor la encaje.
+        assertEquals(900f / 1200f, ViewportMath.canvasAspect(1200, 900, 1), 1e-4f)
+        assertEquals(900f / 1200f, ViewportMath.canvasAspect(1200, 900, 3), 1e-4f)
+        // Media vuelta no cambia la forma.
+        assertEquals(1200f / 900f, ViewportMath.canvasAspect(1200, 900, 2), 1e-4f)
+    }
+
+    @Test
+    fun los_cuartos_pendientes_son_los_que_al_bitmap_le_faltan() {
+        assertEquals(0, ViewportMath.pendingTurns(2, 2))
+        assertEquals(1, ViewportMath.pendingTurns(3, 2))
+        // Al pasar de 3 a 0 la cuenta da -3, que es un cuarto a la derecha, no tres.
+        assertEquals(1, ViewportMath.pendingTurns(0, 3))
+        assertEquals(3, ViewportMath.pendingTurns(0, 1))
+        // La original no lleva ninguno horneado: le faltan todos.
+        assertEquals(1, ViewportMath.pendingTurns(1, 0))
+    }
+
+    @Test
+    fun un_bitmap_sin_tamano_no_revienta_el_encaje() {
+        assertEquals(1f, ViewportMath.canvasAspect(0, 0, 0), 1e-4f)
+        assertEquals(1f, ViewportMath.canvasAspect(1200, 0, 1), 1e-4f)
+    }
 }

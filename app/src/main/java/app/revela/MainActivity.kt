@@ -27,6 +27,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -541,6 +543,9 @@ fun EditorScreen(
     // solo lo que falta: mientras se arrastra el enderezado el render va por detras, y sin
     // esta resta el giro se aplicaria dos veces (#140).
     var previewBakedDeg by remember { mutableFloatStateOf(0f) }
+    // Cuartos de vuelta que la previa YA lleva horneados. Separados de los grados porque
+    // son los que dicen si la caja de la foto va traspuesta (#143).
+    var previewBakedTurns by remember { mutableIntStateOf(0) }
     var stack by remember { mutableStateOf(EditStack()) }
     var stackVersion by remember { mutableIntStateOf(0) }
     var geometry by remember { mutableStateOf(GeometryModel()) }
@@ -1194,7 +1199,13 @@ fun EditorScreen(
     // asi que cambia los pixeles aunque la pila este vacia. El recorte solo cuando hay en la
     // pila alguna capa a la que le importe donde acaba la foto (#137): sin ellas, arrastrar el
     // recorte no cambia un solo pixel del render y rehacerlo en cada frame seria tirar trabajo.
-    val windowKey = geometry.straightenDeg.toString() +
+    // Cuartos de vuelta que hay que renderizar: dentro de Crop, los que el usuario acaba de
+    // pulsar aunque todavia no haya confirmado. El visor no puede simularlos girando el
+    // bitmap, porque el Expand se aplica DESPUES del giro: girando la imagen entera el
+    // relleno viajaba con la foto, y al confirmar saltaba al lado que le toca en el lienzo
+    // ya girado, cambiando de paso la forma del lienzo (#146).
+    val renderTurns = (cropWorking ?: geometry).quarterTurns
+    val windowKey = geometry.straightenDeg.toString() + "|t$renderTurns" +
         if (stack.edits.any { app.revela.core.FramePipeline.isWindowSensitive(it) }) {
             val g = geometry
             "|${g.cropLeft},${g.cropTop},${g.cropWidthNorm},${g.cropHeightNorm}"
@@ -1207,8 +1218,8 @@ fun EditorScreen(
         renderJob?.cancel()
         val snapshotEdits = effectiveEdits()
         val snapshotMasks = effectiveMasks()
-        val quarter = geometry.quarterTurns
-        val snapshotGeometry = geometry
+        val quarter = renderTurns
+        val snapshotGeometry = geometry.copy(quarterTurns = quarter)
         renderJob = scope.launch(Dispatchers.Default) {
             val bmp = PreviewRender.render(
                 b, stack, quarter, showOriginal, snapshotGeometry,
@@ -1216,6 +1227,7 @@ fun EditorScreen(
             )
             preview = bmp
             previewBakedDeg = snapshotGeometry.totalRotationDeg
+            previewBakedTurns = quarter
         }
     }
 
@@ -1513,9 +1525,13 @@ fun EditorScreen(
                 val inCrop = activeTool == EditorTool.CROP
                 val g = cropWorking ?: geometry
 
-                val baseAspect = b.width.toFloat() / b.height.toFloat()
-                val oddTurns = ((g.quarterTurns % 4) + 4) % 4 % 2 == 1
-                val frameAspect = if (oddTurns) 1f / baseAspect else baseAspect
+                // Cuartos de vuelta y forma del lienzo: los dos se miden contra el bitmap
+                // que hay en pantalla, no contra la foto base. Expand agranda el lienzo
+                // (#143) y el bitmap ya lo trae; la base no sabe nada de eso.
+                val bakedTurns = if (showOriginal) 0 else previewBakedTurns
+                val pendingTurns = app.revela.core.ViewportMath.pendingTurns(g.quarterTurns, bakedTurns)
+                val frameAspect =
+                    app.revela.core.ViewportMath.canvasAspect(bmp.width, bmp.height, pendingTurns)
 
                 val viewportAspect =
                     if (inCrop) frameAspect else frameAspect * g.cropWidthNorm / g.cropHeightNorm
@@ -1559,7 +1575,10 @@ fun EditorScreen(
                 // La caja de la imagen se mide en el aspecto del bitmap que hay dentro: la
                 // previa ya viene girada (su aspecto es el del encuadre), la original no, y
                 // para esa hay que pedir la caja traspuesta y dejar que el giro la encaje.
-                val oddTurnsImg = showOriginal && ((g.quarterTurns % 4) + 4) % 4 % 2 == 1
+                // Es el mismo criterio que `pendingDeg`, con los cuartos en vez de grados:
+                // la original no lleva ninguno horneado, y dentro de Crop puede haber uno
+                // sin confirmar que el render todavia no ha visto.
+                val oddTurnsImg = pendingTurns % 2 == 1
                 val imgWdp = if (oddTurnsImg) frameHdp else frameWdp
                 val imgHdp = if (oddTurnsImg) frameWdp else frameHdp
 
@@ -2951,9 +2970,22 @@ fun EditorScreen(
 
                                 EditorTool.CROP -> {
                                     val g0 = cropWorking ?: geometry
-                                    val baseAspect0 = base?.let { it.width.toFloat() / it.height.toFloat() } ?: 1f
-                                    val odd0 = ((g0.quarterTurns % 4) + 4) % 4 % 2 == 1
-                                    val frameAspect0 = if (odd0) 1f / baseAspect0 else baseAspect0
+                                    // El mismo lienzo que dibuja el visor: con un Expand
+                                    // aplicado, la foto base ya no tiene la forma del
+                                    // lienzo, y las proporciones fijas (1:1, 4:3) salian
+                                    // cortadas contra una caja equivocada (#143).
+                                    val frameAspect0 = preview?.let {
+                                        app.revela.core.ViewportMath.canvasAspect(
+                                            it.width, it.height,
+                                            app.revela.core.ViewportMath.pendingTurns(
+                                                g0.quarterTurns, previewBakedTurns
+                                            )
+                                        )
+                                    } ?: base?.let {
+                                        app.revela.core.ViewportMath.canvasAspect(
+                                            it.width, it.height, g0.quarterTurns
+                                        )
+                                    } ?: 1f
                                     LaunchedEffect(sourceUri, activeTool) {
                                         if (activeTool == EditorTool.CROP && workingGeometry == null &&
                                             g0.cropLeft <= 0f && g0.cropTop <= 0f &&
@@ -4178,17 +4210,17 @@ fun EditorScreen(
                 },
                 enabled = stack.canRedo
             ) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo), tint = Ui.icon) }
+            // El press se lee de la propia fuente de interaccion del boton, no de un
+            // `pointerInput` por fuera: el `clickable` que IconButton lleva dentro ve el
+            // evento antes que el modificador externo y lo consume, asi que
+            // `detectTapGestures` nunca llegaba a disparar y comparar con la original no
+            // hacia absolutamente nada (#145).
+            val compareInteraction = remember { MutableInteractionSource() }
+            val comparing by compareInteraction.collectIsPressedAsState()
+            LaunchedEffect(comparing) { showOriginal = comparing }
             IconButton(
                 onClick = {},
-                modifier = Modifier.pointerInput(sourceUri) {
-                    detectTapGestures(
-                        onPress = {
-                            showOriginal = true
-                            tryAwaitRelease()
-                            showOriginal = false
-                        }
-                    )
-                }
+                interactionSource = compareInteraction
             ) { Icon(Icons.Outlined.Visibility, stringResource(R.string.compare_original), tint = Ui.icon) }
             Box {
                 IconButton(
