@@ -1667,6 +1667,14 @@ fun EditorScreen(
                         )
                     }
 
+                    // Las tres herramientas que ponen tiradores contra el borde de la foto
+                    // le piden al sistema que no se quede con el gesto de atras (#151).
+                    if (toolNow == EditorTool.CROP || toolNow == EditorTool.PERSPECTIVE ||
+                        toolNow == EditorTool.EXPAND
+                    ) {
+                        EdgeGestureShield()
+                    }
+
                     // Gestos por herramienta
                     when (toolNow) {
                         EditorTool.SELECTIVE -> {
