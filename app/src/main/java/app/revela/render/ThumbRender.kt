@@ -22,7 +22,11 @@ object ThumbRender {
         quarterTurns: Int,
         maxSide: Int = 220
     ): Map<String, ImageBitmap> {
-        val baseImg = preparedBase(base, quarterTurns, maxSide)
+        // Una sola busqueda de cara para las dieciocho miniaturas: el look de Retrato lleva
+        // capa de Retrato, asi que al carrusel le hace falta siempre (#172). Medido en el
+        // emulador sobre una miniatura de 219x146: 8 ms, y la cara sale a 0,003 de la que da
+        // la foto entera, que en una miniatura de 220 px es menos de un pixel.
+        val baseImg = preparedBase(base, quarterTurns, maxSide, buscarCara = true)
         val out = mutableMapOf<String, ImageBitmap>()
         for (look in Look.entries) {
             val withoutLooks = edits.filterNot { it is Edit.Look }
@@ -46,20 +50,40 @@ object ThumbRender {
         overlay: BaseImage?,
         quarterTurns: Int,
         maxSide: Int = 220
-    ): ImageBitmap = renderEdits(
-        preparedBase(base, quarterTurns, maxSide),
-        app.revela.core.LayerList.visibleStack(stack, hidden),
-        app.revela.core.LayerList.visibleEdits(edits, hidden),
-        overlay
+    ): ImageBitmap {
+        val visibles = app.revela.core.LayerList.visibleEdits(edits, hidden)
+        return renderEdits(
+            // La tarjeta de la biblioteca ensena la foto de OTRA sesion, asi que la cara la
+            // busca ella: nadie se la puede pasar. Solo cuando la pila lleva un look con
+            // capa de Retrato, que es lo unico que la necesita (#172).
+            preparedBase(base, quarterTurns, maxSide, app.revela.core.LookExpansion.needsFace(visibles)),
+            app.revela.core.LayerList.visibleStack(stack, hidden),
+            visibles,
+            overlay
+        )
+    }
+
+    private data class Prepared(
+        val px: IntArray,
+        val w: Int,
+        val h: Int,
+        val face: app.revela.core.PortraitMath.Face?
     )
 
-    private data class Prepared(val px: IntArray, val w: Int, val h: Int)
-
-    private fun preparedBase(base: BaseImage, quarterTurns: Int, maxSide: Int): Prepared {
+    private fun preparedBase(
+        base: BaseImage,
+        quarterTurns: Int,
+        maxSide: Int,
+        buscarCara: Boolean
+    ): Prepared {
         val scale = min(1f, maxSide.toFloat() / maxOf(base.width, base.height))
         val tw = max(1, (base.width * scale).roundToInt())
         val th = max(1, (base.height * scale).roundToInt())
         val src = Bitmap.createScaledBitmap(base.toBitmap(), tw, th, true)
+        // La cara se busca en la base SIN girar, que es la misma convencion que usa la
+        // previa: asi la miniatura y el editor cuentan lo mismo. Que esa convencion no
+        // aguante un cuarto de vuelta es otro asunto, y es de la herramienta de Retrato.
+        val face = if (buscarCara) FaceFinder.find(src) else null
         var px = IntArray(tw * th)
         src.getPixels(px, 0, tw, 0, 0, tw, th)
         var w = tw
@@ -70,7 +94,7 @@ object ThumbRender {
             w = r.second
             h = r.third
         }
-        return Prepared(px, w, h)
+        return Prepared(px, w, h, face)
     }
 
     private fun renderEdits(
@@ -82,7 +106,8 @@ object ThumbRender {
         val copy = prep.px.copyOf()
         FramePipeline.apply(
             copy, prep.w, prep.h, stack, edits,
-            overlay = overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
+            overlay = overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) },
+            face = prep.face
         )
         return Bitmap.createBitmap(copy, prep.w, prep.h, Bitmap.Config.ARGB_8888).asImageBitmap()
     }

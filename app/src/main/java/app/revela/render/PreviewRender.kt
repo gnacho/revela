@@ -180,7 +180,10 @@ object PreviewRender {
         geometry: app.revela.core.GeometryModel,
         edits: List<Edit> = stack.edits,
         overlay: BaseImage? = null,
-        masks: Map<String, app.revela.core.LayerMask> = stack.masks
+        masks: Map<String, app.revela.core.LayerMask> = stack.masks,
+        // La cara de ESTA foto, para las capas de Retrato que traiga un look (#172). La
+        // busca el editor una sola vez y la pasa; null deja el ovalo de fabrica.
+        face: app.revela.core.PortraitMath.Face? = null
     ): Bitmap = withContext(Dispatchers.Default) {
         if (identity) return@withContext base.toBitmap()
         val t0 = android.os.SystemClock.elapsedRealtime()
@@ -208,7 +211,7 @@ object PreviewRender {
         } else null
         FramePipeline.apply(
             frame, fw, fh, stack, edits, overlay = overlayFrame, masks = masks,
-            window = app.revela.core.FrameWindow.of(geometry, fw, fh)
+            window = app.revela.core.FrameWindow.of(geometry, fw, fh), face = face
         )
         val (gFrame, gW, gH) = app.revela.core.GeometryPass.apply(frame, fw, fh, edits)
         val bmp = mutableBitmap(gFrame, gW, gH)
