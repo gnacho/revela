@@ -231,6 +231,18 @@ class ExportInstrumentedTest {
         return Uri.fromFile(file)
     }
 
+    // --- Enderezar no deja esquinas vacias (#135) -----------------------------
+
+    /** PNG de un color plano: cualquier pixel que no sea ese color es hueco del giro. */
+    private fun planoPng(w: Int, h: Int, name: String): Uri {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(Color.rgb(160, 160, 160))
+        val file = File(context.cacheDir, name)
+        file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+        return Uri.fromFile(file)
+    }
+
     /** Desviacion tipica de la luminosidad: cuanto contraste fino queda en el fichero. */
     private fun contraste(uri: Uri): Float {
         val bmp = context.contentResolver.openInputStream(uri)!!.use {
@@ -316,6 +328,40 @@ class ExportInstrumentedTest {
         assertTrue(
             (c and 0xFF) > 150 && ((c shr 16) and 0xFF) < 100,
             "la capa se mezcla igual, con la foto que tuviera cargada el editor"
+        )
+    }
+
+    @Test
+    fun enderezar_no_deja_esquinas_vacias_en_el_fichero() = runBlocking {
+        // En pantalla el enderezado es un rotationZ y el visor tapa los huecos, asi que
+        // esto solo se veia con la foto ya en disco: el fichero salia 1095x928 con las
+        // cuatro esquinas negras.
+        val src = planoPng(1200, 900, "enderezar-plano.png")
+
+        val uri = ExportProcessor.export(
+            context, src, EditStack(), GeometryModel(straightenDeg = 15f),
+            ExportOptions(png = true), hidden = emptySet()
+        ).getOrThrow()
+        exported += uri
+
+        val bmp = context.contentResolver.openInputStream(uri)!!.use {
+            BitmapFactory.decodeStream(it)
+        }!!
+        val esquinas = listOf(
+            bmp.getPixel(0, 0), bmp.getPixel(bmp.width - 1, 0),
+            bmp.getPixel(0, bmp.height - 1), bmp.getPixel(bmp.width - 1, bmp.height - 1)
+        )
+        esquinas.forEachIndexed { i, c ->
+            assertTrue(
+                (c shr 16 and 0xFF) > 120,
+                "esquina $i es hueco del giro: ${Integer.toHexString(c)}"
+            )
+        }
+        // Y sigue siendo 4:3, como la foto de partida.
+        val aspecto = bmp.width.toFloat() / bmp.height
+        assertTrue(
+            kotlin.math.abs(aspecto - 4f / 3f) < 0.02f,
+            "enderezar cambio la proporcion: ${bmp.width}x${bmp.height} (aspecto $aspecto)"
         )
     }
 }
