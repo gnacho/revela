@@ -704,6 +704,29 @@ fun EditorScreen(
     var hpPitchDeg by remember { mutableFloatStateOf(0f) }
     var hpStep by remember { mutableIntStateOf(0) }
 
+    /** Publica el estado de trabajo de Pose como edit en vivo. */
+    fun pushHeadPose() {
+        workingEdit = Edit.HeadPose(hpLeft, hpRight, hpMouth, hpYawDeg, hpPitchDeg)
+    }
+
+    /**
+     * Coloca los tres puntos de Pose de cabeza donde dice el detector (#162).
+     *
+     * Las dimensiones que se pasan son las de la foto de partida: de ellas solo se usa la
+     * PROPORCION, porque los puntos salen y entran en fracciones de cada eje. Con un recorte
+     * de por medio la siembra puede quedar algo desplazada, y por eso los puntos siguen
+     * siendo arrastrables y `Reiniciar puntos` devuelve el flujo manual de tres pasos.
+     */
+    fun sembrarCara(face: app.revela.core.PortraitMath.Face) {
+        val b = base ?: return
+        val p = app.revela.core.HeadPoseSeed.fromFace(face, b.width, b.height) ?: return
+        hpLeft = p.leftEye
+        hpRight = p.rightEye
+        hpMouth = p.mouth
+        hpStep = 3
+        pushHeadPose()
+    }
+
     // Inicializa el estado de trabajo al entrar en cada herramienta geometrica
     LaunchedEffect(activeTool) {
         /**
@@ -763,6 +786,10 @@ fun EditorScreen(
                 // (#163). El flujo de tres pasos se queda intacto para una capa sin puntos.
                 hpStep = if (hpLeft != null && hpRight != null && hpMouth != null) 3 else 0
                 workingEdit = existing
+                // Sin capa previa, los puntos los pone el detector si ya hay cara de una
+                // visita anterior a Retrato; si no, los pone el LaunchedEffect de la
+                // busqueda cuando termine (#162).
+                if (existing == null) detectedFace?.let { sembrarCara(it) }
             }
             EditorTool.BRUSH -> {
                 strokeX.clear()
@@ -857,11 +884,6 @@ fun EditorScreen(
             delay(400)
             flushThumb()
         }
-    }
-
-    /** Publica el estado de trabajo de Pose como edit en vivo. */
-    fun pushHeadPose() {
-        workingEdit = Edit.HeadPose(hpLeft, hpRight, hpMouth, hpYawDeg, hpPitchDeg)
     }
 
     /** Ajuste de trabajo para un parametro de Ajustar (WB conserva el campo no tocado). */
@@ -1218,10 +1240,13 @@ fun EditorScreen(
         stackVersion++
     }
 
-    // La cara se busca al abrir Retrato, no al abrir la foto: es trabajo que la mayoria
-    // de las sesiones no necesita, y el detector tarda decimas sobre una foto grande.
+    // La cara se busca al abrir Retrato o Pose de cabeza, no al abrir la foto: es trabajo
+    // que la mayoria de las sesiones no necesita, y el detector tarda decimas sobre una
+    // foto grande. Pose de cabeza entro en #162, donde la herramienta exigia marcar los dos
+    // ojos y la boca a mano teniendo el detector ya en la app.
     LaunchedEffect(base, activeTool) {
-        if (activeTool != EditorTool.PORTRAIT || base == null || detectedFace != null) {
+        val quiereCara = activeTool == EditorTool.PORTRAIT || activeTool == EditorTool.HEAD_POSE
+        if (!quiereCara || base == null || detectedFace != null) {
             return@LaunchedEffect
         }
         val b = base ?: return@LaunchedEffect
@@ -1237,6 +1262,11 @@ fun EditorScreen(
         // Si el usuario ya habia tocado un deslizador antes de que terminase la busqueda,
         // ese edit lleva la cara de apano: se le mete la de verdad en cuanto se sabe.
         (workingEdit as? Edit.Portrait)?.let { if (!it.faceFound) workingEdit = it.withFace(found) }
+        // La busqueda tarda, asi que el panel de Pose de cabeza ya esta abierto cuando
+        // termina: se siembra aqui, y solo si el usuario no ha marcado nada todavia (#162).
+        if (activeTool == EditorTool.HEAD_POSE && hpLeft == null && hpRight == null && hpMouth == null) {
+            sembrarCara(found)
+        }
     }
 
     // Clave del render geometrico. El enderezado va SIEMPRE: desde #140 la previa lo hornea,
