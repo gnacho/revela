@@ -36,6 +36,17 @@ object FramePipeline {
      * aplican fuera y cambian el tamano del lienzo, asi que una mascara del marco no
      * tendria donde encajar.
      */
+    /**
+     * Capas que dependen del ENCUADRE: tienen un centro o un tamano propio, asi que les
+     * importa que trozo del lienzo va a sobrevivir al recorte (#130, #137). Sirve para no
+     * rehacer la vista previa al mover el recorte cuando no hay ninguna en la pila.
+     */
+    fun isWindowSensitive(e: Edit): Boolean = when (e) {
+        is Edit.Vignette, is Edit.Vintage, is Edit.Retrolux, is Edit.LensBlur,
+        is Edit.Frame, is Edit.TextOverlay -> true
+        else -> false
+    }
+
     fun isMaskable(e: Edit): Boolean = when (e) {
         is Edit.Perspective, is Edit.Expand, is Edit.TextOverlay, is Edit.Frame, is Edit.HeadPose -> false
         else -> true
@@ -49,7 +60,10 @@ object FramePipeline {
         edits: List<Edit> = stack.edits,
         identity: Boolean = false,
         overlay: OverlayFrame? = null,
-        masks: Map<String, LayerMask> = stack.masks
+        masks: Map<String, LayerMask> = stack.masks,
+        // Trozo del lienzo que sobrevive al recorte; los pases con tamano o centro propio
+        // se miden contra el, no contra el lienzo entero (#130, #137). Null = el lienzo.
+        window: FrameWindow? = null
     ) {
         if (identity) return
 
@@ -118,13 +132,13 @@ object FramePipeline {
                 )
                 is Edit.Retrolux -> FrameMath.applyRetrolux(
                     pixels, w, h, e.strength, e.brightness, e.saturation,
-                    e.scratches, e.leaks, e.seed, e.style
+                    e.scratches, e.leaks, e.seed, e.style, window
                 )
                 is Edit.GrainyFilm ->
                     FrameMath.applyGrainyFilm(pixels, w, h, e.strength, e.grain, e.style)
                 is Edit.Vintage -> FrameMath.applyVintage(
                     pixels, w, h, e.strength, e.brightness, e.saturation,
-                    e.vignette, e.centerX, e.centerY, e.style
+                    e.vignette, e.centerX, e.centerY, e.style, window
                 )
                 is Edit.Hdr -> FrameMath.applyHdr(
                     pixels, w, h, e.strength, e.brightness, e.saturation, e.smoothing, e.style
@@ -134,11 +148,12 @@ object FramePipeline {
                 )
                 is Edit.LensBlur -> FrameMath.applyLensBlur(
                     pixels, w, h, e.strength, e.shape, e.centerX, e.centerY,
-                    e.radius, e.transition, e.angleDeg, e.vignette
+                    e.radius, e.transition, e.angleDeg, e.vignette, window
                 )
                 is Edit.Selective -> FrameMath.applySelective(pixels, w, h, e.points)
-                is Edit.Vignette ->
-                    FrameMath.applyVignette(pixels, w, h, e.strength, e.inner, e.centerX, e.centerY)
+                is Edit.Vignette -> FrameMath.applyVignette(
+                    pixels, w, h, e.strength, e.inner, e.centerX, e.centerY, window
+                )
                 is Edit.Grain -> FrameMath.applyGrain(pixels, w, h, e.strength, e.size, e.colour)
 
                 // Hay un edit de pincel por parametro (toolId = "brush:$param"), asi que la

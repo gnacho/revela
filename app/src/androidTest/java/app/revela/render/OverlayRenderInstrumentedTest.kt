@@ -30,7 +30,10 @@ class OverlayRenderInstrumentedTest {
 
     private fun render(vararg edits: Edit): Bitmap = runBlocking {
         val stack = EditStack().apply { edits.forEach { apply(it) } }
-        PreviewRender.render(base(), stack, quarterTurns = 0, identity = false)
+        PreviewRender.render(
+            base(), stack, quarterTurns = 0, identity = false,
+            geometry = app.revela.core.GeometryModel()
+        )
     }
 
     private fun pintados(bmp: Bitmap): Int {
@@ -77,7 +80,10 @@ class OverlayRenderInstrumentedTest {
         // El arreglo cambia COMO se reserva el bitmap, no lo que lleva dentro.
         val px = IntArray(4 * 4) { Color.rgb(it * 15, 40, 200) }
         val bmp = runBlocking {
-            PreviewRender.render(BaseImage(px, 4, 4), EditStack(), quarterTurns = 0, identity = false)
+            PreviewRender.render(
+                BaseImage(px, 4, 4), EditStack(), quarterTurns = 0, identity = false,
+                geometry = app.revela.core.GeometryModel()
+            )
         }
         for (y in 0 until 4) {
             for (x in 0 until 4) {

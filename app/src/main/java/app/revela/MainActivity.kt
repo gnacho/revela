@@ -1186,14 +1186,29 @@ fun EditorScreen(
         (workingEdit as? Edit.Portrait)?.let { if (!it.faceFound) workingEdit = it.withFace(found) }
     }
 
-    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImage, maskTarget, maskInverted, maskStrokes) {
+    // Clave del encuadre: mover el recorte o el enderezado cambia donde caen la vineta, el
+    // marco y el texto, asi que la previa tiene que rehacerse (#137). Solo cuando hay en la
+    // pila alguna capa a la que le importe: sin ellas, arrastrar el recorte no cambia un
+    // solo pixel del render y rehacerlo en cada frame del gesto seria tirar trabajo.
+    val windowKey = if (stack.edits.any { app.revela.core.FramePipeline.isWindowSensitive(it) }) {
+        val g = geometry
+        "${g.cropLeft},${g.cropTop},${g.cropWidthNorm},${g.cropHeightNorm},${g.straightenDeg}"
+    } else {
+        ""
+    }
+
+    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImage, maskTarget, maskInverted, maskStrokes, windowKey) {
         val b = base ?: return@LaunchedEffect
         renderJob?.cancel()
         val snapshotEdits = effectiveEdits()
         val snapshotMasks = effectiveMasks()
         val quarter = geometry.quarterTurns
+        val snapshotGeometry = geometry
         renderJob = scope.launch(Dispatchers.Default) {
-            val bmp = PreviewRender.render(b, stack, quarter, showOriginal, snapshotEdits, overlayImage, snapshotMasks)
+            val bmp = PreviewRender.render(
+                b, stack, quarter, showOriginal, snapshotGeometry,
+                snapshotEdits, overlayImage, snapshotMasks
+            )
             preview = bmp
         }
     }

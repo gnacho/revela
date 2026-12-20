@@ -236,7 +236,16 @@ object FrameMath {
         return a or (ri shl 16) or (gi shl 8) or bi
     }
 
-    /** Aplica vineta radial centrada en el marco (strength 0..1). */
+    /**
+     * Aplica vineta radial (strength 0..1): el centro donde lo dejo el usuario, la caida
+     * medida contra el encuadre.
+     *
+     * [window] trae los dos marcos de referencia (ver [FrameWindow]). Sin ella, el lienzo
+     * entero hace de los dos, que es lo que se hacia siempre. Medir la caida contra el
+     * lienzo con un recorte de por medio dejaba el encuadre sin vineta donde tocaba, y en la
+     * exportacion la medida ni siquiera coincidia con la de la pantalla: a 30 grados de
+     * enderezado, 36 en el fichero y 128 en pantalla, de 255 (#137).
+     */
     fun applyVignette(
         pixels: IntArray,
         w: Int,
@@ -244,15 +253,24 @@ object FrameMath {
         strength: Float,
         inner: Float = 0f,
         centerX: Float = 0.5f,
-        centerY: Float = 0.5f
+        centerY: Float = 0.5f,
+        window: FrameWindow? = null
     ) {
         if (strength == 0f && inner == 0f) return
-        val cx = centerX * w
-        val cy = centerY * h
+        val win = window ?: FrameWindow.whole(w, h)
+        // El centro va en coordenadas del LIENZO, que es como lo guarda el editor y como lo
+        // dibuja en pantalla: medirlo contra el encuadre lo movia respecto al dedo en cuanto
+        // habia un recorte. La caida si se mide contra el encuadre, mas abajo.
+        val cx = win.canvasX(centerX)
+        val cy = win.canvasY(centerY)
         // Con el centro movido las cuatro esquinas ya no equidistan: se normaliza contra
-        // la mas lejana para que d siga acabando en 1 y el borde del marco quede cubierto.
+        // la mas lejana para que d siga acabando en 1 y el borde del encuadre quede
+        // cubierto. Las esquinas que cuentan son las de la ventana, no las del lienzo:
+        // normalizar contra el lienzo entero con un recorte de por medio dejaba la caida
+        // a medio camino y el encuadre sin vineta donde tocaba.
         val maxD = sqrt(
-            max(cx, w - cx).let { it * it } + max(cy, h - cy).let { it * it }
+            max(cx - win.left, win.right - cx).let { it * it } +
+                max(cy - win.top, win.bottom - cy).let { it * it }
         )
         for (y in 0 until h) {
             for (x in 0 until w) {
@@ -425,7 +443,8 @@ object FrameMath {
         vignette: Float,
         centerX: Float,
         centerY: Float,
-        style: String
+        style: String,
+        window: FrameWindow? = null
     ) {
         if (strength <= 0f && brightness == 0f && saturation == 0f) return
         val sp = VintageStyle.spec(style)
@@ -437,7 +456,7 @@ object FrameMath {
         )
         ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
         applyToneCast(pixels, sp.shadows, sp.mids, sp.highs, sp.fade, t)
-        applyVignette(pixels, w, h, vignette.coerceIn(0f, 1f) * t, 0f, centerX, centerY)
+        applyVignette(pixels, w, h, vignette.coerceIn(0f, 1f) * t, 0f, centerX, centerY, window)
         applyGrain(pixels, w, h, VintageStyle.BASE_GRAIN * sp.grain * t)
     }
 
@@ -540,7 +559,8 @@ object FrameMath {
         scratches: Float,
         leaks: Float,
         seed: Int,
-        style: String
+        style: String,
+        window: FrameWindow? = null
     ) {
         if (strength <= 0f && brightness == 0f && saturation == 0f) return
         val sp = RetroluxStyle.spec(style)
@@ -553,7 +573,10 @@ object FrameMath {
         )
         ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
         applyToneCast(pixels, sp.shadows, sp.mids, sp.highs, sp.fade, t)
-        applyVignette(pixels, w, h, (RetroluxStyle.BASE_VIGNETTE * sp.vignette * t).coerceIn(0f, 1f), 0f, 0.5f, 0.5f)
+        applyVignette(
+            pixels, w, h, (RetroluxStyle.BASE_VIGNETTE * sp.vignette * t).coerceIn(0f, 1f),
+            0f, 0.5f, 0.5f, window
+        )
         applyGrain(pixels, w, h, (RetroluxStyle.BASE_GRAIN * sp.grain * t).coerceIn(0f, 1f))
         FilmDefects.applyScratches(pixels, w, h, scratches * t, seed)
         FilmDefects.applyLightLeak(pixels, w, h, leaks * t, seed, sp.leak)
@@ -1043,18 +1066,23 @@ object FrameMath {
         radius: Float = 0f,
         transition: Float = 1f,
         angleDeg: Float = 0f,
-        vignette: Float = 0f
+        vignette: Float = 0f,
+        window: FrameWindow? = null
     ) {
         if (strength <= 0f) {
-            if (vignette > 0f) applyVignette(pixels, w, h, vignette, 0f, centerX, centerY)
+            if (vignette > 0f) applyVignette(pixels, w, h, vignette, 0f, centerX, centerY, window)
             return
         }
-        val cx = centerX * (w - 1)
-        val cy = centerY * (h - 1)
-        // Como en la vineta: con el centro movido se normaliza contra la esquina mas
-        // lejana, para que la transicion acabe de cubrir el marco y no deje una banda.
+        // Igual que la vineta: el centro en coordenadas del lienzo, que es donde lo puso el
+        // dedo, y la transicion medida contra el encuadre.
+        val win = window ?: FrameWindow.whole(w, h)
+        val cx = win.canvasX(centerX)
+        val cy = win.canvasY(centerY)
+        // Con el centro movido se normaliza contra la esquina mas lejana del encuadre, para
+        // que la transicion acabe de cubrirlo y no deje una banda sin desenfocar.
         val maxDist = sqrt(
-            max(cx, w - 1 - cx).let { it * it } + max(cy, h - 1 - cy).let { it * it }
+            max(cx - win.left, win.right - cx).let { it * it } +
+                max(cy - win.top, win.bottom - cy).let { it * it }
         )
         if (maxDist <= 0f) return
         val rad = Math.toRadians(angleDeg.toDouble())
@@ -1094,7 +1122,7 @@ object FrameMath {
         }
         // La vineta del desenfoque va DESPUES: oscurecer antes y difuminar luego
         // emborronaria el propio oscurecido y el borde dejaria de verse limpio.
-        if (vignette > 0f) applyVignette(pixels, w, h, vignette, 0f, centerX, centerY)
+        if (vignette > 0f) applyVignette(pixels, w, h, vignette, 0f, centerX, centerY, window)
     }
 
     /**

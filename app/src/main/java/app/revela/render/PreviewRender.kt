@@ -173,6 +173,11 @@ object PreviewRender {
         stack: EditStack,
         quarterTurns: Int,
         identity: Boolean,
+        // SIN valor por defecto a proposito: quien renderiza tiene que decir con que
+        // encuadre, porque de eso dependen la vineta, el marco y el texto (#137). La
+        // previa NO hornea el recorte, asi que la ventana es lo unico que sabe que trozo
+        // del lienzo va a sobrevivir.
+        geometry: app.revela.core.GeometryModel,
         edits: List<Edit> = stack.edits,
         overlay: BaseImage? = null,
         masks: Map<String, app.revela.core.LayerMask> = stack.masks
@@ -183,10 +188,18 @@ object PreviewRender {
         val overlayFrame = if (edits.any { it is Edit.DoubleExpo }) {
             overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
         } else null
-        FramePipeline.apply(frame, fw, fh, stack, edits, overlay = overlayFrame, masks = masks)
+        FramePipeline.apply(
+            frame, fw, fh, stack, edits, overlay = overlayFrame, masks = masks,
+            window = app.revela.core.FrameWindow.of(geometry, fw, fh, straightenTrimmed = false)
+        )
         val (gFrame, gW, gH) = app.revela.core.GeometryPass.apply(frame, fw, fh, edits)
         val bmp = mutableBitmap(gFrame, gW, gH)
-        TextCompositor.apply(bmp, edits)
+        // El pase geometrico puede haber cambiado el lienzo (Expand), asi que la ventana
+        // se vuelve a medir sobre el que de verdad llega al marco y al texto.
+        TextCompositor.apply(
+            bmp, edits,
+            app.revela.core.FrameWindow.of(geometry, gW, gH, straightenTrimmed = false)
+        )
         android.util.Log.i(
             "revela",
             "perf render=${android.os.SystemClock.elapsedRealtime() - t0}ms ${fw}x$fh"

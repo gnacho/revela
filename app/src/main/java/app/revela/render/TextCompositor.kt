@@ -7,8 +7,10 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.core.graphics.withClip
 import app.revela.core.Edit
 import app.revela.core.FrameStyle
+import app.revela.core.FrameWindow
 import app.revela.core.TextFont
 import kotlin.math.min
 
@@ -19,12 +21,29 @@ import kotlin.math.min
  */
 object TextCompositor {
 
-    fun apply(bitmap: Bitmap, edits: List<Edit>) {
+    /**
+     * [window] es el trozo del lienzo que sobrevive al recorte. El marco y el texto se
+     * componen DENTRO de el, no sobre el lienzo entero: un marco del 10% con un recorte
+     * 1:1 salia en el fichero con 228 px de borde arriba, 229 abajo y nada a los lados,
+     * porque lo de los lados se iba con el recorte (#130). Sin ventana, el lienzo entero,
+     * que es lo que se hacia siempre.
+     */
+    fun apply(bitmap: Bitmap, edits: List<Edit>, window: FrameWindow? = null) {
+        if (edits.none { it is Edit.TextOverlay || it is Edit.Frame }) return
+        val win = window ?: FrameWindow.whole(bitmap.width, bitmap.height)
+        val canvas = Canvas(bitmap)
         for (e in edits) {
-            when (e) {
-                is Edit.TextOverlay -> drawText(bitmap, e)
-                is Edit.Frame -> drawFrame(bitmap, e)
-                else -> {}
+            // Recortar ademas de trasladar: una firma colocada al borde del encuadre no
+            // debe pintarse en la parte del lienzo que el recorte se va a llevar.
+            canvas.withClip(
+                win.left.toFloat(), win.top.toFloat(), win.right.toFloat(), win.bottom.toFloat()
+            ) {
+                translate(win.left.toFloat(), win.top.toFloat())
+                when (e) {
+                    is Edit.TextOverlay -> drawText(this, win.width, win.height, e)
+                    is Edit.Frame -> drawFrame(this, win.width, win.height, e)
+                    else -> {}
+                }
             }
         }
     }
@@ -47,10 +66,8 @@ object TextCompositor {
         else -> Typeface.DEFAULT
     }
 
-    private fun drawText(bitmap: Bitmap, e: Edit.TextOverlay) {
+    private fun drawText(canvas: Canvas, w: Int, h: Int, e: Edit.TextOverlay) {
         if (e.content.isEmpty()) return
-        val w = bitmap.width
-        val h = bitmap.height
         val opacity = e.opacity.coerceIn(0f, 1f)
         if (opacity <= 0f) return
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -74,7 +91,6 @@ object TextCompositor {
                 else -> h / 2f - (fm.ascent + fm.descent) / 2f
             }
         }
-        val canvas = Canvas(bitmap)
         val save = canvas.save()
         if (e.rotationDeg != 0f) {
             // El giro es alrededor del propio texto, no del centro de la foto: si no,
@@ -82,7 +98,7 @@ object TextCompositor {
             canvas.rotate(e.rotationDeg, x, baseline - paint.textSize * 0.35f)
         }
         if (e.inverted) {
-            drawInverted(canvas, bitmap, e, paint, x, baseline, opacity)
+            drawInverted(canvas, w, h, e, paint, x, baseline, opacity)
         } else {
             if (e.outlinePct > 0f) {
                 val stroke = Paint(paint).apply {
@@ -106,21 +122,20 @@ object TextCompositor {
      */
     private fun drawInverted(
         canvas: Canvas,
-        bitmap: Bitmap,
+        w: Int,
+        h: Int,
         e: Edit.TextOverlay,
         paint: Paint,
         x: Float,
         baseline: Float,
         opacity: Float
     ) {
-        val layer = canvas.saveLayer(
-            0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), null
-        )
+        val layer = canvas.saveLayer(0f, 0f, w.toFloat(), h.toFloat(), null)
         val veil = Paint().apply {
             color = e.colorInt.toInt()
             alpha = (255 * opacity).toInt().coerceIn(0, 255)
         }
-        canvas.drawRect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), veil)
+        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), veil)
         val cut = Paint(paint).apply {
             xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
             alpha = 255
@@ -136,11 +151,10 @@ object TextCompositor {
         canvas.restoreToCount(layer)
     }
 
-    private fun drawFrame(bitmap: Bitmap, e: Edit.Frame) {
-        val w = bitmap.width.toFloat()
-        val h = bitmap.height.toFloat()
+    private fun drawFrame(canvas: Canvas, boxW: Int, boxH: Int, e: Edit.Frame) {
+        val w = boxW.toFloat()
+        val h = boxH.toFloat()
         val t = (min(w, h) * e.widthPct).coerceAtLeast(1f)
-        val canvas = Canvas(bitmap)
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = e.colorInt.toInt()
             style = Paint.Style.FILL

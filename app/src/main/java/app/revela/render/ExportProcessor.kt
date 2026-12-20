@@ -155,23 +155,31 @@ object ExportProcessor {
                     // editor que perder la capa en silencio.
                     ?: overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
             } else null
-            FramePipeline.apply(framePixels, frameW, frameH, stack, overlay = overlayFrame)
+            // El lienzo ya viene recortado al rectangulo inscrito del enderezado, asi que
+            // aqui la ventana es solo el recorte (#137).
+            FramePipeline.apply(
+                framePixels, frameW, frameH, stack, overlay = overlayFrame,
+                window = app.revela.core.FrameWindow.of(
+                    geometry, frameW, frameH, straightenTrimmed = true
+                )
+            )
             // Pase geometrico (Expand/Perspective/HeadPose) sobre el frame compuesto;
             // puede cambiar el tamano del lienzo
             val (gFrame, gW, gH) = app.revela.core.GeometryPass.apply(framePixels, frameW, frameH, stack.edits)
             current = mutableBitmap(gFrame, gW, gH)
-            TextCompositor.apply(current, stack.edits)
+            TextCompositor.apply(
+                current, stack.edits,
+                app.revela.core.FrameWindow.of(geometry, gW, gH, straightenTrimmed = true)
+            )
 
-            val cropW = (geometry.cropWidthNorm * current.width).roundToInt()
-                .coerceIn(1, current.width)
-            val cropH = (geometry.cropHeightNorm * current.height).roundToInt()
-                .coerceIn(1, current.height)
-            val cropX = (geometry.cropLeft * current.width).roundToInt()
-                .coerceIn(0, current.width - cropW)
-            val cropY = (geometry.cropTop * current.height).roundToInt()
-                .coerceIn(0, current.height - cropH)
+            // El MISMO rectangulo que han usado la vineta, el marco y el texto: si se
+            // calculase aparte, bastaria un redondeo distinto para que el borde del marco
+            // quedase medio pixel fuera del recorte.
+            val win = app.revela.core.FrameWindow.of(
+                geometry, current.width, current.height, straightenTrimmed = true
+            )
 
-            val cropped = Bitmap.createBitmap(current, cropX, cropY, cropW, cropH)
+            val cropped = Bitmap.createBitmap(current, win.left, win.top, win.width, win.height)
             if (cropped != current) current.recycle()
 
             // 4. Guardar: fichero temporal -> EXIF -> MediaStore
