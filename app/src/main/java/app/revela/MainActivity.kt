@@ -4574,7 +4574,14 @@ fun EditorScreen(
                         name = name,
                         // Lo que se ve: guardar un estilo es "que otras fotos queden como
                         // esta", y una capa oculta esta fuera de esta (#119).
-                        editsJson = LayerList.visibleStack(stack, hiddenLayers).toJson()
+                        //
+                        // Y "otras fotos" es lo que deja fuera el curado, el pincel, el
+                        // selectivo y la pose (#192): son una posicion sobre ESTA foto, y
+                        // en otra caen donde toque. Medido: un estilo con un trazo de
+                        // curado borro entero el disco negro de la foto siguiente.
+                        editsJson = app.revela.core.StyleLayers.reusableJson(
+                            LayerList.visibleStack(stack, hiddenLayers).toJson()
+                        )
                     )
                     customStyles = customStyles + cs
                     app.revela.render.CustomStylesStore.save(context, customStyles)
@@ -4582,7 +4589,10 @@ fun EditorScreen(
                 }
                 showStyleNameDialog = false
             },
-            onDismiss = { showStyleNameDialog = false }
+            onDismiss = { showStyleNameDialog = false },
+            positionBound = app.revela.core.StyleLayers.hasPositionBound(
+                LayerList.visibleStack(stack, hiddenLayers).edits
+            )
         )
     }
 

@@ -226,6 +226,7 @@
     <string name="revert">Revertir</string>
     <string name="save_style">Guardar estilo</string>
     <string name="save_style_message">Guarda los ajustes actuales como estilo reutilizable.</string>
+    <string name="save_style_position_bound">El curado, el pincel, el selectivo y la pose se quedan en esta foto: son sitios de ella, y un estilo va a otras fotos.</string>
     <string name="name">Nombre</string>
     <string name="reading">Leyendo...</string>
     <string name="no_image_open">No hay imagen abierta.</string>

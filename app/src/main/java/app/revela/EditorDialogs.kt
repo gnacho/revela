@@ -441,7 +441,14 @@ fun ManageStyleDialog(
 
 /** Guardar la pila actual como estilo propio, pidiendo un nombre. */
 @Composable
-fun StyleNameDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
+fun StyleNameDialog(
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+    // Si la foto lleva curado, pincel, selectivo o pose, que no se guardan en un estilo
+    // (#192). Se dice ANTES de guardar y solo cuando hay algo que decir: el estilo sale sin
+    // esas capas, y enterarse al aplicarlo a otra foto es tarde.
+    positionBound: Boolean = false
+) {
     var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -449,6 +456,14 @@ fun StyleNameDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
         text = {
             Column {
                 Text(stringResource(R.string.save_style_message))
+                if (positionBound) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.save_style_position_bound),
+                        fontSize = 13.sp,
+                        color = Ui.textDim
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = name,

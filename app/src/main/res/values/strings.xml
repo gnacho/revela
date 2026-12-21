@@ -226,6 +226,7 @@
     <string name="revert">Revert</string>
     <string name="save_style">Save style</string>
     <string name="save_style_message">Saves the current adjustments as a reusable style.</string>
+    <string name="save_style_position_bound">Healing, brush, selective and head pose stay with this photo: they are places on it, and a style goes on other photos.</string>
     <string name="name">Name</string>
     <string name="reading">Reading...</string>
     <string name="no_image_open">No image open.</string>
