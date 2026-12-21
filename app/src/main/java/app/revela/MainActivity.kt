@@ -888,7 +888,7 @@ fun EditorScreen(
         runCatching {
             val bmp = withContext(Dispatchers.Default) {
                 app.revela.render.ThumbRender.forEdits(
-                    b, stack, stack.edits, hiddenLayers, overlayImage, geometry.quarterTurns, 256
+                    b, stack, stack.edits, hiddenLayers, overlayImage, geometry, 256
                 )
             }
             val stream = ByteArrayOutputStream()
@@ -1378,13 +1378,13 @@ fun EditorScreen(
 
     // Miniaturas del carrusel de estilos (se regeneran al cambiar foto o pila, y tambien al
     // cargarse la 2a foto: hasta entonces la tira estaria pintando otra foto distinta)
-    LaunchedEffect(base, stackVersion, overlayImage) {
+    LaunchedEffect(base, stackVersion, overlayImage, geometry) {
         val b = base ?: return@LaunchedEffect
         val edits = effectiveEdits()
-        val q = geometry.quarterTurns
+        val g = geometry
         val mezcla = overlayImage
         launch(Dispatchers.Default) {
-            lookThumbs = app.revela.render.ThumbRender.looks(b, stack, edits, mezcla, q)
+            lookThumbs = app.revela.render.ThumbRender.looks(b, stack, edits, mezcla, g)
         }
     }
 
@@ -1467,8 +1467,9 @@ fun EditorScreen(
     }
 
     // Miniaturas de los estilos personalizados
-    LaunchedEffect(base, stackVersion, customStyles) {
+    LaunchedEffect(base, stackVersion, customStyles, geometry) {
         val b = base ?: return@LaunchedEffect
+        val g = geometry
         launch(Dispatchers.Default) {
             val map = mutableMapOf<String, ImageBitmap>()
             for (cs in customStyles) {
@@ -1480,7 +1481,7 @@ fun EditorScreen(
                 // tarjeta de la biblioteca ya la pintaba, asi que el carrusel contaba otra
                 // cosa que el resto de la app (#198).
                 map[cs.id] = app.revela.render.ThumbRender.forEdits(
-                    b, st, st.edits, emptySet(), styleOverlays.forEdits(st.edits), geometry.quarterTurns
+                    b, st, st.edits, emptySet(), styleOverlays.forEdits(st.edits), g
                 )
             }
             customThumbs = map
