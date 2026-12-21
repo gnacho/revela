@@ -350,14 +350,16 @@ class SessionIndexStoreTest {
             now = hecha, resolvedName = "144.jpg", takenAt = null
         )
 
-        val etiquetas = SessionIndexStore.list(dir).associate { it.id to it.displayName }
+        val fechas = SessionIndexStore.list(dir).associate { it.id to it.labelDateAt }
         assertEquals(
-            etiquetas[referencia], etiquetas[conCaptura],
-            "la etiqueta sale de cuando se hizo la foto"
+            fechas[referencia], fechas[conCaptura],
+            "la fecha de la tarjeta sale de cuando se hizo la foto"
         )
+        assertEquals(hecha, fechas[conCaptura])
+        val nombres = SessionIndexStore.list(dir).associate { it.id to it.displayName }
         assertFalse(
-            etiquetas[conCaptura]!!.contains("143"),
-            "y el id disfrazado de nombre no se ensena, era: ${etiquetas[conCaptura]}"
+            nombres[conCaptura]!!.contains("143"),
+            "y el id disfrazado de nombre no se ensena, era: ${nombres[conCaptura]}"
         )
     }
 
@@ -375,8 +377,9 @@ class SessionIndexStoreTest {
             stackWithExposure(), GeometryModel(),
             now = abierta, resolvedName = "144.jpg", takenAt = abierta
         )
-        val etiquetas = SessionIndexStore.list(dir).associate { it.id to it.displayName }
-        assertEquals(etiquetas[mismoMomento], etiquetas[sinDato], "algo hay que ensenar")
+        val fechas = SessionIndexStore.list(dir).associate { it.id to it.labelDateAt }
+        assertEquals(fechas[mismoMomento], fechas[sinDato], "algo hay que ensenar")
+        assertEquals(abierta, fechas[sinDato])
     }
 
 

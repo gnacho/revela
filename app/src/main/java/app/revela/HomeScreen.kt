@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -87,10 +88,16 @@ val SORT_OPTIONS = listOf(
     "name_za" to R.string.sort_name_za
 )
 
-fun sortedEntries(entries: List<SessionEntry>, sortMode: String): List<SessionEntry> = when (sortMode) {
+fun sortedEntries(
+    entries: List<SessionEntry>,
+    sortMode: String,
+    locale: java.util.Locale = java.util.Locale.getDefault()
+): List<SessionEntry> = when (sortMode) {
     "oldest" -> entries.sortedBy { it.lastOpenedAt }
-    "name_az" -> entries.sortedBy { it.displayName.lowercase() }
-    "name_za" -> entries.sortedByDescending { it.displayName.lowercase() }
+    // Por lo que se lee en la tarjeta: desde #221 el nombre puede estar vacio y la
+    // etiqueta ser la fecha, y ordenar por el campo crudo juntaria todas esas al principio.
+    "name_az" -> entries.sortedBy { app.revela.core.SessionLabel.of(it, locale).lowercase() }
+    "name_za" -> entries.sortedByDescending { app.revela.core.SessionLabel.of(it, locale).lowercase() }
     else -> entries.sortedByDescending { it.lastOpenedAt }
 }
 
@@ -112,6 +119,9 @@ fun HomeScreen(
     val context = LocalContext.current
     // Igual que en el editor: los textos vienen de LocalResources para seguir al idioma vivo.
     val resources = LocalResources.current
+    // Idioma EFECTIVO de la pantalla, no el del telefono: el ajuste de idioma de la app
+    // manda, y las fechas de las tarjetas tienen que seguirlo (#221).
+    val locale = LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
     var entries by remember { mutableStateOf<List<SessionEntry>>(emptyList()) }
     var thumbs by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
@@ -123,7 +133,7 @@ fun HomeScreen(
 
     fun reload() {
         SessionIndexStore.migrateLegacy(context.filesDir)
-        val list = sortedEntries(SessionIndexStore.list(context.filesDir), appSettings.sortMode)
+        val list = sortedEntries(SessionIndexStore.list(context.filesDir), appSettings.sortMode, locale)
         entries = list
         scope.launch(Dispatchers.Default) {
             val map = mutableMapOf<String, ImageBitmap>()
@@ -344,7 +354,7 @@ fun HomeScreen(
                             if (thumb != null) {
                                 Image(
                                     bitmap = thumb,
-                                    contentDescription = entry.displayName,
+                                    contentDescription = app.revela.core.SessionLabel.of(entry, locale),
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Crop
                                 )
@@ -362,7 +372,7 @@ fun HomeScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                entry.displayName,
+                                app.revela.core.SessionLabel.of(entry, locale),
                                 color = Ui.text,
                                 fontSize = 15.sp,
                                 maxLines = 1,
@@ -416,7 +426,7 @@ fun HomeScreen(
                             if (thumb != null) {
                                 Image(
                                     bitmap = thumb,
-                                    contentDescription = entry.displayName,
+                                    contentDescription = app.revela.core.SessionLabel.of(entry, locale),
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Crop
                                 )
@@ -447,7 +457,7 @@ fun HomeScreen(
                             }
                         }
                         Text(
-                            entry.displayName,
+                            app.revela.core.SessionLabel.of(entry, locale),
                             color = Ui.text,
                             fontSize = 12.sp,
                             maxLines = 1,
@@ -481,7 +491,7 @@ fun HomeScreen(
             title = { Text(stringResource(R.string.delete_edit), color = Ui.text) },
             text = {
                 Text(
-                    stringResource(R.string.delete_session_message, entry.displayName),
+                    stringResource(R.string.delete_session_message, app.revela.core.SessionLabel.of(entry, locale)),
                     color = Ui.textDim
                 )
             },

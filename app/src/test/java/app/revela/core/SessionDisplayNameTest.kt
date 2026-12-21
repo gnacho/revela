@@ -8,40 +8,34 @@ import kotlin.test.assertTrue
 
 class SessionDisplayNameTest {
 
-    private val date = "2026-12-19 10:30"
-
     @Test
     fun `manda el nombre que da el proveedor`() {
         assertEquals(
             "IMG_20261219_103000.jpg",
-            SessionIndexCodec.displayName(
+            SessionIndexCodec.readableName(
                 resolved = "IMG_20261219_103000.jpg",
-                uri = "content://media/external/images/media/267",
-                fallbackDate = date
+                uri = "content://media/external/images/media/267"
             )
         )
     }
 
     @Test
     fun `un id de MediaStore no vale como nombre`() {
-        assertEquals(
-            date,
-            SessionIndexCodec.displayName(
+        assertNull(
+            SessionIndexCodec.readableName(
                 resolved = null,
-                uri = "content://media/external/images/media/267",
-                fallbackDate = date
-            )
+                uri = "content://media/external/images/media/267"
+            ),
+            "sin nombre legible no se devuelve ninguno: la tarjeta pondra la fecha"
         )
     }
 
     @Test
     fun `un proveedor que devuelve el id tampoco vale`() {
-        assertEquals(
-            date,
-            SessionIndexCodec.displayName(
+        assertNull(
+            SessionIndexCodec.readableName(
                 resolved = "267",
-                uri = "content://media/external/images/media/267",
-                fallbackDate = date
+                uri = "content://media/external/images/media/267"
             )
         )
     }
@@ -50,10 +44,9 @@ class SessionDisplayNameTest {
     fun `un fichero local conserva su nombre`() {
         assertEquals(
             "vacaciones.jpg",
-            SessionIndexCodec.displayName(
+            SessionIndexCodec.readableName(
                 resolved = null,
-                uri = "file:///sdcard/Pictures/vacaciones.jpg",
-                fallbackDate = date
+                uri = "file:///sdcard/Pictures/vacaciones.jpg"
             )
         )
     }
@@ -62,10 +55,9 @@ class SessionDisplayNameTest {
     fun `se decodifica el nombre con espacios`() {
         assertEquals(
             "foto de playa.jpg",
-            SessionIndexCodec.displayName(
+            SessionIndexCodec.readableName(
                 resolved = null,
-                uri = "file:///sdcard/Pictures/foto%20de%20playa.jpg",
-                fallbackDate = date
+                uri = "file:///sdcard/Pictures/foto%20de%20playa.jpg"
             )
         )
     }
@@ -73,7 +65,7 @@ class SessionDisplayNameTest {
     @Test
     fun `los nombres largos se recortan`() {
         val long = "a".repeat(80) + ".jpg"
-        val got = SessionIndexCodec.displayName(long, "file:///x/$long", date)
+        val got = SessionIndexCodec.readableName(long, "file:///x/$long")!!
         assertEquals(42, got.length)
         assertTrue(got.endsWith("..."))
     }
@@ -93,12 +85,10 @@ class SessionDisplayNameTest {
     fun `el id que el selector disfraza de nombre no se ensena`() {
         // Medido en el emulador: el selector devuelve "143.jpg" para .../media/143,
         // igual por GetContent que por PickVisualMedia.
-        assertEquals(
-            date,
-            SessionIndexCodec.displayName(
+        assertNull(
+            SessionIndexCodec.readableName(
                 resolved = "143.jpg",
-                uri = "content://media/picker_get_content/0/com.android.providers.media.photopicker/media/143",
-                fallbackDate = date
+                uri = "content://media/picker_get_content/0/com.android.providers.media.photopicker/media/143"
             ),
             "mejor la fecha de la foto que un numero de fila"
         )
@@ -108,10 +98,9 @@ class SessionDisplayNameTest {
     fun `una foto que de verdad se llama con numeros conserva su nombre`() {
         assertEquals(
             "20261219.jpg",
-            SessionIndexCodec.displayName(
+            SessionIndexCodec.readableName(
                 resolved = "20261219.jpg",
-                uri = "content://media/picker/0/com.android.providers.media.photopicker/media/143",
-                fallbackDate = date
+                uri = "content://media/picker/0/com.android.providers.media.photopicker/media/143"
             ),
             "el numero tiene que ser EL del URI, no cualquier numero"
         )

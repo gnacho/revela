@@ -97,29 +97,22 @@ object SessionIndexStore {
             val updated = entries + SessionEntry(
                 id = id,
                 uri = uri,
-                displayName = SessionIndexCodec.displayName(
+                displayName = SessionIndexCodec.readableName(
                     resolved = resolvedName ?: prev.firstOrNull { it.id == id }?.displayName,
-                    uri = uri,
-                    fallbackDate = fallbackDate(takenAt ?: now)
-                ),
+                    uri = uri
+                ).orEmpty(),
                 thumbPath = thumbPath,
                 lastOpenedAt = now,
-                note = note
+                note = note,
+                // La fecha va como instante: el formato lo pone quien pinta la tarjeta,
+                // con el idioma de la pantalla y no con el de hace tres meses (#221).
+                labelDateAt = takenAt ?: now
             )
             indexFile(dir).writeText(SessionIndexCodec.toJson(updated))
             prune(dir, updated)
         }
         return id
     }
-
-    /**
-     * Fecha legible para cuando ni el proveedor ni el URI dan un nombre util. En el idioma
-     * del telefono, porque esto se lee en una tarjeta, no en un log.
-     */
-    private fun fallbackDate(millis: Long): String =
-        java.text.DateFormat.getDateTimeInstance(
-            java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, java.util.Locale.getDefault()
-        ).format(java.util.Date(millis))
 
     /** Escribe la miniatura (PNG ya comprimido) de una sesion y la enlaza en el indice. */
     fun saveThumb(dir: File, id: String, pngBytes: ByteArray) {
