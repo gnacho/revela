@@ -202,7 +202,7 @@ object ExportProcessor {
             // PREVIEW_MAX_SIDE, y mezclarla tal cual metia en el fichero una imagen
             // ampliada desde 1440 px. Medido en un damero, el detalle de 2 px del fichero
             // desaparecia entero y el de 4 px se quedaba en un tercio (#128).
-            val expo = stack.edits.filterIsInstance<Edit.DoubleExpo>().firstOrNull()
+            val expo = Edit.DoubleExpo.layerIn(stack.edits)
             val overlayFrame = if (expo != null) {
                 decodeOverlay(resolver, expo.uri, maxOf(frameW, frameH))
                     // Si la 2a foto ya no se puede abrir, mejor la que tenga cargada el

@@ -15,12 +15,19 @@ import kotlin.math.roundToInt
 /** Miniaturas del carrusel de estilos: la foto actual con cada look aplicado encima de la pila. */
 object ThumbRender {
 
+    /**
+     * Lado mayor de una miniatura del carrusel. Tambien lo necesita quien le prepara la
+     * segunda foto de la doble exposicion, para no decodificarla mas grande que el sitio
+     * donde se va a mezclar (#198).
+     */
+    const val MAX_SIDE = 220
+
     fun looks(
         base: BaseImage,
         stack: EditStack,
         edits: List<Edit>,
         quarterTurns: Int,
-        maxSide: Int = 220
+        maxSide: Int = MAX_SIDE
     ): Map<String, ImageBitmap> {
         // Una sola busqueda de cara para las dieciocho miniaturas: el look de Retrato lleva
         // capa de Retrato, asi que al carrusel le hace falta siempre (#172). Medido en el
@@ -49,7 +56,7 @@ object ThumbRender {
          */
         overlay: BaseImage?,
         quarterTurns: Int,
-        maxSide: Int = 220
+        maxSide: Int = MAX_SIDE
     ): ImageBitmap {
         val visibles = app.revela.core.LayerList.visibleEdits(edits, hidden)
         return renderEdits(

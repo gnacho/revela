@@ -373,6 +373,22 @@ sealed interface Edit {
         val uri: String? = null
     ) : Edit {
         override val toolId: String get() = Tool.DOUBLE_EXPO
+
+        companion object {
+            /**
+             * Que segunda foto le toca a una pila: la de su PRIMERA capa de doble exposicion.
+             *
+             * El pase mezcla una sola, asi que el criterio tiene que ser uno solo, y este es
+             * el que ya usaba el editor. Lo mira tambien quien pinta las miniaturas del
+             * carrusel de estilos, para que la tira ensene lo mismo que va a pasar al tocarla
+             * (#198). Nulo si la pila no lleva ninguna, o si la que lleva no tiene foto, que
+             * es lo que son las sesiones anteriores a #126.
+             */
+            fun uriIn(edits: List<Edit>): String? = layerIn(edits)?.uri
+
+            /** La capa que manda, por el criterio de [uriIn]. */
+            fun layerIn(edits: List<Edit>): DoubleExpo? = edits.filterIsInstance<DoubleExpo>().firstOrNull()
+        }
     }
 
     @Serializable
