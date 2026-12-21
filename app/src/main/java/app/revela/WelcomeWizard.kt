@@ -41,15 +41,42 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/**
+ * Paleta propia de la bienvenida (#219).
+ *
+ * Esta pantalla NO sigue el tema a proposito: es la primera y va siempre sobre un fondo
+ * casi negro. Por eso todos sus colores son suyos. El titulo se habia quedado con
+ * `Ui.text`, que en tema claro es gris oscuro, y sobre este fondo daba 1,95:1 medido:
+ * el unico texto de la pantalla que se perdia era el que la encabeza.
+ */
+internal object WelcomeColors {
+    val bg = Color(0xFF0B0B10)
+    val accent = Color(0xFFB388FF)
+    val title = Color(0xFFE8E8E8)
+    val body = Color(0xFF9A9AA6)
+    val dotOff = Color(0xFF3A3A46)
+    val skip = Color(0xFF9E9E9E)
+}
+
+/**
+ * La pagina de privacidad depende del sabor (#220).
+ *
+ * El build de F-Droid no lleva actualizador ni permiso de INTERNET, asi que prometer una
+ * conexion que no existe sobra justo en la pantalla que habla de la red. El resto de la
+ * interfaz ya se guia por esta misma bandera para esconder "Buscar actualizaciones".
+ */
+internal fun welcomePrivacyBody(updatesEnabled: Boolean): Int =
+    if (updatesEnabled) R.string.welcome_body2 else R.string.welcome_body2_offline
+
 /** Asistente de bienvenida de 3 pasos (solo la primera vez; reanudable desde el menu). */
 @Composable
-fun WelcomeWizard(onFinish: () -> Unit) {
+fun WelcomeWizard(updatesEnabled: Boolean, onFinish: () -> Unit) {
     var page by remember { mutableIntStateOf(0) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0B0B10))
+            .background(WelcomeColors.bg)
             .statusBarsPadding()
             .padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -78,7 +105,7 @@ fun WelcomeWizard(onFinish: () -> Unit) {
                 1 -> Triple(
                     Icons.Filled.Lock,
                     stringResource(R.string.welcome_title2),
-                    stringResource(R.string.welcome_body2)
+                    stringResource(welcomePrivacyBody(updatesEnabled))
                 )
                 else -> Triple(
                     Icons.Filled.TouchApp,
@@ -94,20 +121,20 @@ fun WelcomeWizard(onFinish: () -> Unit) {
                 Icon(
                     icon,
                     contentDescription = null,
-                    tint = Color(0xFFB388FF),
+                    tint = WelcomeColors.accent,
                     modifier = Modifier.size(72.dp)
                 )
                 Spacer(Modifier.height(24.dp))
                 Text(
                     title,
-                    color = Ui.text,
+                    color = WelcomeColors.title,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
                     body,
-                    color = Color(0xFF9A9AA6),
+                    color = WelcomeColors.body,
                     fontSize = 15.sp,
                     lineHeight = 22.sp
                 )
@@ -123,7 +150,7 @@ fun WelcomeWizard(onFinish: () -> Unit) {
                         .padding(horizontal = 5.dp)
                         .size(if (i == page) 10.dp else 7.dp)
                         .background(
-                            if (i == page) Color(0xFFB388FF) else Color(0xFF3A3A46),
+                            if (i == page) WelcomeColors.accent else WelcomeColors.dotOff,
                             CircleShape
                         )
                 )
@@ -136,7 +163,7 @@ fun WelcomeWizard(onFinish: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onFinish) { Text(stringResource(R.string.skip), color = Color.Gray) }
+            TextButton(onClick = onFinish) { Text(stringResource(R.string.skip), color = WelcomeColors.skip) }
             Spacer(Modifier.weight(1f))
             Button(onClick = { if (page < 2) page++ else onFinish() }) {
                 Text(if (page < 2) stringResource(R.string.next) else stringResource(R.string.start))

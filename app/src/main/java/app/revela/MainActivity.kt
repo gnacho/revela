@@ -500,6 +500,7 @@ class MainActivity : ComponentActivity() {
                         }
                         if (showWelcome) {
                             WelcomeWizard(
+                                updatesEnabled = updatesEnabled,
                                 onFinish = {
                                     WelcomeStore.markSeen(context.filesDir)
                                     showWelcome = false

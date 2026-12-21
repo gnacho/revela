@@ -304,6 +304,7 @@
     <string name="welcome_body1">Fast photo editing in the Snapseed style: real adjustments, no gimmick filters.</string>
     <string name="welcome_title2">Your photos stay offline</string>
     <string name="welcome_body2">No accounts and no cloud. Your photos never leave the device. The only thing that reaches the network is a check for this app\'s own updates.</string>
+    <string name="welcome_body2_offline">No accounts and no cloud. Your photos never leave the device, and this build does not use the network at all.</string>
     <string name="welcome_title3">The key gesture</string>
     <string name="welcome_body3">In Tune image: drag vertically to choose a parameter and horizontally for the value. The wand improves your photo instantly.</string>
     <string name="skip">Skip</string>
