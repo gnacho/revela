@@ -716,19 +716,22 @@ fun EditorScreen(
      * Coloca los tres puntos de Pose de cabeza donde dice el detector (#162).
      *
      * Las dimensiones que se pasan son las de la foto de partida: de ellas solo se usa la
-     * PROPORCION, porque los puntos salen y entran en fracciones de cada eje. Con un recorte
-     * de por medio la siembra puede quedar algo desplazada, y por eso los puntos siguen
-     * siendo arrastrables y `Reiniciar puntos` devuelve el flujo manual de tres pasos.
+     * PROPORCION, porque los puntos salen y entran en fracciones de cada eje.
      *
      * Los puntos viven en fracciones del lienzo QUE SE VE, porque es ahi donde los pone el
      * dedo del usuario y donde los lee el pase. La cara, en cambio, viene medida sobre la
-     * foto sin girar, asi que hay que girarla antes de sembrar: sin eso, con la foto girada
-     * un cuarto los tres puntos caian a un tercio de ancho de los ojos (#178).
+     * foto sin girar, asi que hay que llevarla al lienzo mostrado antes de sembrar: los
+     * cuartos de vuelta (#178) y el enderezado, que ademas recorta (#185). Sin lo primero,
+     * con la foto girada un cuarto los puntos caian a un tercio de ancho de los ojos; sin lo
+     * segundo, a 10 grados de enderezado caian a 3,24 separaciones de ojos.
+     *
+     * Lo que sigue sin tenerse en cuenta es el RECORTE del usuario, y por eso los puntos
+     * siguen siendo arrastrables y `Reiniciar puntos` devuelve el flujo manual de tres pasos.
      */
     fun sembrarCara(face: app.revela.core.PortraitMath.Face) {
         val b = base ?: return
         val p = app.revela.core.HeadPoseSeed.fromFaceOnCanvas(
-            face, b.width, b.height, geometry.quarterTurns
+            face, b.width, b.height, geometry.quarterTurns, geometry.straightenDeg
         ) ?: return
         hpLeft = p.leftEye
         hpRight = p.rightEye

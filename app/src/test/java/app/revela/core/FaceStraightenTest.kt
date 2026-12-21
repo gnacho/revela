@@ -201,41 +201,18 @@ class FaceStraightenTest {
     }
 
     /**
-     * Lo que hace `StraightenBake.apply`, sin Android: girar [deg] alrededor del centro y
-     * recortar al inscrito, centrado. Se recorre el DESTINO y se busca de donde viene cada
-     * pixel, que es la unica forma de no dejar agujeros.
+     * El horneado de referencia vive en [CanvasBakeFake], compartido con
+     * [HeadPoseSeedStraightenTest]: dos copias de el podrian discrepar justo en lo que los
+     * dos tests intentan fijar.
      */
-    private fun horneaEnderezado(px: IntArray, w: Int, h: Int, deg: Float): Triple<IntArray, Int, Int> {
-        val rad = (deg * Math.PI / 180.0).toFloat()
-        val (fiw, fih) = GeometryMath.largestInscribed(w.toFloat(), h.toFloat(), rad, w.toFloat() / h)
-        val iw = fiw.roundToInt()
-        val ih = fih.roundToInt()
-        val c = cos(rad)
-        val s = sin(rad)
-        val out = IntArray(iw * ih)
-        for (j in 0 until ih) {
-            for (i in 0 until iw) {
-                // Del destino al origen: el giro de vuelta.
-                val dx = i - iw / 2f + 0.5f
-                val dy = j - ih / 2f + 0.5f
-                val ox = dx * c + dy * s + w / 2f - 0.5f
-                val oy = -dx * s + dy * c + h / 2f - 0.5f
-                val sx = ox.roundToInt()
-                val sy = oy.roundToInt()
-                out[j * iw + i] = if (sx in 0 until w && sy in 0 until h) px[sy * w + sx] else 0
-            }
-        }
-        return Triple(out, iw, ih)
-    }
+    private fun horneaEnderezado(px: IntArray, w: Int, h: Int, deg: Float): Triple<IntArray, Int, Int> =
+        CanvasBakeFake.endereza(px, w, h, deg)
 
     /** Centro del disco de marca, en fracciones. */
     private fun centroDeLaMarca(px: IntArray, w: Int, h: Int): Pair<Float, Float> {
-        var sx = 0.0
-        var sy = 0.0
-        var n = 0
-        px.forEachIndexed { i, c -> if (c == MARCA) { sx += i % w; sy += i / w; n++ } }
-        assertTrue(n > 10, "la marca se ha perdido al enderezar: $n pixeles")
-        return ((sx / n + 0.5) / w).toFloat() to ((sy / n + 0.5) / h).toFloat()
+        val c = CanvasBakeFake.centroDe(px, w, MARCA)
+        assertTrue(c != null, "la marca se ha perdido al enderezar")
+        return c
     }
 
     /** Centro de masa de lo que el pase ha cambiado, en fracciones. */
