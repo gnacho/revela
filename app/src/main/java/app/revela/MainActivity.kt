@@ -1134,8 +1134,10 @@ fun EditorScreen(
     }
 
     // Lo ultimo que se leyo de una imagen con un QR; el dialogo de importar lo recoge y lo
-    // pone en su campo (#170).
-    var scannedLook by remember { mutableStateOf<String?>(null) }
+    // pone en su campo (#170). Va envuelto en un OneShot porque leer es un suceso: el
+    // dialogo lo recoge una vez y ahi se acaba, y asi dos lecturas del mismo codigo siguen
+    // siendo dos sucesos distintos (#207).
+    var scannedLook by remember { mutableStateOf<app.revela.core.OneShot<String>?>(null) }
     val qrPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
@@ -1149,9 +1151,9 @@ fun EditorScreen(
                 if (texto == null) {
                     Toast.makeText(context, R.string.look_scan_none, Toast.LENGTH_SHORT).show()
                 } else {
-                    // Una cadena distinta cada vez aunque el codigo sea el mismo, o volver a
-                    // elegir la misma imagen no rellenaria el campo.
-                    scannedLook = texto
+                    // Instancia nueva por lectura aunque el codigo sea el mismo, o volver a
+                    // elegir la misma imagen no rellenaria el campo (#207).
+                    scannedLook = app.revela.core.OneShot(texto)
                 }
             }
         }
