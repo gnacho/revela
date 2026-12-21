@@ -40,7 +40,12 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.max
 
 /** Controles sueltos reutilizables del editor (#17). */
-/** Histograma de luminancia (48 tramos) dibujado como barras blancas translucidas. */
+/**
+ * Histograma de luminancia (48 tramos) dibujado con el color de texto del tema (#217).
+ *
+ * Era blanco fijo, que sobre el panel claro daba 1,05:1 medido: la forma estaba en el
+ * buffer y no se veia. Con el token y este alfa sale 3,59:1 en claro y 6,15:1 en oscuro.
+ */
 @Composable
 fun HistogramView(bins: IntArray, modifier: Modifier = Modifier) {
     Canvas(modifier) {
@@ -50,7 +55,7 @@ fun HistogramView(bins: IntArray, modifier: Modifier = Modifier) {
             val bh = (v.toFloat() / max) * size.height
             if (bh > 0f) {
                 drawRect(
-                    Color.White.copy(alpha = 0.55f),
+                    Ui.text.copy(alpha = Ui.GRAPH_ALPHA),
                     topLeft = Offset(i * bw, size.height - bh),
                     size = Size(kotlin.math.max(bw - 1f, 1f), bh)
                 )
