@@ -43,7 +43,12 @@ object BackupArchive {
         "revela_estilos.json",
         "revela_ocultas.json",
         "revela_index.json",
-        "revela_session.json",
+        // `revela_session.json` NO esta aqui a proposito (#209). Es la sesion unica que
+        // guardaban las versiones anteriores al indice, la copia se lo llevaba duplicando
+        // byte a byte un `sessions/<id>.json`, y la importacion no lo miraba nunca. Y no
+        // es un olvido que haya que reparar: escribirlo al restaurar resucitaria la ultima
+        // edicion aunque su sesion se hubiera borrado, que es justo lo que `SessionStore.forget`
+        // existe para evitar.
     )
 
     private val SESSION_ENTRY = Regex("^sessions/[0-9a-f]{1,32}\\.json$")
