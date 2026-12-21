@@ -68,4 +68,24 @@ object StyleLayers {
 
     /** Si una pila lleva alguna capa que un estilo no se puede llevar. */
     fun hasPositionBound(edits: List<Edit>): Boolean = edits.any { isPositionBound(it.toolId) }
+
+    /**
+     * La parte de una pila que puede cruzar a OTRO movil, o sea viajar en un codigo (#196).
+     *
+     * Es [reusable] menos la doble exposicion, que apunta a una foto de la galeria de quien
+     * comparte. El uri que guarda la app lo da el selector de fotos y es un id del MediaStore
+     * del remitente mas un permiso concedido a SU instalacion:
+     *
+     *     content://media/picker/0/com.android.providers.media.photopicker/media/914
+     *
+     * Ninguna de las dos cosas cruza. Medido: un codigo con una doble exposicion llegaba con
+     * el uri intacto, y al aplicarlo saltaba el aviso "la 2a foto ya no esta" y quedaba una
+     * capa que no pinta nada y que el editor sigue ofreciendo enmascarar, ocultar y borrar.
+     * Eso es exactamente lo que arreglo #126; lo que pasa es que `EditStack.fromState` solo
+     * tira el `DoubleExpo` con el uri NULO, y aqui el uri existe, solo que no se resuelve.
+     *
+     * En el movil de uno la capa se queda: ahi el uri resuelve, y reutilizar la misma segunda
+     * foto (una textura, un grano escaneado) es justo para lo que alguien guarda un estilo.
+     */
+    fun shareable(edits: List<Edit>): List<Edit> = reusable(edits).filterNot { it is Edit.DoubleExpo }
 }
