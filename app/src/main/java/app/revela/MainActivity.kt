@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -922,11 +923,55 @@ fun EditorScreen(
      * Limpia lo que estuviera en curso: desde #226 Ajustar imagen guarda sus parametros
      * sin confirmar, y esos no pueden viajar a la herramienta siguiente.
      */
+    /**
+     * Salir de la herramienta activa DESCARTANDO lo que estuviera en curso.
+     *
+     * Es lo que hace la X de la barra, y desde #227 tambien el boton atras: si cerrar con
+     * un gesto significase confirmar, el mismo paso tendria dos significados segun por
+     * donde se diera.
+     */
+    fun closeTool() {
+        activeTool = null
+        workingAdj = null
+        workingGeometry = null
+        workingPoint = null
+        activePoint = -1
+        dragValue = Float.NaN
+        workingVignette = null
+        strokeX.clear()
+        strokeY.clear()
+        workingEdit = null
+        workingRemoval = null
+        // Ajustar imagen tira lo de la visita entera, que es lo que este boton
+        // promete y lo que antes no cumplia: el valor ya estaba en la pila (#226).
+        tuneTouched = emptySet()
+        // La mascara en curso se descarta; la que ya estaba guardada no se toca.
+        maskTarget = null
+        maskStrokes = emptyList()
+    }
+
     fun openTool(t: EditorTool) {
         tuneTouched = emptySet()
         workingAdj = null
         activeTool = t
         bottomTab = BottomTab.NONE
+    }
+
+    // Atras: cierra lo de dentro antes que lo de fuera (#227). Antes no habia manejo
+    // ninguno, asi que el gesto terminaba la actividad desde cualquier sitio y se llevaba
+    // por delante lo que hubiera en curso en la herramienta abierta. Los dialogos no
+    // entran aqui: cada uno es una ventana con su propio atras y se cierran solos.
+    BackHandler {
+        when (
+            app.revela.core.EditorBack.next(
+                toolOpen = activeTool != null,
+                panelOpen = bottomTab != BottomTab.NONE
+            )
+        ) {
+            app.revela.core.BackAction.CLOSE_TOOL -> closeTool()
+            app.revela.core.BackAction.CLOSE_PANEL -> bottomTab = BottomTab.NONE
+            app.revela.core.BackAction.GO_HOME -> onHome()
+        }
     }
 
     fun effective(): app.revela.core.ColorMath.Adjustments =
@@ -4560,25 +4605,7 @@ fun EditorScreen(
                     Icon(Icons.Outlined.HelpOutline, stringResource(R.string.tool_tip), tint = Ui.icon)
                 }
             }
-            IconButton(onClick = {
-                activeTool = null
-                workingAdj = null
-                workingGeometry = null
-                workingPoint = null
-                activePoint = -1
-                dragValue = Float.NaN
-                workingVignette = null
-                strokeX.clear()
-                strokeY.clear()
-                workingEdit = null
-                workingRemoval = null
-                // Ajustar imagen tira lo de la visita entera, que es lo que este boton
-                // promete y lo que antes no cumplia: el valor ya estaba en la pila (#226).
-                tuneTouched = emptySet()
-                // La mascara en curso se descarta; la que ya estaba guardada no se toca.
-                maskTarget = null
-                maskStrokes = emptyList()
-            }) { Icon(Icons.Outlined.Close, stringResource(R.string.close_tool), tint = Ui.icon) }
+            IconButton(onClick = { closeTool() }) { Icon(Icons.Outlined.Close, stringResource(R.string.close_tool), tint = Ui.icon) }
             IconButton(onClick = {
                 when (activeTool) {
                     // Ajustar imagen confirma aqui, no en cada dedo levantado (#226), y los
