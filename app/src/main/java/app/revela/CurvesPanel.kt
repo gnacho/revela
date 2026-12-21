@@ -51,13 +51,28 @@ import kotlin.math.min
 /** Curvas tonales: panel de canales y editor de puntos arrastrables (#17). */
 private var draggingIndex by mutableStateOf(-1)
 
-/** Canal que se esta editando; la luminancia no es un canal pero se edita igual. */
-enum class CurveChannel(@StringRes val labelRes: Int, val tint: Long) {
-    RGB(R.string.curve_rgb, 0xFFFFFFFF),
-    RED(R.string.red, 0xFFFF6B6B),
-    GREEN(R.string.green, 0xFF6BD66B),
-    BLUE(R.string.blue, 0xFF6B9BFF),
-    LUMA(R.string.luminance, 0xFFFFD166)
+/**
+ * Canal que se esta editando; la luminancia no es un canal pero se edita igual.
+ *
+ * Cada canal lleva DOS tintes porque el panel cambia de color con el tema (#217): los
+ * claros sobre el panel oscuro y unos oscuros equivalentes sobre el claro. Con un solo
+ * tinte, el RGB (blanco puro) daba 1,10:1 medido sobre el panel claro y la curva no se
+ * veia; los demas aguantaban mal (luminancia 1,31:1). Los pares estan elegidos para
+ * pasar de 3:1 en los dos temas: ver `UiContrastTest`.
+ */
+enum class CurveChannel(
+    @StringRes val labelRes: Int,
+    val tintDark: Long,
+    val tintLight: Long
+) {
+    RGB(R.string.curve_rgb, 0xFFFFFFFF, 0xFF424242),
+    RED(R.string.red, 0xFFFF6B6B, 0xFFC62828),
+    GREEN(R.string.green, 0xFF6BD66B, 0xFF2E7D32),
+    BLUE(R.string.blue, 0xFF6B9BFF, 0xFF1565C0),
+    LUMA(R.string.luminance, 0xFFFFD166, 0xFFB26A00);
+
+    /** El tinte que toca con el tema en curso. */
+    fun tint(dark: Boolean): Long = if (dark) tintDark else tintLight
 }
 
 @Composable
@@ -119,7 +134,7 @@ fun CurvesPanel(
         }
         CurveEditor(
             points = shown,
-            tint = Color(channel.tint),
+            tint = Color(channel.tint(Ui.dark)),
             onChange = {
                 val next = withChannel(it)
                 curves = next
@@ -182,7 +197,8 @@ fun curvePresetLabel(id: String): Int = when (id) {
 }
 
 @Composable
-fun CurveEditor(points: List<CurvePoint>, tint: Color = Color.White, onChange: (List<CurvePoint>) -> Unit) {
+// Sin valor por defecto a proposito: un blanco de fabrica aqui es justo el bug de #217.
+fun CurveEditor(points: List<CurvePoint>, tint: Color, onChange: (List<CurvePoint>) -> Unit) {
     val side = 280.dp
     val pointsRef = rememberUpdatedState(points)
     val onChangeRef = rememberUpdatedState(onChange)
@@ -265,7 +281,10 @@ fun CurveEditor(points: List<CurvePoint>, tint: Color = Color.White, onChange: (
                 drawLine(Ui.line, Offset(s * f, 0f), Offset(s * f, s))
                 drawLine(Ui.line, Offset(0f, s * f), Offset(s, s * f))
             }
-            drawLine(Color(0xFF44444F), Offset(0f, s), Offset(s, 0f))
+            // La diagonal de identidad tenia el bug de #217 al reves: era un azul casi
+            // negro fijo, 8,74:1 sobre el panel claro y 1,62:1 sobre el oscuro. Con
+            // textDim sale 3,14:1 y 5,79:1, y en los dos temas pisa a la rejilla (1,7:1).
+            drawLine(Ui.textDim, Offset(0f, s), Offset(s, 0f))
             val lut = app.revela.core.CurveMath.lut(pointsRef.value)
             val path = Path()
             for (i in 0 until 256) {
@@ -277,7 +296,9 @@ fun CurveEditor(points: List<CurvePoint>, tint: Color = Color.White, onChange: (
             pointsRef.value.forEach { p ->
                 val center = Offset(p.x * s, (1f - p.y) * s)
                 drawCircle(tintRef.value, radius = 7f, center = center)
-                drawCircle(Color(0xFF22222A), radius = 4f, center = center)
+                // El hueco del anillo es el panel, no un negro fijo: en oscuro ese negro
+                // ya daba 1,02:1 contra el panel, o sea que hueco es lo que queria ser.
+                drawCircle(Ui.panel, radius = 4f, center = center)
             }
         }
     }

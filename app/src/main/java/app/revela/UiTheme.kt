@@ -32,6 +32,15 @@ object Ui {
         private set
     val accent = Color(0xFF1E88E5)
 
+    /**
+     * Opacidad de los graficos dibujados con [text] sobre [panel] (histograma).
+     *
+     * 0,65 no es un numero bonito: es el primero que pasa de 3:1 en el tema claro
+     * (3,59:1) sin aclarar de menos el oscuro (6,15:1). Con el 0,55 de antes el claro
+     * se quedaba en 2,83:1 aunque se usara el token (#217).
+     */
+    const val GRAPH_ALPHA = 0.65f
+
     fun setDark(value: Boolean) {
         dark = value
         if (value) {
