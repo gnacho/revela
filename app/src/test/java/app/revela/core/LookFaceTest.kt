@@ -71,7 +71,7 @@ class LookFaceTest {
     }
 
     @Test
-    fun `needsFace dice que si solo cuando hay un look con capa de Retrato`() {
+    fun `needsFace dice que si cuando hay alguna capa de Retrato`() {
         assertTrue(
             LookExpansion.needsFace(listOf(Edit.Look("portrait"))),
             "el look de Retrato necesita la cara"
@@ -85,11 +85,19 @@ class LookFaceTest {
             LookExpansion.needsFace(listOf(Edit.Look("calido"), Edit.Grain(strength = 0.3f))),
             "un look sin capas no necesita detector"
         )
-        // La herramienta de Retrato NO cuenta: cuando el usuario la abre, la cara se le mete
-        // al edit ahi mismo y la pila ya la lleva escrita.
-        assertFalse(
+        // La capa suelta TAMBIEN cuenta, desde #194. Antes no: se daba por hecho que la
+        // escribia la herramienta con la cara de esta foto. Pero una capa de Retrato viaja
+        // en un estilo personal, y entonces llega con la cara de la foto de otro; sin
+        // arrancar el detector, `expand` no tiene con que re-anclarla y el foco se queda en
+        // la coordenada ajena. De este `needsFace` cuelgan tambien la miniatura y la
+        // exportacion, asi que los tres ensenan lo mismo.
+        assertTrue(
             LookExpansion.needsFace(listOf(Edit.Portrait(strength = 0.5f))),
-            "la capa de la herramienta ya trae su cara"
+            "una capa de Retrato suelta puede venir de un estilo, con la cara de otra foto"
+        )
+        assertFalse(
+            LookExpansion.needsFace(listOf(Edit.Exposure(1f), Edit.Vignette(strength = 0.4f))),
+            "una pila sin Retrato no arranca el detector"
         )
         // Y el resto de looks con capas: solo los que lleven Retrato.
         Look.entries.forEach { look ->
