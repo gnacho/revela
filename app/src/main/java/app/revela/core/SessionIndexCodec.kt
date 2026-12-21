@@ -13,7 +13,18 @@ data class SessionEntry(
     val displayName: String,
     val thumbPath: String,
     val lastOpenedAt: Long,
-    val note: String = ""
+    val note: String = "",
+    /**
+     * Fecha que se ensena en la tarjeta cuando la foto no trae un nombre legible (#221).
+     *
+     * Es un instante, no un texto: antes se guardaba ya formateado con el idioma que
+     * hubiera en ese momento, asi que cambiar de idioma dejaba la biblioteca con dos
+     * formatos mezclados y las tarjetas viejas en el idioma anterior para siempre.
+     *
+     * 0 son las entradas escritas antes de esto, que llevan la fecha congelada dentro de
+     * [displayName] y se siguen ensenando tal cual.
+     */
+    val labelDateAt: Long = 0
 )
 
 /** Codec JSON puro (testeable en JVM) del indice de sesiones. */
@@ -81,6 +92,19 @@ object SessionIndexCodec {
      * el que devuelve el proveedor, el ultimo segmento del URI si es legible, y si no
      * la fecha de la foto.
      */
+    /**
+     * Nombre legible de la foto, o null si no hay ninguno (#221).
+     *
+     * Lo mismo que [displayName] pero sin inventarse una fecha: quien escribe el indice
+     * guarda el instante aparte y el formato se decide al pintar, con el idioma que este
+     * puesto entonces.
+     */
+    fun readableName(resolved: String?, uri: String): String? {
+        realFileName(resolved, uri)?.let { return clamp(it) }
+        val fromUri = displayNameFromUri(uri)
+        return if (isOpaqueId(fromUri)) null else clamp(fromUri)
+    }
+
     fun displayName(resolved: String?, uri: String, fallbackDate: String): String {
         realFileName(resolved, uri)?.let { return clamp(it) }
         val fromUri = displayNameFromUri(uri)
