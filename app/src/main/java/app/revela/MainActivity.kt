@@ -607,10 +607,19 @@ fun EditorScreen(
     var showNote by remember { mutableStateOf(false) }
     var noteText by remember { mutableStateOf("") }
     var showDeleteOriginal by remember { mutableStateOf(false) }
+    // La sesion sigue en la biblioteca despues de borrar el original, y al reabrirla hay
+    // que poder decir la verdad en vez de echarle la culpa a un permiso perdido (#233).
+    fun rememberOriginalDeleted() {
+        val u = sourceUri?.toString() ?: return
+        scope.launch(Dispatchers.IO) {
+            SessionIndexStore.markOriginalDeleted(context.filesDir, u)
+        }
+    }
     val deleteRequestLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
+            rememberOriginalDeleted()
             Toast.makeText(context, resources.getString(R.string.delete_original_done), Toast.LENGTH_SHORT).show()
         }
     }
@@ -646,6 +655,7 @@ fun EditorScreen(
             }
         }.getOrDefault(false)
         if (deleted) {
+            rememberOriginalDeleted()
             Toast.makeText(context, resources.getString(R.string.delete_original_done), Toast.LENGTH_SHORT).show()
             return
         }
@@ -1312,6 +1322,8 @@ fun EditorScreen(
     // Sesion guardada cuya foto ya no se alcanza: id de la sesion a la espera de que el
     // usuario vuelva a senalar donde esta la foto.
     var relinkSession by remember { mutableStateOf<String?>(null) }
+    // Si lo que falta es una foto que el usuario mando borrar desde aqui (#233).
+    var relinkDeleted by remember { mutableStateOf(false) }
 
     val relinkPicker = rememberLauncherForActivityResult(OpenImageDocument()) { picked: Uri? ->
         val sessionId = relinkSession
@@ -1378,6 +1390,9 @@ fun EditorScreen(
                     PreviewRender.isUnreachable(context.contentResolver, target)
                 }
             ) {
+                relinkDeleted = withContext(Dispatchers.IO) {
+                    SessionIndexStore.originalWasDeleted(context.filesDir, sessionId)
+                }
                 relinkSession = sessionId
                 return@LaunchedEffect
             }
@@ -4752,11 +4767,27 @@ fun EditorScreen(
                 relinkSession = null
                 onHome()
             },
-            title = { Text(stringResource(R.string.relink_title)) },
-            text = { Text(stringResource(R.string.relink_body)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (relinkDeleted) R.string.relink_deleted_title else R.string.relink_title
+                    )
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (relinkDeleted) R.string.relink_deleted_body else R.string.relink_body
+                    )
+                )
+            },
             confirmButton = {
                 Button(onClick = { relinkPicker.launch("image/*") }) {
-                    Text(stringResource(R.string.relink_find))
+                    Text(
+                        stringResource(
+                            if (relinkDeleted) R.string.relink_find_copy else R.string.relink_find
+                        )
+                    )
                 }
             },
             dismissButton = {

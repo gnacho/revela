@@ -24,7 +24,16 @@ data class SessionEntry(
      * 0 son las entradas escritas antes de esto, que llevan la fecha congelada dentro de
      * [displayName] y se siguen ensenando tal cual.
      */
-    val labelDateAt: Long = 0
+    val labelDateAt: Long = 0,
+    /**
+     * La foto original la borro el usuario desde la propia app (#233).
+     *
+     * Se guarda porque despues no se puede deducir: abrir una foto borrada y abrir una
+     * cuyo permiso se perdio fallan las dos con FileNotFoundException, y la sesion
+     * acababa diciendo que habia que volver a dar un permiso que nadie habia quitado,
+     * sobre una foto que ya no existe. Quien si lo sabe es el momento del borrado.
+     */
+    val originalDeleted: Boolean = false
 )
 
 /** Codec JSON puro (testeable en JVM) del indice de sesiones. */

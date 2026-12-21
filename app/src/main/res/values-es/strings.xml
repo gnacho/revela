@@ -546,4 +546,7 @@
     <string name="relink_title">¿Dónde está esta foto?</string>
     <string name="relink_body">revela no alcanza la foto con la que se hizo esta sesión. Android no deja que una aplicación se lleve el permiso para leer una foto en una copia de seguridad ni al reinstalar, así que hay que volver a dárselo. Tus ajustes están a salvo: señala la foto y la sesión sigue donde estaba.</string>
     <string name="relink_find">Buscar la foto</string>
+    <string name="relink_deleted_title">Borraste esta foto</string>
+    <string name="relink_deleted_body">Esta foto se borró del dispositivo desde revela, así que no queda original al que aplicar estos ajustes. Los ajustes siguen aquí: si queda una copia en algún sitio, señálala y la sesión sigue donde estaba. Si no, puedes quitar la sesión de la biblioteca.</string>
+    <string name="relink_find_copy">Buscar una copia</string>
 </resources>
