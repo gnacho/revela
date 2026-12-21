@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.revela.core.CustomStyle
 import app.revela.core.LookCodec
+import app.revela.core.OneShot
 import app.revela.core.Qr
 
 /**
@@ -102,13 +103,17 @@ fun ImportLookDialog(
     onDismiss: () -> Unit,
     /** Abre el selector de fotos para leer un QR; null deja el dialogo como estaba. */
     onScan: (() -> Unit)? = null,
-    /** Lo ultimo que se leyo de una imagen. Cambiarlo rellena el campo. */
-    scanned: String? = null
+    /** La ultima lectura de una imagen, pendiente de recoger. */
+    scanned: OneShot<String>? = null
 ) {
     var text by remember { mutableStateOf(initial) }
     // Lo leido entra en el campo en vez de importarse solo: lo que diga el codigo se ve
-    // antes de aceptarlo, igual que cuando se pega a mano.
-    LaunchedEffect(scanned) { if (!scanned.isNullOrBlank()) text = scanned }
+    // antes de aceptarlo, igual que cuando se pega a mano. Se recoge de su OneShot, que
+    // lo suelta una sola vez: leer otra vez el mismo codigo vuelve a llegar aqui, y un
+    // codigo ya recogido no reaparece al volver a abrir el dialogo (#207).
+    LaunchedEffect(scanned) {
+        scanned?.take()?.takeIf { it.isNotBlank() }?.let { text = it }
+    }
     val result = remember(text) {
         if (text.isBlank()) null else LookCodec.decode(text)
     }
