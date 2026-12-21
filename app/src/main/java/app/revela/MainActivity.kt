@@ -1040,7 +1040,10 @@ fun EditorScreen(
         // lienzo que se ve, y ese lienzo acaba de cambiar (#182). Va antes de tocar la
         // geometria para que nadie pueda leer la pila a medio girar.
         stack.turnPoints(quarters)
-        geometry = geometry.copy(quarterTurns = geometry.quarterTurns + quarters)
+        // Y el recorte con ellos (#188): sus cuatro bordes tambien son fracciones del lienzo
+        // que se ve. Si los puntos giran y el encuadre no, un punto puesto dentro del
+        // encuadre puede acabar fuera, que es peor que no girar ninguno de los dos.
+        geometry = geometry.turned(quarters)
         viewScale = 1f
         viewOffset = Offset.Zero
         stackVersion++
