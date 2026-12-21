@@ -533,6 +533,40 @@ class EditStack(
         current = current.filterNot { it.toolId == edit.toolId } + edit
     }
 
+    /**
+     * Mete las capas de un estilo personal ENCIMA de las que ya tiene la foto (#190).
+     *
+     * Antes el carrusel hacia `stack = otro` y la foto perdia todo lo editado de golpe, sin
+     * aviso y sin vuelta atras: medido, una vineta desaparecia al tocar un estilo y ningun
+     * deshacer la traia de vuelta, porque el reemplazo cambiaba el objeto entero y el nuevo
+     * venia sin historial. Media hora de pincel se iba en un toque.
+     *
+     * Cada capa del estilo entra como entraria por [apply]: sustituye a la de SU herramienta
+     * y se va al final, dejando en paz al resto de la pila. Asi el carrusel significa lo
+     * mismo en sus dos mitades, porque los looks de fabrica ya iban por [apply].
+     *
+     * Va con UN solo [pushUndo] para todas, que es lo que el usuario entiende por "el
+     * estilo": un toque, un deshacer.
+     *
+     * [styleMasks] son las mascaras del estilo. La mascara de una capa que el estilo trae es
+     * la suya o ninguna: conservar la que hubiera recortaria la capa nueva con un pincel
+     * pintado para otra cosa, y el usuario no vería donde. Las de las demas capas no se
+     * tocan, igual que las capas.
+     *
+     * Devuelve false si el estilo esta vacio, sin apilar nada ni gastar un paso de deshacer.
+     */
+    fun applyStyle(styleEdits: List<Edit>, styleMasks: Map<String, LayerMask> = emptyMap()): Boolean {
+        if (styleEdits.isEmpty()) return false
+        pushUndo()
+        var next = current
+        for (e in styleEdits) next = next.filterNot { it.toolId == e.toolId } + e
+        current = next
+        val tocadas = styleEdits.map { it.toolId }.toSet()
+        currentMasks = (currentMasks - tocadas) +
+            styleMasks.filterKeys { it in tocadas }.filterValues { !it.isEmpty }
+        return true
+    }
+
     /** Elimina el edit de una herramienta (equivale a restablecerla). Devuelve true si habia algo. */
     fun removeTool(toolId: String): Boolean {
         if (current.none { it.toolId == toolId }) return false

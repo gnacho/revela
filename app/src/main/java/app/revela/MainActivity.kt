@@ -4221,7 +4221,10 @@ fun EditorScreen(
                         selectedCustomId = selectedCustomId,
                         onSelectCustom = { cs ->
                             runCatching { EditStack.fromJson(cs.editsJson) }.getOrNull()?.let { st ->
-                                stack = st
+                                // Encima de lo que la foto ya tenga, no en su lugar (#190):
+                                // sustituir la pila entera se llevaba por delante todo lo
+                                // editado y el deshacer no lo recuperaba.
+                                stack.applyStyle(st.edits, st.masks)
                                 selectedCustomId = cs.id
                                 stackVersion++
                                 persistSession()
