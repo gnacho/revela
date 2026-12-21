@@ -2,6 +2,7 @@ package app.revela.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -200,10 +201,12 @@ class PointTurnTest {
     }
 
     @Test
-    fun `el historial se gira con la pila`() {
-        // La parte que no se ve: si las instantaneas se quedan en el marco de antes, el
-        // primer deshacer tras un giro devuelve los puntos al sitio equivocado. Seria el
-        // mismo fallo, escondido detras de un boton mas.
+    fun `el giro es un paso de deshacer, y vuelve con los puntos`() {
+        // Hasta #205 el giro no se podia deshacer: giraba los puntos de TODO el historial
+        // para dejarlos en el marco nuevo y no apilaba paso ninguno, asi que el primer
+        // deshacer tras girar se saltaba el giro y revertia la edicion anterior. Ahora cada
+        // instantanea lleva su propio encuadre, asi que una guardada antes del giro es
+        // coherente consigo misma y deshacer la devuelve entera: puntos y marco a la vez.
         val stack = EditStack()
         stack.apply(Edit.Vignette(strength = 0.5f, centerX = 0.2f, centerY = 0.3f))
         stack.apply(Edit.Vignette(strength = 0.5f, centerX = 0.8f, centerY = 0.9f))
@@ -212,51 +215,60 @@ class PointTurnTest {
         val ahora = stack.edits.filterIsInstance<Edit.Vignette>().first()
         val esperadoAhora = PointTurn.fraction(0.8f, 0.9f, 1)
         assertEquals(esperadoAhora.first, ahora.centerX, "la vineta de ahora no se ha girado")
+        assertEquals(1, stack.geometry.quarterTurns, "el marco tiene que haberse girado un cuarto")
 
-        assertTrue(stack.undo(), "deberia haber algo que deshacer")
+        assertTrue(stack.undo(), "el giro tiene que ser algo que deshacer")
         val antes = stack.edits.filterIsInstance<Edit.Vignette>().first()
-        val esperadoAntes = PointTurn.fraction(0.2f, 0.3f, 1)
-        assertEquals(
-            esperadoAntes.first, antes.centerX, 1e-6f,
-            "tras deshacer, la vineta ha vuelto a las coordenadas de antes del giro"
-        )
-        assertEquals(esperadoAntes.second, antes.centerY, 1e-6f, "tras deshacer, la y es la de antes del giro")
+        assertEquals(0, stack.geometry.quarterTurns, "deshacer el giro devuelve el marco de antes")
+        assertEquals(0.8f, antes.centerX, 1e-6f, "y con el, los puntos sin girar")
+        assertEquals(0.9f, antes.centerY, 1e-6f, "y con el, los puntos sin girar")
 
-        // Y el rehacer tambien, que guarda su propia instantanea.
         assertTrue(stack.redo(), "deberia haber algo que rehacer")
         val otraVez = stack.edits.filterIsInstance<Edit.Vignette>().first()
-        assertEquals(esperadoAhora.first, otraVez.centerX, 1e-6f, "el rehacer ha traido coordenadas sin girar")
+        assertEquals(1, stack.geometry.quarterTurns, "rehacer vuelve a girar el marco")
+        assertEquals(esperadoAhora.first, otraVez.centerX, 1e-6f, "y los puntos con el")
+
+        // Y el deshacer de antes del giro sigue llegando a la primera vineta, en SU marco.
+        assertTrue(stack.undo(), "deshacer el giro")
+        assertTrue(stack.undo(), "deshacer la segunda vineta")
+        val primera = stack.edits.filterIsInstance<Edit.Vignette>().first()
+        assertEquals(0, stack.geometry.quarterTurns, "sin girar")
+        assertEquals(0.2f, primera.centerX, 1e-6f, "la primera vineta, en el marco en que se puso")
     }
 
     @Test
-    fun `el rehacer que ya estaba guardado antes del giro tambien se gira`() {
-        // El caso que se escapa al anterior: alli el monton de rehacer estaba VACIO cuando
-        // se giro, asi que girarlo o no daba igual. Aqui se deshace primero, con lo que hay
-        // algo guardado para rehacer, y entonces se gira. Sin esto, el rehacer tras un giro
-        // devuelve un punto del marco de antes.
+    fun `girar descarta el rehacer pendiente, como cualquier otra accion`() {
+        // Antes el giro no tocaba el monton de rehacer, solo giraba sus puntos. Ahora es una
+        // accion con su paso, asi que abre rama nueva y tira la vieja: rehacer despues de
+        // deshacer y girar traeria una edicion escrita en un marco que ya no existe.
         val stack = EditStack()
         stack.apply(Edit.Vignette(strength = 0.5f, centerX = 0.2f, centerY = 0.3f))
         stack.apply(Edit.Vignette(strength = 0.5f, centerX = 0.8f, centerY = 0.9f))
         assertTrue(stack.undo(), "deberia haber algo que deshacer")
-        stack.turnPoints(1)
-        assertTrue(stack.redo(), "deberia haber algo que rehacer")
+        assertTrue(stack.canRedo, "y algo que rehacer antes de girar")
 
-        val v = stack.edits.filterIsInstance<Edit.Vignette>().first()
-        val esperado = PointTurn.fraction(0.8f, 0.9f, 1)
-        assertEquals(esperado.first, v.centerX, 1e-6f, "el rehacer guardado antes del giro no se ha girado")
-        assertEquals(esperado.second, v.centerY, 1e-6f, "el rehacer guardado antes del giro no se ha girado")
+        stack.turnPoints(1)
+
+        assertFalse(stack.canRedo, "girar abre rama nueva: el rehacer de antes se descarta")
+        assertTrue(stack.undo(), "el giro si se deshace")
+        assertEquals(0, stack.geometry.quarterTurns, "y devuelve el marco")
     }
 
     @Test
-    fun `las mascaras del historial tambien`() {
+    fun `las mascaras vuelven en el marco en que se pintaron`() {
         val stack = EditStack()
         stack.setMask(Tool.EXPOSURE, LayerMask(strokes = listOf(HealStroke(0.1f, listOf(0.2f), listOf(0.3f)))))
         stack.setMask(Tool.EXPOSURE, LayerMask(strokes = listOf(HealStroke(0.1f, listOf(0.7f), listOf(0.6f)))))
         stack.turnPoints(1)
+
+        val girada = stack.maskFor(Tool.EXPOSURE)!!.strokes[0]
+        val esperadaGirada = PointTurn.fraction(0.7f, 0.6f, 1)
+        assertEquals(esperadaGirada.first, girada.xs[0], 1e-6f, "la mascara de ahora no se ha girado")
+
         assertTrue(stack.undo(), "deberia haber algo que deshacer")
         val m = stack.maskFor(Tool.EXPOSURE)!!.strokes[0]
-        val esperado = PointTurn.fraction(0.2f, 0.3f, 1)
-        assertEquals(esperado.first, m.xs[0], 1e-6f, "la mascara del historial no se ha girado")
-        assertEquals(esperado.second, m.ys[0], 1e-6f, "la mascara del historial no se ha girado")
+        assertEquals(0, stack.geometry.quarterTurns, "deshacer el giro devuelve el marco")
+        assertEquals(0.7f, m.xs[0], 1e-6f, "y la mascara vuelve sin girar, con el")
+        assertEquals(0.6f, m.ys[0], 1e-6f, "y la mascara vuelve sin girar, con el")
     }
 }

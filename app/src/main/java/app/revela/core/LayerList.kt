@@ -13,28 +13,62 @@ data class LayerRow(
     /** Hay una mascara pintada para esta capa. */
     val masked: Boolean = false,
     /** La capa admite mascara (ver [FramePipeline.isMaskable]). */
-    val maskable: Boolean = true
+    val maskable: Boolean = true,
+    /**
+     * La capa se puede ocultar con el ojo. El encuadre no: "ocultar el recorte" seria
+     * devolver la foto entera, y eso no es comparar un ajuste, es otra foto (#205).
+     */
+    val hideable: Boolean = true
 )
 
 object LayerList {
 
-    /** Orden de presentacion: el orden real del stack (de la primera a la ultima aplicada). */
+    /**
+     * Orden de presentacion: el orden real del stack (de la primera a la ultima aplicada).
+     *
+     * El encuadre va DELANTE de todas y solo si se ha tocado. Delante porque es el marco en
+     * cuyas fracciones estan escritas las demas: recortar no se aplica encima de una vineta,
+     * define el rectangulo contra el que esa vineta se mide. Y aparece porque antes no
+     * aparecia: con la foto recortada y girada 41,7 grados la hoja decia "ninguna edicion"
+     * (#205). [geometryLabel] vacio = no ponerla, que es lo que necesitan las llamadas que
+     * no tienen de donde sacar el texto traducido.
+     */
     fun rows(
         edits: List<Edit>,
         hidden: Set<String>,
         masks: Map<String, LayerMask> = emptyMap(),
+        geometry: GeometryModel = GeometryModel(),
+        geometryLabel: String = "",
         labelFor: (Edit) -> String
     ): List<LayerRow> =
-        edits.map { edit ->
+        geometryRow(geometry, geometryLabel) +
+            edits.map { edit ->
+                LayerRow(
+                    toolId = edit.toolId,
+                    label = labelFor(edit),
+                    hidden = edit.toolId in hidden,
+                    tool = edit.toolId,
+                    masked = masks[edit.toolId]?.isEmpty == false,
+                    maskable = FramePipeline.isMaskable(edit)
+                )
+            }
+
+    /** Id de la fila del encuadre: la misma herramienta que se abre al tocarla. */
+    const val GEOMETRY_ROW = Tool.CROP
+
+    private fun geometryRow(geometry: GeometryModel, label: String): List<LayerRow> =
+        if (label.isEmpty() || geometry == GeometryModel()) emptyList()
+        else listOf(
             LayerRow(
-                toolId = edit.toolId,
-                label = labelFor(edit),
-                hidden = edit.toolId in hidden,
-                tool = edit.toolId,
-                masked = masks[edit.toolId]?.isEmpty == false,
-                maskable = FramePipeline.isMaskable(edit)
+                toolId = GEOMETRY_ROW,
+                label = label,
+                hidden = false,
+                tool = GEOMETRY_ROW,
+                masked = false,
+                maskable = false,
+                hideable = false
             )
-        }
+        )
 
     /** Edits que se deben renderizar: los que no estan ocultos y no son de valor neutro. */
     fun visibleEdits(edits: List<Edit>, hidden: Set<String>): List<Edit> =
@@ -48,7 +82,12 @@ object LayerList {
      * que se persiste, que es justo lo que permite volver a mostrarlas con sus valores.
      */
     fun visibleStack(stack: EditStack, hidden: Set<String>): EditStack =
-        if (hidden.isEmpty()) stack else EditStack(visibleEdits(stack.edits, hidden), stack.masks)
+        if (hidden.isEmpty()) stack
+        else EditStack(visibleEdits(stack.edits, hidden), stack.masks)
+            // El encuadre viaja con ella aunque hoy nadie se lo pregunte a esta copia: una
+            // pila que dice tener el marco entero cuando la de verdad esta recortada es una
+            // trampa esperando al siguiente que la lea.
+            .also { it.adoptGeometry(stack.geometry) }
 
     /**
      * Las capas ocultas que siguen teniendo capa.
