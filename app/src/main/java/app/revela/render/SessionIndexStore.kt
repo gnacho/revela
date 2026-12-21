@@ -93,6 +93,9 @@ object SessionIndexStore {
             val thumbPath = prev.firstOrNull { it.id == id }?.thumbPath
                 ?: if (thumbFile(dir, id).exists()) thumbRelPath(id) else ""
             val note = prev.firstOrNull { it.id == id }?.note ?: ""
+            // Se conserva como la nota: borrar el original y seguir ajustando vuelve a
+            // pasar por aqui, y la marca no puede perderse en ese camino (#233).
+            val borrada = prev.firstOrNull { it.id == id }?.originalDeleted == true
             val entries = prev.filterNot { it.id == id }
             val updated = entries + SessionEntry(
                 id = id,
@@ -106,7 +109,8 @@ object SessionIndexStore {
                 note = note,
                 // La fecha va como instante: el formato lo pone quien pinta la tarjeta,
                 // con el idioma de la pantalla y no con el de hace tres meses (#221).
-                labelDateAt = takenAt ?: now
+                labelDateAt = takenAt ?: now,
+                originalDeleted = borrada
             )
             indexFile(dir).writeText(SessionIndexCodec.toJson(updated))
             prune(dir, updated)
@@ -203,6 +207,29 @@ object SessionIndexStore {
         delete(dir, oldId)
         return id
     }
+
+    /**
+     * Deja constancia de que el original de esta foto lo borro el usuario desde la app (#233).
+     *
+     * Por URI y no por id de sesion porque quien borra es el editor, que tiene la foto
+     * abierta y no siempre el id. No crea nada: si esa foto no tenia sesion guardada no
+     * hay tarjeta que vaya a reabrirse y no hay nada que explicar.
+     */
+    fun markOriginalDeleted(dir: File, uri: String) {
+        val id = idFor(uri)
+        val entries = SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
+        if (entries.none { it.id == id }) return
+        indexFile(dir).writeText(
+            SessionIndexCodec.toJson(
+                entries.map { if (it.id == id) it.copy(originalDeleted = true) else it }
+            )
+        )
+    }
+
+    /** Si consta que el original de esta sesion lo borro el usuario desde la app (#233). */
+    fun originalWasDeleted(dir: File, id: String): Boolean =
+        SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
+            .firstOrNull { it.id == id }?.originalDeleted == true
 
     fun delete(dir: File, id: String) {
         sessionFile(dir, id).delete()

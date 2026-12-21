@@ -544,4 +544,7 @@
     <string name="relink_title">Where is this photo?</string>
     <string name="relink_body">revela cannot reach the photo this session was made from. Android does not let an app carry the permission to read a photo across a backup or a reinstall, so it has to be granted again. Your edits are safe: point at the photo and the session picks up where it was.</string>
     <string name="relink_find">Find the photo</string>
+    <string name="relink_deleted_title">You deleted this photo</string>
+    <string name="relink_deleted_body">This photo was deleted from the device from revela, so there is no original left to apply these edits to. The edits themselves are still here: if a copy survives somewhere, point at it and the session picks up where it was. If not, the session can be removed from the library.</string>
+    <string name="relink_find_copy">Find a copy</string>
 </resources>
