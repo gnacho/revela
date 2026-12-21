@@ -52,6 +52,28 @@ object EffectiveAdjustments {
         return a
     }
 
+    /**
+     * Varias herramientas en curso a la vez (#226).
+     *
+     * Ajustar imagen es un panel con ocho parametros y una sola visita: desde que confirma
+     * en el tick en vez de en cada dedo levantado, el preview tiene que ensenar TODOS los
+     * que se hayan tocado, no solo el que se arrastra ahora.
+     */
+    fun withWorking(
+        base: ColorMath.Adjustments,
+        toolIds: List<String>,
+        working: ColorMath.Adjustments?
+    ): ColorMath.Adjustments {
+        if (working == null) return base
+        var out = base
+        for (id in toolIds) out = withWorking(out, id, working)
+        return out
+    }
+
+    /** Edits en curso de varias herramientas, en el orden en que se pidan (#226). */
+    fun workingEditsFor(toolIds: List<String>, a: ColorMath.Adjustments): List<Edit> =
+        toolIds.flatMap { workingEditsFor(it, a) }
+
     /** Sustituye SOLO el campo de la herramienta activa por el valor en curso (pre-commit). */
     fun withWorking(base: ColorMath.Adjustments, toolId: String, working: ColorMath.Adjustments?): ColorMath.Adjustments {
         if (working == null) return base
@@ -151,6 +173,31 @@ object EffectiveAdjustments {
                 }
             else -> null
         }
+
+    /**
+     * Mismo ajuste con UN parametro cambiado (#226).
+     *
+     * Ajustar imagen encadena varios parametros antes de confirmar, asi que cada uno
+     * tiene que entrar sobre el resultado del anterior. Vive aqui, y no en la pantalla,
+     * porque esa cadena es justo lo que hay que poder probar.
+     */
+    fun withParam(
+        base: ColorMath.Adjustments,
+        toolId: String,
+        wbParam: WbParam,
+        value: Float
+    ): ColorMath.Adjustments = when (toolId) {
+        Tool.EXPOSURE -> base.copy(exposureStops = value)
+        Tool.CONTRAST -> base.copy(contrast = value)
+        Tool.SATURATION -> base.copy(saturation = value)
+        Tool.AMBIANCE -> base.copy(ambiance = value)
+        Tool.HIGHLIGHTS -> base.copy(highlights = value)
+        Tool.SHADOWS -> base.copy(shadows = value)
+        Tool.WHITE_BALANCE ->
+            if (wbParam == WbParam.TEMPERATURE) base.copy(temperature = value)
+            else base.copy(tint = value)
+        else -> base
+    }
 
     fun rangeFor(toolId: String): ClosedFloatingPointRange<Float> = when (toolId) {
         Tool.EXPOSURE -> -2f..2f

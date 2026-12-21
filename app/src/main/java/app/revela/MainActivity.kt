@@ -597,6 +597,10 @@ fun EditorScreen(
     // Navegacion estilo Snapseed
     var bottomTab by remember { mutableStateOf(BottomTab.NONE) }
     var tuneParam by remember { mutableStateOf(TuneParam.EXPOSURE) }
+    // Parametros tocados en ESTA visita a Ajustar imagen (#226). La herramienta confirma
+    // en el tick como las demas, asi que hasta entonces los valores viven aqui y en
+    // workingAdj: el preview los pinta, la pila no los ha visto y la X los tira.
+    var tuneTouched by remember { mutableStateOf(emptySet<String>()) }
     var paramMenuVisible by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showNote by remember { mutableStateOf(false) }
@@ -898,10 +902,37 @@ fun EditorScreen(
         else -> t.id
     }
 
+    /**
+     * Herramientas de color con valor en curso (#226).
+     *
+     * Normalmente es una, la activa. En Ajustar imagen son todas las que se hayan tocado
+     * desde que se abrio el panel, porque ahi la confirmacion es el tick y no el dedo
+     * levantado: el parametro que se arrastra ahora va el ULTIMO para que gane si el
+     * usuario vuelve sobre uno que ya habia movido.
+     */
+    fun activeColourToolIds(): List<String> {
+        val activo = activeColourToolId()
+        if (activeTool != EditorTool.TUNE) return listOf(activo)
+        return (tuneTouched - activo).toList() + activo
+    }
+
+    /**
+     * Entrar en una herramienta desde la rejilla, los favoritos o la hoja de capas.
+     *
+     * Limpia lo que estuviera en curso: desde #226 Ajustar imagen guarda sus parametros
+     * sin confirmar, y esos no pueden viajar a la herramienta siguiente.
+     */
+    fun openTool(t: EditorTool) {
+        tuneTouched = emptySet()
+        workingAdj = null
+        activeTool = t
+        bottomTab = BottomTab.NONE
+    }
+
     fun effective(): app.revela.core.ColorMath.Adjustments =
         EffectiveAdjustments.withWorking(
             EffectiveAdjustments.from(stack),
-            activeColourToolId(),
+            activeColourToolIds(),
             workingAdj
         )
 
@@ -949,29 +980,20 @@ fun EditorScreen(
         }
     }
 
-    /** Ajuste de trabajo para un parametro de Ajustar (WB conserva el campo no tocado). */
-    fun workingFor(tp: TuneParam, v: Float): app.revela.core.ColorMath.Adjustments {
-        val cur = EffectiveAdjustments.from(stack)
-        return when (tp) {
-            TuneParam.EXPOSURE -> cur.copy(exposureStops = v)
-            TuneParam.CONTRAST -> cur.copy(contrast = v)
-            TuneParam.SATURATION -> cur.copy(saturation = v)
-            TuneParam.AMBIANCE -> cur.copy(ambiance = v)
-            TuneParam.HIGHLIGHTS -> cur.copy(highlights = v)
-            TuneParam.SHADOWS -> cur.copy(shadows = v)
-            TuneParam.TEMPERATURE -> cur.copy(temperature = v)
-            TuneParam.TINT -> cur.copy(tint = v)
-        }
-    }
-
-    fun commitParamValue(tp: TuneParam, value: Float) {
-        val edit = EffectiveAdjustments.buildEdit(tp.toolId, effective(), tp.wbParam, value) ?: return
-        stack.apply(edit)
-        stackVersion++
-        workingAdj = null
-        dragValue = Float.NaN
-        persistSession()
-    }
+    /**
+     * Ajuste de trabajo para un parametro de Ajustar (WB conserva el campo no tocado).
+     *
+     * Parte de lo que ya hubiera en curso, no de la pila (#226): desde que la herramienta
+     * confirma en el tick, los parametros anteriores de la visita viven SOLO aqui, y
+     * leer la pila los devolvia a cero en cuanto se tocaba el siguiente.
+     */
+    fun workingFor(tp: TuneParam, v: Float): app.revela.core.ColorMath.Adjustments =
+        EffectiveAdjustments.withParam(
+            workingAdj ?: EffectiveAdjustments.from(stack),
+            tp.toolId,
+            tp.wbParam,
+            v
+        )
 
     /** AUTO de un toque: auto-niveles sobre la base; sustituye los ajustes tonales. */
     fun runAuto() {
@@ -1021,7 +1043,7 @@ fun EditorScreen(
         workingAdj?.let { adj ->
             list = EffectiveAdjustments.mergeWorking(
                 list,
-                EffectiveAdjustments.workingEditsFor(activeColourToolId(), adj)
+                EffectiveAdjustments.workingEditsFor(activeColourToolIds(), adj)
             )
         }
         // Capas ocultas: se conservan en la pila (y en el JSON) pero no se pintan
@@ -1210,6 +1232,7 @@ fun EditorScreen(
                 originalBitmap = loaded?.toBitmap()
                 sourceUri = uri
                 activeTool = null
+                tuneTouched = emptySet()
                 workingAdj = null
                 workingGeometry = null
                 workingPoint = null
@@ -2585,14 +2608,26 @@ fun EditorScreen(
                                             },
                                             onDragEnd = {
                                                 paramMenuVisible = false
+                                                // El dedo levantado NO es confirmar (#226):
+                                                // el valor se queda en curso hasta el tick,
+                                                // que es lo que hacen las otras herramientas
+                                                // y lo que la X promete poder deshacer.
                                                 if (mode == 2 && !dragValue.isNaN()) {
-                                                    commitParamValue(tuneParam, dragValue)
+                                                    tuneTouched = tuneTouched + tuneParam.toolId
+                                                    dragValue = Float.NaN
                                                 }
                                                 mode = 0
                                             },
                                             onDragCancel = {
                                                 paramMenuVisible = false
-                                                workingAdj = null
+                                                // Cancelar es cancelar ESTE gesto, no la
+                                                // visita entera (#226): el parametro vuelve
+                                                // al valor que tenia al empezar y lo que ya
+                                                // estuviera tocado se queda como estaba.
+                                                workingAdj =
+                                                    if (mode == 2) workingFor(paramAtStart, startValue)
+                                                    else if (tuneTouched.isEmpty()) null
+                                                    else workingAdj
                                                 dragValue = Float.NaN
                                                 mode = 0
                                             }
@@ -4243,8 +4278,7 @@ fun EditorScreen(
                     favorites = favorites.toSet(),
                     onToggleFavorite = { toggleFavorite(it) },
                     onSelect = {
-                        activeTool = it
-                        bottomTab = BottomTab.NONE
+                        openTool(it)
                     }
                 )
             }
@@ -4335,8 +4369,7 @@ fun EditorScreen(
                 FavoritesBar(
                     favorites = favorites,
                     onSelect = {
-                        activeTool = it
-                        bottomTab = BottomTab.NONE
+                        openTool(it)
                     },
                     onEdit = { showFavEditor = true }
                 )
@@ -4539,12 +4572,27 @@ fun EditorScreen(
                 strokeY.clear()
                 workingEdit = null
                 workingRemoval = null
+                // Ajustar imagen tira lo de la visita entera, que es lo que este boton
+                // promete y lo que antes no cumplia: el valor ya estaba en la pila (#226).
+                tuneTouched = emptySet()
                 // La mascara en curso se descarta; la que ya estaba guardada no se toca.
                 maskTarget = null
                 maskStrokes = emptyList()
             }) { Icon(Icons.Outlined.Close, stringResource(R.string.close_tool), tint = Ui.icon) }
             IconButton(onClick = {
                 when (activeTool) {
+                    // Ajustar imagen confirma aqui, no en cada dedo levantado (#226), y los
+                    // parametros de la visita entran juntos: un tick, un deshacer.
+                    EditorTool.TUNE -> {
+                        val adj = workingAdj
+                        if (adj != null && tuneTouched.isNotEmpty()) {
+                            val edits = EffectiveAdjustments.workingEditsFor(tuneTouched.toList(), adj)
+                            if (stack.applyAll(edits)) {
+                                stackVersion++
+                                persistSession()
+                            }
+                        }
+                    }
                     EditorTool.CROP -> {
                         workingGeometry?.let { commitGeometry(it) }
                     }
@@ -4614,6 +4662,7 @@ fun EditorScreen(
                     }
                 }
                 workingAdj = null
+                tuneTouched = emptySet()
                 workingGeometry = null
                 workingPoint = null
                 activePoint = -1
@@ -4795,16 +4844,12 @@ fun EditorScreen(
             },
             onEdit = { row ->
                 showLayers = false
-                openToolForLayer(row.toolId)?.let { tool ->
-                    activeTool = tool
-                    bottomTab = BottomTab.NONE
-                }
+                openToolForLayer(row.toolId)?.let { tool -> openTool(tool) }
             },
             onMask = { row ->
                 showLayers = false
                 maskTarget = row.toolId
-                activeTool = EditorTool.MASK
-                bottomTab = BottomTab.NONE
+                openTool(EditorTool.MASK)
             },
             onDelete = { row ->
                 // La fila del encuadre no tiene edit que quitar: borrarla es devolver el
