@@ -567,6 +567,26 @@ class EditStack(
     }
 
     /**
+     * Varias capas de UNA sola vez: un paso de deshacer para todas (#226).
+     *
+     * Lo que el usuario ha hecho es una cosa - confirmar una herramienta, tocar un estilo -
+     * aunque por dentro toque varias capas. Ajustar exposicion, contraste y saturacion en
+     * la misma visita a Ajustar imagen gastaba tres deshaceres, uno por parametro, y el
+     * usuario no tenia forma de saber cuantos le iban a hacer falta.
+     *
+     * Cada edit sustituye al de SU herramienta y se va al final, igual que en [apply].
+     * Devuelve false con la lista vacia, sin tocar la pila ni gastar un paso.
+     */
+    fun applyAll(edits: List<Edit>): Boolean {
+        if (edits.isEmpty()) return false
+        pushUndo()
+        var next = current
+        for (e in edits) next = next.filterNot { it.toolId == e.toolId } + e
+        current = next
+        return true
+    }
+
+    /**
      * Mete las capas de un estilo personal ENCIMA de las que ya tiene la foto (#190).
      *
      * Antes el carrusel hacia `stack = otro` y la foto perdia todo lo editado de golpe, sin
@@ -589,11 +609,7 @@ class EditStack(
      * Devuelve false si el estilo esta vacio, sin apilar nada ni gastar un paso de deshacer.
      */
     fun applyStyle(styleEdits: List<Edit>, styleMasks: Map<String, LayerMask> = emptyMap()): Boolean {
-        if (styleEdits.isEmpty()) return false
-        pushUndo()
-        var next = current
-        for (e in styleEdits) next = next.filterNot { it.toolId == e.toolId } + e
-        current = next
+        if (!applyAll(styleEdits)) return false
         val tocadas = styleEdits.map { it.toolId }.toSet()
         currentMasks = (currentMasks - tocadas) +
             styleMasks.filterKeys { it in tocadas }.filterValues { !it.isEmpty }
