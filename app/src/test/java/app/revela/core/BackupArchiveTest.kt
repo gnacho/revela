@@ -278,6 +278,63 @@ class BackupArchiveTest {
         assertTrue("0.1.11" in manifest, "y que version de la aplicacion lo hizo")
     }
 
+    /** Los nombres que hay dentro del zip. */
+    private fun entryNames(bytes: ByteArray): List<String> {
+        val names = mutableListOf<String>()
+        java.util.zip.ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            while (true) {
+                val e = zip.nextEntry ?: break
+                names += e.name
+                zip.closeEntry()
+            }
+        }
+        return names
+    }
+
+    @Test
+    fun `la copia no se lleva la sesion unica de las versiones viejas`() {
+        // Duplicaba byte a byte un sessions/<id>.json y nadie la leia al importar (#209).
+        val source = tmpDir()
+        populate(source)
+        File(source, "revela_session.json").writeText("""{"uri":"content://a/1","edits":[]}""")
+
+        val names = entryNames(exportToBytes(source))
+
+        assertFalse("revela_session.json" in names, "esta en la copia: $names")
+        assertTrue("revela_index.json" in names, "el indice si va, que es el que se restaura")
+    }
+
+    @Test
+    fun `una copia vieja que la trae se importa igual y no la escribe`() {
+        val source = tmpDir()
+        populate(source)
+        val conLegacy = ByteArrayOutputStream()
+        ZipOutputStream(conLegacy).use { zip ->
+            java.util.zip.ZipInputStream(ByteArrayInputStream(exportToBytes(source))).use { old ->
+                while (true) {
+                    val e = old.nextEntry ?: break
+                    zip.putNextEntry(ZipEntry(e.name))
+                    old.copyTo(zip)
+                    zip.closeEntry()
+                    old.closeEntry()
+                }
+            }
+            zip.putNextEntry(ZipEntry("revela_session.json"))
+            zip.write("""{"uri":"content://borrada/9","edits":[]}""".toByteArray())
+            zip.closeEntry()
+        }
+
+        val target = tmpDir()
+        val result = BackupArchive.import(target, ByteArrayInputStream(conLegacy.toByteArray()))
+
+        assertIs<BackupArchive.ImportResult.Imported>(result, "la copia vieja sigue valiendo")
+        assertEquals(2, result.added.sessions, "y trae sus sesiones")
+        assertFalse(
+            File(target, "revela_session.json").exists(),
+            "restaurarla resucitaria la edicion de una sesion que quiza ya no existe"
+        )
+    }
+
     @Test
     fun `la copia no lleva las fotos, solo lo que pesa poco`() {
         val source = tmpDir()
