@@ -252,6 +252,14 @@ object ExportProcessor {
             val ext = if (options.png) "png" else "jpg"
             val stamp = System.currentTimeMillis()
             val temp = java.io.File(context.cacheDir, "revela_export_$stamp.$ext")
+            // Un editor de fotos no produce un pixel transparente: nada del pipeline baja
+            // el alfa de 255. El bitmap es ARGB_8888 de todas formas, asi que el PNG
+            // salia con un plano de alfa entero a 255 que costaba ~12% del fichero en
+            // contenido fotografico y un 34% en imagenes planas (#229). Marcarlo opaco
+            // hace que Skia elija el tipo de color sin alfa al codificar. El bitmap es de
+            // usar y tirar - se recicla tres lineas mas abajo - asi que el aviso no viaja
+            // a ningun sitio.
+            if (options.png) cropped.setHasAlpha(false)
             temp.outputStream().use { fos ->
                 if (options.png) {
                     cropped.compress(Bitmap.CompressFormat.PNG, 100, fos)

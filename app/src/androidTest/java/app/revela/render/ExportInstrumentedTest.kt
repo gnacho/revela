@@ -159,6 +159,63 @@ class ExportInstrumentedTest {
     }
 
     @Test
+    fun el_png_exportado_no_lleva_canal_alfa() = runBlocking {
+        // El pipeline trabaja en ARGB_8888 y antes de #229 el alfa entero a 255 se
+        // escribia igualmente: ~12% del fichero en contenido fotografico, 34% en
+        // imagenes planas, sin informacion ninguna. Se mira el IHDR del fichero y no una
+        // propiedad del bitmap descodificado, porque BitmapFactory devuelve ARGB_8888
+        // para los dos tipos de PNG y no distinguiria.
+        val src = sourceJpeg(300, 200, ExifInterface.ORIENTATION_NORMAL, "src-alpha.jpg")
+        val uri = ExportProcessor.export(
+            context, src, EditStack(), GeometryModel(), ExportOptions(png = true), hidden = emptySet()
+        ).getOrThrow()
+        exported += uri
+
+        val cabecera = context.contentResolver.openInputStream(uri)!!.use { entrada ->
+            ByteArray(26).also { buf ->
+                var leidos = 0
+                while (leidos < buf.size) {
+                    val n = entrada.read(buf, leidos, buf.size - leidos)
+                    if (n < 0) break
+                    leidos += n
+                }
+                assertEquals(buf.size, leidos, "el fichero ni siquiera tiene cabecera PNG")
+            }
+        }
+        assertEquals(
+            listOf(0x89, 0x50, 0x4E, 0x47).map { it.toByte() },
+            cabecera.take(4),
+            "sin la firma PNG el resto de la cabecera no significa nada"
+        )
+        assertEquals("IHDR", String(cabecera.copyOfRange(12, 16)))
+        assertEquals(
+            2, cabecera[25].toInt(),
+            "tipo de color del IHDR: 2 es color verdadero, 6 seria color verdadero CON alfa"
+        )
+
+        // Marcar el bitmap como opaco no puede cambiar ningun pixel.
+        val bmp = context.contentResolver.openInputStream(uri)!!.use {
+            BitmapFactory.decodeStream(it)
+        }!!
+        // Con margen: la fuente se escribe como JPEG, asi que el rojo puro vuelve como
+        // 254,0,0 y no como 255,0,0. Lo que se comprueba es que el color sigue donde
+        // estaba y que el alfa sigue opaco, no la cifra exacta del compresor.
+        fun parecido(px: Int, r: Int, g: Int, b: Int, donde: String) {
+            assertEquals(255, Color.alpha(px), "$donde: el pixel tiene que seguir opaco")
+            assertTrue(
+                kotlin.math.abs(Color.red(px) - r) <= 8 &&
+                    kotlin.math.abs(Color.green(px) - g) <= 8 &&
+                    kotlin.math.abs(Color.blue(px) - b) <= 8,
+                "$donde: esperaba cerca de ($r,$g,$b) y salio " +
+                    "(${Color.red(px)},${Color.green(px)},${Color.blue(px)})"
+            )
+        }
+        parecido(bmp.getPixel(150, 10), 255, 0, 0, "la mitad de arriba")
+        parecido(bmp.getPixel(150, 190), 0, 0, 255, "la mitad de abajo")
+        bmp.recycle()
+    }
+
+    @Test
     fun exportar_un_uri_inexistente_devuelve_un_fallo_no_una_excepcion() = runBlocking {
         val uri = Uri.fromFile(File(context.cacheDir, "no-existe.jpg"))
         val result = ExportProcessor.export(
