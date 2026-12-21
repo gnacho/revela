@@ -232,7 +232,10 @@ fun FavoritesBar(
     onSelect: (EditorTool) -> Unit,
     onEdit: () -> Unit
 ) {
-    if (favorites.isEmpty()) return
+    // Sin favoritos la barra se queda solo con "Personalizar", y eso es a proposito: la
+    // franja ocupa su alto igual (el contenedor la reserva), asi que esconder la fila no
+    // ahorra sitio, solo se lleva por delante la unica puerta de vuelta que tenia el que
+    // acaba de quitar el ultimo favorito (#211).
     val catalog = toolCatalog()
     Row(
         modifier = Modifier
