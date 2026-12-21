@@ -26,6 +26,14 @@ object ThumbRender {
         base: BaseImage,
         stack: EditStack,
         edits: List<Edit>,
+        /**
+         * La segunda foto de la doble exposicion de la pila, si la capa la tiene cargada.
+         * Sin default a proposito, por lo mismo que en [forEdits]: la tira es la foto de
+         * AHORA con cada look encima, y sin la mezcla no es esta foto (#200). La primera
+         * miniatura es "None", que literalmente quiere decir "lo que ya tienes": pintarla
+         * sin la segunda foto la aleja 28,6 puntos de brillo de lo que hay en pantalla.
+         */
+        overlay: BaseImage?,
         quarterTurns: Int,
         maxSide: Int = MAX_SIDE
     ): Map<String, ImageBitmap> {
@@ -38,7 +46,7 @@ object ThumbRender {
         for (look in Look.entries) {
             val withoutLooks = edits.filterNot { it is Edit.Look }
             val e = if (look.id == "none") withoutLooks else withoutLooks + Edit.Look(look.id)
-            out[look.id] = renderEdits(baseImg, stack, e)
+            out[look.id] = renderEdits(baseImg, stack, e, overlay)
         }
         return out
     }

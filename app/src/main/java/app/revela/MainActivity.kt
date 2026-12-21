@@ -1376,13 +1376,15 @@ fun EditorScreen(
         }
     }
 
-    // Miniaturas del carrusel de estilos (se regeneran al cambiar foto o pila)
-    LaunchedEffect(base, stackVersion) {
+    // Miniaturas del carrusel de estilos (se regeneran al cambiar foto o pila, y tambien al
+    // cargarse la 2a foto: hasta entonces la tira estaria pintando otra foto distinta)
+    LaunchedEffect(base, stackVersion, overlayImage) {
         val b = base ?: return@LaunchedEffect
         val edits = effectiveEdits()
         val q = geometry.quarterTurns
+        val mezcla = overlayImage
         launch(Dispatchers.Default) {
-            lookThumbs = app.revela.render.ThumbRender.looks(b, stack, edits, q)
+            lookThumbs = app.revela.render.ThumbRender.looks(b, stack, edits, mezcla, q)
         }
     }
 
