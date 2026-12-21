@@ -27,6 +27,34 @@ data class GeometryModel(
 
     fun rotatedSize(w: Int, h: Int): Pair<Int, Int> =
         if ((quarterTurns % 4 + 4) % 4 % 2 == 0) Pair(w, h) else Pair(h, w)
+
+    /**
+     * Gira la foto [quarters] cuartos, recorte incluido (#188).
+     *
+     * Los cuatro bordes del recorte son fracciones del lienzo girado, asi que si solo cambian
+     * los cuartos los mismos cuatro numeros pasan a describir otro trozo de la foto: medido,
+     * con un recorte al cuadrante de arriba a la izquierda un punto que se veia desaparecia
+     * del encuadre al girar.
+     *
+     * La permutacion no se inventa aqui, sale de [PointTurn.fraction], que es de donde sale
+     * tambien el giro de los puntos colocados: las esquinas del recorte son dos puntos, y si
+     * el recorte girase de otra manera que ellos, un punto puesto dentro del encuadre podria
+     * acabar fuera. El rectangulo se reconstruye con min/max porque girar intercambia cual
+     * de las dos esquinas es la de arriba a la izquierda.
+     */
+    fun turned(quarters: Int): GeometryModel {
+        val t = ((quarters % 4) + 4) % 4
+        if (t == 0) return copy(quarterTurns = quarterTurns + quarters)
+        val (x1, y1) = PointTurn.fraction(cropLeft, cropTop, t)
+        val (x2, y2) = PointTurn.fraction(cropRight, cropBottom, t)
+        return copy(
+            quarterTurns = quarterTurns + quarters,
+            cropLeft = min(x1, x2),
+            cropTop = min(y1, y2),
+            cropRight = max(x1, x2),
+            cropBottom = max(y1, y2)
+        )
+    }
 }
 
 object GeometryMath {
