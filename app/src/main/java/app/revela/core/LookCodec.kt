@@ -95,8 +95,18 @@ object LookCodec {
         val stack = runCatching { EditStack.fromJson(editsJson) }.getOrNull()
             ?: return Result.Failed(Problem.BAD_STACK)
         if (stack.edits.isEmpty()) return Result.Failed(Problem.BAD_STACK)
+        // Las capas atadas a una posicion se quedan fuera (#192). Aqui importa mas que al
+        // guardar: esto viene de la foto de OTRA persona, y su trazo de curado frotaria un
+        // trozo de la tuya. Si no queda nada que aplicar, el codigo no trae un estilo.
+        val reusables = StyleLayers.reusable(stack.edits)
+        if (reusables.isEmpty()) return Result.Failed(Problem.BAD_STACK)
         return Result.Ok(
-            CustomStyle(id = java.util.UUID.randomUUID().toString(), name = name, editsJson = editsJson)
+            CustomStyle(
+                id = java.util.UUID.randomUUID().toString(),
+                name = name,
+                editsJson = if (reusables.size == stack.edits.size) editsJson
+                else EditStack(reusables).toJson()
+            )
         )
     }
 
