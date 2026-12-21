@@ -34,19 +34,23 @@ object ThumbRender {
          * sin la segunda foto la aleja 28,6 puntos de brillo de lo que hay en pantalla.
          */
         overlay: BaseImage?,
-        quarterTurns: Int,
+        /**
+         * El encuadre entero, no solo los cuartos de vuelta: el enderezado y el recorte
+         * cambian lo que se ve tanto como ellos (#202).
+         */
+        geometry: app.revela.core.GeometryModel,
         maxSide: Int = MAX_SIDE
     ): Map<String, ImageBitmap> {
         // Una sola busqueda de cara para las dieciocho miniaturas: el look de Retrato lleva
         // capa de Retrato, asi que al carrusel le hace falta siempre (#172). Medido en el
         // emulador sobre una miniatura de 219x146: 8 ms, y la cara sale a 0,003 de la que da
         // la foto entera, que en una miniatura de 220 px es menos de un pixel.
-        val baseImg = preparedBase(base, quarterTurns, maxSide, buscarCara = true)
+        val baseImg = preparedBase(base, geometry, maxSide, buscarCara = true)
         val out = mutableMapOf<String, ImageBitmap>()
         for (look in Look.entries) {
             val withoutLooks = edits.filterNot { it is Edit.Look }
             val e = if (look.id == "none") withoutLooks else withoutLooks + Edit.Look(look.id)
-            out[look.id] = renderEdits(baseImg, stack, e, overlay)
+            out[look.id] = renderEdits(baseImg, stack, e, overlay, geometry)
         }
         return out
     }
@@ -63,7 +67,8 @@ object ThumbRender {
          * por lo mismo que [hidden]: una tarjeta sin la mezcla no es esta foto (#126).
          */
         overlay: BaseImage?,
-        quarterTurns: Int,
+        /** El encuadre entero, por lo mismo que en [looks] (#202). */
+        geometry: app.revela.core.GeometryModel,
         maxSide: Int = MAX_SIDE
     ): ImageBitmap {
         val visibles = app.revela.core.LayerList.visibleEdits(edits, hidden)
@@ -71,10 +76,11 @@ object ThumbRender {
             // La tarjeta de la biblioteca ensena la foto de OTRA sesion, asi que la cara la
             // busca ella: nadie se la puede pasar. Solo cuando la pila lleva un look con
             // capa de Retrato, que es lo unico que la necesita (#172).
-            preparedBase(base, quarterTurns, maxSide, app.revela.core.LookExpansion.needsFace(visibles)),
+            preparedBase(base, geometry, maxSide, app.revela.core.LookExpansion.needsFace(visibles)),
             app.revela.core.LayerList.visibleStack(stack, hidden),
             visibles,
-            overlay
+            overlay,
+            geometry
         )
     }
 
@@ -89,7 +95,7 @@ object ThumbRender {
 
     private fun preparedBase(
         base: BaseImage,
-        quarterTurns: Int,
+        geometry: app.revela.core.GeometryModel,
         maxSide: Int,
         buscarCara: Boolean
     ): Prepared {
@@ -105,12 +111,26 @@ object ThumbRender {
         src.getPixels(px, 0, tw, 0, 0, tw, th)
         var w = tw
         var h = th
-        val turns = ((quarterTurns % 4) + 4) % 4
+        val turns = ((geometry.quarterTurns % 4) + 4) % 4
         if (turns != 0) {
-            val r = FrameMath.rotateQuarter(px, tw, th, quarterTurns)
+            val r = FrameMath.rotateQuarter(px, tw, th, geometry.quarterTurns)
             px = r.first
             w = r.second
             h = r.third
+        }
+        // El enderezado se hornea aqui, con el recorte al rectangulo inscrito, igual que en
+        // la previa y en la exportacion (#139, #140, #202). Sin esto una foto enderezada 45
+        // grados salia recta en la miniatura, y ademas la vineta, el marco y el texto corrian
+        // sobre un lienzo distinto del que ve el editor.
+        if (geometry.straightenDeg != 0f) {
+            val up = mutableBitmap(px, w, h)
+            val baked = StraightenBake.apply(up, geometry.straightenDeg)
+            if (baked != up) up.recycle()
+            px = IntArray(baked.width * baked.height)
+            baked.getPixels(px, 0, baked.width, 0, 0, baked.width, baked.height)
+            w = baked.width
+            h = baked.height
+            baked.recycle()
         }
         return Prepared(px, w, h, face, turns)
     }
@@ -119,17 +139,36 @@ object ThumbRender {
         prep: Prepared,
         stack: EditStack,
         edits: List<Edit>,
-        overlay: BaseImage? = null
+        overlay: BaseImage?,
+        geometry: app.revela.core.GeometryModel
     ): ImageBitmap {
         val copy = prep.px.copyOf()
         FramePipeline.apply(
             copy, prep.w, prep.h, stack, edits,
             overlay = overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) },
+            // El trozo que sobrevive al recorte, que es contra lo que se miden la vineta, el
+            // marco y el texto (#137, #202). El lienzo ya viene girado y enderezado, asi que
+            // la ventana es solo el recorte, igual que en la exportacion.
+            window = app.revela.core.FrameWindow.of(geometry, prep.w, prep.h),
             face = prep.face,
             // La cara se busca sobre la miniatura SIN girar, unas lineas antes del giro
-            // (#176).
-            quarterTurns = prep.turns
+            // (#176) y del enderezado (#179).
+            quarterTurns = prep.turns,
+            straightenDeg = geometry.straightenDeg
         )
-        return Bitmap.createBitmap(copy, prep.w, prep.h, Bitmap.Config.ARGB_8888).asImageBitmap()
+        // Los otros dos pases que corren la previa y la exportacion y aqui faltaban (#203):
+        // el geometrico, que puede agrandar el lienzo (Expand), y el del texto, que pinta
+        // tambien el marco. Sin ellos una foto con texto salia sin texto en la tira, en la
+        // tarjeta de la biblioteca y en la miniatura de un estilo que lo lleve.
+        val (gFrame, gW, gH) = app.revela.core.GeometryPass.apply(copy, prep.w, prep.h, edits)
+        val bmp = mutableBitmap(gFrame, gW, gH)
+        TextCompositor.apply(bmp, edits, app.revela.core.FrameWindow.of(geometry, gW, gH))
+        // El MISMO rectangulo que acaban de usar la vineta, el marco y el texto, por lo
+        // mismo que en la exportacion: calcularlo aparte dejaria el borde del marco medio
+        // pixel fuera.
+        val win = app.revela.core.FrameWindow.of(geometry, bmp.width, bmp.height)
+        val cropped = Bitmap.createBitmap(bmp, win.left, win.top, win.width, win.height)
+        if (cropped != bmp) bmp.recycle()
+        return cropped.asImageBitmap()
     }
 }
