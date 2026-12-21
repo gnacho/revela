@@ -304,6 +304,7 @@
     <string name="welcome_body1">Edición fotográfica rápida al estilo Snapseed: ajustes reales, sin filtros de broma.</string>
     <string name="welcome_title2">Tus fotos se quedan offline</string>
     <string name="welcome_body2">Sin cuentas y sin nube. Tus fotos nunca salen del dispositivo. Lo único que sale a la red es la comprobación de las actualizaciones de la propia app.</string>
+    <string name="welcome_body2_offline">Sin cuentas y sin nube. Tus fotos nunca salen del dispositivo, y esta versión no usa la red para nada.</string>
     <string name="welcome_title3">El gesto clave</string>
     <string name="welcome_body3">En Ajustar imagen: arrastra en vertical para elegir parámetro y en horizontal para el valor. La varita mejora tu foto al instante.</string>
     <string name="skip">Saltar</string>
