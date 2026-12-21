@@ -826,6 +826,24 @@ fun EditorScreen(
     var overlayImage by remember { mutableStateOf<BaseImage?>(null) }
     var overlayLoadedFor by remember { mutableStateOf<String?>(null) }
 
+    // Las segundas fotos de los estilos del carrusel (#198). Aparte de la de arriba a
+    // proposito: aquella es la capa que se esta editando y manda sobre el lienzo; estas son
+    // las de otros estilos y solo sirven para pintar su tira. Se decodifican a 220 px, que es
+    // donde se van a mezclar, no a los 1440 de la previa. Sin aviso si alguna no se puede
+    // abrir: el carrusel no es el sitio donde decirlo, de eso se encarga el editor cuando la
+    // capa entra en la pila (#126).
+    val styleOverlays = remember {
+        app.revela.render.StyleOverlays { uri ->
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    PreviewRender.decode(
+                        context.contentResolver, uri.toUri(), app.revela.render.ThumbRender.MAX_SIDE
+                    )
+                }.getOrNull()
+            }
+        }
+    }
+
     /**
      * La capa de doble exposicion sobre la que se esta trabajando.
      *
@@ -835,7 +853,7 @@ fun EditorScreen(
      */
     fun currentDoubleExpo(): Edit.DoubleExpo =
         (workingEdit as? Edit.DoubleExpo)
-            ?: stack.edits.filterIsInstance<Edit.DoubleExpo>().firstOrNull()
+            ?: Edit.DoubleExpo.layerIn(stack.edits)
             ?: Edit.DoubleExpo()
 
     val cropWorking = if (activeTool == EditorTool.CROP) (workingGeometry ?: geometry) else null
@@ -1453,13 +1471,14 @@ fun EditorScreen(
             val map = mutableMapOf<String, ImageBitmap>()
             for (cs in customStyles) {
                 val st = runCatching { EditStack.fromJson(cs.editsJson) }.getOrNull() ?: continue
-                // Ninguna: esto ensena como es ESE estilo, no el estado del editor,
-                // asi que lo que el usuario tenga oculto ahora no pinta nada aqui.
-                // Ninguna tampoco de segunda foto: el carrusel es la foto de ahora con ese
-                // estilo encima, y abrir otras fotos para pintar cada miniatura seria
-                // bastante mas de lo que el usuario ha pedido al mirar la tira.
+                // Ninguna capa oculta: esto ensena como es ESE estilo, no el estado del
+                // editor, asi que lo que el usuario tenga oculto ahora no pinta nada aqui.
+                // La segunda foto SI: hay estilos cuyo unico efecto es esa mezcla, y sin ella
+                // la miniatura ensenaba la foto casi sin tocar y al tocarla cambiaba. La
+                // tarjeta de la biblioteca ya la pintaba, asi que el carrusel contaba otra
+                // cosa que el resto de la app (#198).
                 map[cs.id] = app.revela.render.ThumbRender.forEdits(
-                    b, st, st.edits, emptySet(), null, geometry.quarterTurns
+                    b, st, st.edits, emptySet(), styleOverlays.forEdits(st.edits), geometry.quarterTurns
                 )
             }
             customThumbs = map
@@ -2242,7 +2261,7 @@ fun EditorScreen(
                                         detectDragGestures { change, amount ->
                                             change.consume()
                                             val cur = (workingEdit as? Edit.DoubleExpo)
-                                                ?: stack.edits.filterIsInstance<Edit.DoubleExpo>().firstOrNull()
+                                                ?: Edit.DoubleExpo.layerIn(stack.edits)
                                                 ?: Edit.DoubleExpo()
                                             workingEdit = cur.copy(
                                                 offsetX = (cur.offsetX + amount.x / size.width).coerceIn(-0.5f, 0.5f),

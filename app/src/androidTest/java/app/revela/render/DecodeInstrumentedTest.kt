@@ -100,6 +100,27 @@ class DecodeInstrumentedTest {
     }
 
     @Test
+    fun el_tope_que_se_pide_es_el_que_manda() = runBlocking {
+        // La segunda foto de una miniatura del carrusel se mezcla sobre 220 px, asi que se
+        // pide a 220 y no a los 1440 de la previa: por el camino hay 42 veces mas pixeles de
+        // los que caben (#198). En la JVM esto no se puede ver, BitmapFactory no corre alli.
+        val uri = jpegWithOrientation(4000, 3000, ExifInterface.ORIENTATION_NORMAL, "tope.jpg")
+        val chica = PreviewRender.decode(context.contentResolver, uri, ThumbRender.MAX_SIDE)
+        assertNotNull(chica)
+        val ladoChico = maxOf(chica.width, chica.height)
+        assertTrue(
+            ladoChico <= ThumbRender.MAX_SIDE * 2,
+            "pedida a ${ThumbRender.MAX_SIDE} salio de $ladoChico"
+        )
+        val grande = PreviewRender.decode(context.contentResolver, uri)
+        assertNotNull(grande)
+        assertTrue(
+            maxOf(grande.width, grande.height) > ladoChico * 2,
+            "el default tiene que seguir dando una previa, no una miniatura"
+        )
+    }
+
+    @Test
     fun un_uri_que_no_existe_devuelve_null_en_vez_de_reventar() = runBlocking {
         val uri = Uri.fromFile(File(context.cacheDir, "no-existe-jamas.jpg"))
         assertEquals(null, PreviewRender.decode(context.contentResolver, uri))

@@ -22,8 +22,18 @@ class BaseImage(val pixels: IntArray, val width: Int, val height: Int) {
 object PreviewRender {
     const val PREVIEW_MAX_SIDE = 1440
 
-    /** Decodifica la imagen a tamano de preview (lado mayor acotado). */
-    suspend fun decode(resolver: ContentResolver, uri: Uri): BaseImage? = withContext(Dispatchers.IO) {
+    /**
+     * Decodifica la imagen a tamano de preview (lado mayor acotado).
+     *
+     * El [maxSide] se puede bajar para lo que no se mira a tamano completo: la segunda foto
+     * de una miniatura del carrusel se mezcla sobre 220 px, y a 1440 serian 42 veces mas
+     * pixeles de los que caben (#198). El default deja la previa del editor como estaba.
+     */
+    suspend fun decode(
+        resolver: ContentResolver,
+        uri: Uri,
+        maxSide: Int = PREVIEW_MAX_SIDE
+    ): BaseImage? = withContext(Dispatchers.IO) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         val boundsStream = try {
             resolver.openInputStream(uri)
@@ -38,7 +48,7 @@ object PreviewRender {
         boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
         // Un DNG no lo decodifica nadie aqui: lo que se abre es su previa incrustada.
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            return@withContext decodeRaw(resolver, uri)
+            return@withContext decodeRaw(resolver, uri, maxSide)
         }
         android.util.Log.i(
             "revela",
@@ -47,7 +57,7 @@ object PreviewRender {
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
 
         val maxOfBoth = maxOf(bounds.outWidth, bounds.outHeight)
-        val sample = app.revela.core.SampleSize.forMaxSide(maxOfBoth, PREVIEW_MAX_SIDE)
+        val sample = app.revela.core.SampleSize.forMaxSide(maxOfBoth, maxSide)
 
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
@@ -92,7 +102,7 @@ object PreviewRender {
      * La orientacion viene de la etiqueta del TIFF, no de un EXIF que la previa puede no
      * llevar: una previa extraida a pelo sale tumbada si se ignora.
      */
-    private fun decodeRaw(resolver: ContentResolver, uri: Uri): BaseImage? {
+    private fun decodeRaw(resolver: ContentResolver, uri: Uri, maxSide: Int = PREVIEW_MAX_SIDE): BaseImage? {
         val found = RawPreview.open(resolver, uri) ?: run {
             android.util.Log.w("revela", "decode: ni imagen conocida ni previa de raw")
             return null
@@ -102,7 +112,7 @@ object PreviewRender {
         if (bounds.outWidth <= 0) return null
         val opts = BitmapFactory.Options().apply {
             inSampleSize = app.revela.core.SampleSize.forMaxSide(
-                maxOf(bounds.outWidth, bounds.outHeight), PREVIEW_MAX_SIDE
+                maxOf(bounds.outWidth, bounds.outHeight), maxSide
             )
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
