@@ -221,6 +221,85 @@ class StyleLayersTest {
         )
     }
 
+    /** Una doble exposicion como la que guarda la app: con el uri que da el selector. */
+    private fun dobleExpo() = Edit.DoubleExpo(
+        opacity = 0.5f,
+        uri = "content://media/picker/0/com.android.providers.media.photopicker/media/914"
+    )
+
+    @Test
+    fun `shareable es reusable menos la doble exposicion`() {
+        val edits = listOf<Edit>(Edit.Exposure(0.3f), dobleExpo(), Edit.Vignette(strength = 0.4f))
+        assertEquals(
+            listOf(Tool.EXPOSURE, Tool.VIGNETTE), StyleLayers.shareable(edits).map { it.toolId },
+            "la doble exposicion apunta a una foto del movil de quien comparte"
+        )
+        assertEquals(
+            listOf(Tool.EXPOSURE, Tool.DOUBLE_EXPO, Tool.VIGNETTE), StyleLayers.reusable(edits).map { it.toolId },
+            "pero en el movil de uno la capa se queda: ahi el uri resuelve"
+        )
+    }
+
+    @Test
+    fun `shareable tambien quita las capas de posicion`() {
+        // No es un filtro aparte: es el de #192 y uno mas.
+        val edits = listOf<Edit>(Edit.Heal(strokes = listOf(trazo())), dobleExpo(), Edit.Exposure(0.3f))
+        assertEquals(
+            listOf(Tool.EXPOSURE), StyleLayers.shareable(edits).map { it.toolId },
+            "de otro movil no cruzan ni los trazos ni la segunda foto"
+        )
+    }
+
+    @Test
+    fun `un look compartido llega sin la doble exposicion de la galeria de otro`() {
+        // Medido antes del arreglo: el uri llegaba intacto, al aplicar el look saltaba el
+        // aviso "la 2a foto ya no esta" y quedaba una capa que no pintaba nada y que el
+        // editor seguia ofreciendo enmascarar, ocultar y borrar. Eso es #126 otra vez: su
+        // filtro solo tira el DoubleExpo con el uri NULO, y aqui el uri existe.
+        val suyo = CustomStyle(
+            id = "x",
+            name = "de otro movil",
+            editsJson = EditStack(listOf(Edit.Exposure(0.3f), dobleExpo())).toJson()
+        )
+        val leido = LookCodec.decode(LookCodec.encode(suyo))
+        assertTrue(leido is LookCodec.Result.Ok, "el codigo tendria que leerse")
+        val edits = EditStack.fromJson((leido as LookCodec.Result.Ok).style.editsJson).edits
+        assertEquals(listOf(Tool.EXPOSURE), edits.map { it.toolId }, "la segunda foto de su galeria no entra")
+    }
+
+    @Test
+    fun `un look que es SOLO doble exposicion no trae ningun estilo`() {
+        // Mismo criterio que el codigo de solo trazos: importarlo dejaria en el carrusel un
+        // estilo que al tocarlo no hace nada mas que quejarse.
+        val solo = CustomStyle(
+            id = "x",
+            name = "solo doble",
+            editsJson = EditStack(listOf(dobleExpo())).toJson()
+        )
+        val leido = LookCodec.decode(LookCodec.encode(solo))
+        assertTrue(leido is LookCodec.Result.Failed, "tendria que fallar en vez de traer un estilo vacio")
+        assertEquals(
+            LookCodec.Problem.BAD_STACK, (leido as LookCodec.Result.Failed).problem,
+            "y decir que dentro no hay una pila que valga"
+        )
+    }
+
+    @Test
+    fun `un estilo guardado en el movil de uno conserva su doble exposicion`() {
+        // La otra mitad de la decision. Reutilizar la misma segunda foto (una textura, un
+        // grano escaneado) es justo para lo que alguien guarda un estilo, y aqui el uri
+        // resuelve porque la foto es suya.
+        val json = """[{"id":"c1","name":"con textura","editsJson":"${
+            EditStack(listOf(Edit.Exposure(0.3f), dobleExpo())).toJson().replace("\"", "\\\"")
+        }"}]"""
+        val leido = CustomStylesCodec.fromJson(json).single()
+        assertEquals(
+            listOf(Tool.EXPOSURE, Tool.DOUBLE_EXPO),
+            EditStack.fromJson(leido.editsJson).edits.map { it.toolId },
+            "en el propio movil la capa tiene que sobrevivir"
+        )
+    }
+
     @Test
     fun `un look normal sigue viajando intacto`() {
         // Lo de siempre, que es casi todo: ni se toca el texto del codigo.

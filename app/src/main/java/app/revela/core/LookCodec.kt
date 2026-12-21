@@ -95,10 +95,12 @@ object LookCodec {
         val stack = runCatching { EditStack.fromJson(editsJson) }.getOrNull()
             ?: return Result.Failed(Problem.BAD_STACK)
         if (stack.edits.isEmpty()) return Result.Failed(Problem.BAD_STACK)
-        // Las capas atadas a una posicion se quedan fuera (#192). Aqui importa mas que al
-        // guardar: esto viene de la foto de OTRA persona, y su trazo de curado frotaria un
-        // trozo de la tuya. Si no queda nada que aplicar, el codigo no trae un estilo.
-        val reusables = StyleLayers.reusable(stack.edits)
+        // Las capas atadas a una posicion se quedan fuera (#192), y tambien la doble
+        // exposicion, que apunta a una foto del movil de quien comparte (#196). Aqui importa
+        // mas que al guardar: esto viene de OTRO telefono, y ni su trazo de curado tiene
+        // nada que frotar en tu foto ni su segunda foto existe en tu galeria. Si no queda
+        // nada que aplicar, el codigo no trae un estilo.
+        val reusables = StyleLayers.shareable(stack.edits)
         if (reusables.isEmpty()) return Result.Failed(Problem.BAD_STACK)
         return Result.Ok(
             CustomStyle(
