@@ -3,6 +3,7 @@ package app.revela.core
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SessionDisplayNameTest {
@@ -127,6 +128,53 @@ class SessionDisplayNameTest {
         assertFalse(
             SessionIndexCodec.isUriIdWithExtension("143.jpg", "content://com.drive/doc/143.jpg"),
             "si el URI ya acaba en ese nombre, el proveedor esta diciendo la verdad"
+        )
+    }
+
+    @Test
+    fun `realFileName calla cuando el proveedor no da un nombre`() {
+        // Los detalles de la imagen ensenaban "1083.png" en la linea "Archivo", que es el id
+        // de la fila con la extension pegada y no el nombre de ninguna foto (#210).
+        val picker = "content://media/picker_get_content/0/com.android.providers.media.photopicker/media/1083"
+        assertNull(SessionIndexCodec.realFileName("1083.png", picker), "eso es el id, no un nombre")
+        assertNull(SessionIndexCodec.realFileName("1083", picker), "ni con la extension quitada")
+        assertNull(SessionIndexCodec.realFileName("msf:1000000033", picker), "ni los ids opacos")
+        assertNull(SessionIndexCodec.realFileName(null, picker), "sin proveedor no hay nombre")
+        assertNull(SessionIndexCodec.realFileName("   ", picker), "ni con espacios en blanco")
+    }
+
+    @Test
+    fun `realFileName devuelve el nombre cuando lo hay`() {
+        val media = "content://media/external/images/media/915"
+        assertEquals(
+            "revela_1797878405844.png",
+            SessionIndexCodec.realFileName("revela_1797878405844.png", media),
+            "el de la foto que entrega otra app es el de verdad"
+        )
+        assertEquals(
+            "20261219.jpg",
+            SessionIndexCodec.realFileName(
+                "20261219.jpg",
+                "content://media/picker/0/com.android.providers.media.photopicker/media/143"
+            ),
+            "un nombre numerico que no es EL id del URI se queda"
+        )
+        assertEquals(
+            "playa.jpg",
+            SessionIndexCodec.realFileName("  playa.jpg  ", media),
+            "los espacios de los lados no cuentan"
+        )
+    }
+
+    @Test
+    fun `realFileName no acorta el nombre`() {
+        // La biblioteca lo recorta a lo que cabe en la tarjeta; los detalles de la imagen
+        // tienen sitio de sobra y ensenan el nombre entero.
+        val largo = "u".repeat(60) + ".jpg"
+        assertEquals(
+            largo,
+            SessionIndexCodec.realFileName(largo, "content://media/external/images/media/915"),
+            "quien quiera recortarlo que lo recorte"
         )
     }
 }
