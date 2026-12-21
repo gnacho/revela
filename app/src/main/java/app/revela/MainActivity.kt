@@ -216,6 +216,27 @@ fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
     }
 }.getOrNull()
 
+/**
+ * La fila de MediaStore que hay detras de un URI del selector de fotos, o null (#212).
+ *
+ * El URI del selector solo sirve para leer, pero su ultimo segmento es el id de la fila
+ * cuando la foto la sirve el proveedor local, y esa fila si se puede mandar al dialogo de
+ * borrado del sistema.
+ *
+ * Aqui no se comprueba que la fila sea la misma foto, y no es un descuido: sin
+ * `READ_MEDIA_IMAGES` la consulta devuelve cero filas (medido en API 37: 58 columnas,
+ * 0 filas, sin excepcion), y revela no declara ni un permiso. Quien comprueba es el
+ * sistema, que ensena nombre y miniatura de lo que va a borrar y espera un toque: en la
+ * medicion, `revela_1797878405844.png`, que era justo la foto abierta.
+ */
+fun mediaStoreRowFor(uri: Uri): Uri? {
+    val id = app.revela.core.PickerUri.mediaStoreId(uri.toString()) ?: return null
+    return android.content.ContentUris.withAppendedId(
+        android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+        id
+    )
+}
+
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
         val lang = runCatching {
@@ -589,11 +610,17 @@ fun EditorScreen(
     }
 
     fun deleteOriginalPhoto() {
-        val u = sourceUri ?: return
-        val esPicker = u.authority?.contains("photopicker") == true || u.path?.contains("/picker/") == true
+        val origen = sourceUri ?: return
+        val esPicker = app.revela.core.PickerUri.isPicker(origen.toString())
+        // Un URI del selector no se puede borrar: solo trae lectura y MediaStore no lo acepta.
+        // Lo que si se puede borrar es la fila que hay detras, pedida por el id que el propio
+        // URI lleva al final. De las fotos que no dan ese id (las de nube) no se puede borrar
+        // nada desde aqui, y eso es lo que dice el aviso (#212).
+        val u = if (esPicker) mediaStoreRowFor(origen) ?: origen else origen
+        val resuelto = u != origen
         // Con GetContent no llega permiso de escritura, asi que el camino fiable es el dialogo
         // del sistema (createDeleteRequest), que funciona tambien con URIs de documentos.
-        if (!esPicker) {
+        if (!esPicker || resuelto) {
             // createDeleteRequest es de API 30; en 29 se cae al intento directo de abajo.
             val launch = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && runCatching {
                 val pi = android.provider.MediaStore.createDeleteRequest(context.contentResolver, listOf(u))
@@ -616,8 +643,8 @@ fun EditorScreen(
             Toast.makeText(context, resources.getString(R.string.delete_original_done), Toast.LENGTH_SHORT).show()
             return
         }
-        if (esPicker) {
-            Toast.makeText(context, resources.getString(R.string.delete_original_repick), Toast.LENGTH_LONG).show()
+        if (esPicker && !resuelto) {
+            Toast.makeText(context, resources.getString(R.string.delete_original_elsewhere), Toast.LENGTH_LONG).show()
         } else {
             Toast.makeText(context, resources.getString(R.string.delete_original_error), Toast.LENGTH_SHORT).show()
         }
