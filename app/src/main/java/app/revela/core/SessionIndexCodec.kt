@@ -63,15 +63,26 @@ object SessionIndexCodec {
     }
 
     /**
+     * El nombre del fichero, o null si lo que da el proveedor no es un nombre.
+     *
+     * Hay dos sitios que quieren saberlo: la biblioteca, que si no lo tiene ensena la fecha,
+     * y los detalles de la imagen, que prefieren callarse a ensenar "1083.png" como si ese
+     * fuera el nombre de la foto (#210).
+     */
+    fun realFileName(resolved: String?, uri: String): String? {
+        val provider = resolved?.trim().orEmpty()
+        if (provider.isEmpty()) return null
+        if (isOpaqueId(provider) || isUriIdWithExtension(provider, uri)) return null
+        return provider
+    }
+
+    /**
      * Nombre que se ensena en la biblioteca, por orden de preferencia:
      * el que devuelve el proveedor, el ultimo segmento del URI si es legible, y si no
      * la fecha de la foto.
      */
     fun displayName(resolved: String?, uri: String, fallbackDate: String): String {
-        val provider = resolved?.trim().orEmpty()
-        if (provider.isNotEmpty() && !isOpaqueId(provider) && !isUriIdWithExtension(provider, uri)) {
-            return clamp(provider)
-        }
+        realFileName(resolved, uri)?.let { return clamp(it) }
         val fromUri = displayNameFromUri(uri)
         if (!isOpaqueId(fromUri)) return clamp(fromUri)
         return clamp(fallbackDate.ifBlank { fromUri })

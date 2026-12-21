@@ -564,10 +564,12 @@ fun ImageDetailsDialog(uri: Uri?, onDismiss: () -> Unit) {
                         if (c.moveToFirst()) {
                             val iName = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                             if (iName >= 0 && !c.isNull(iName)) {
-                                sb.append(
-                                    resources.getString(R.string.exif_file) + ": " +
-                                        c.getString(iName) + "\n"
-                                )
+                                // El selector de fotos devuelve el id de la fila con la
+                                // extension pegada ("1083.png"), que no es el nombre de
+                                // nada. Antes que inventarse uno, no se ensena linea (#210).
+                                app.revela.core.SessionIndexCodec
+                                    .realFileName(c.getString(iName), uri.toString())
+                                    ?.let { sb.append(resources.getString(R.string.exif_file) + ": " + it + "\n") }
                             }
                             val iSize = c.getColumnIndex(android.provider.OpenableColumns.SIZE)
                             if (iSize >= 0 && !c.isNull(iSize)) {
