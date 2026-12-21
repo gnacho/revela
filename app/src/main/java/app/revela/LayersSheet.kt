@@ -120,15 +120,17 @@ fun LayersSheet(
                                     )
                                 }
                             }
-                            IconButton(onClick = { onToggle(row) }) {
-                                Icon(
-                                    imageVector = if (row.hidden) Icons.Outlined.VisibilityOff
-                                    else Icons.Outlined.Visibility,
-                                    contentDescription = stringResource(
-                                        if (row.hidden) R.string.layer_show else R.string.layer_hide
-                                    ),
-                                    tint = Ui.icon
-                                )
+                            if (row.hideable) {
+                                IconButton(onClick = { onToggle(row) }) {
+                                    Icon(
+                                        imageVector = if (row.hidden) Icons.Outlined.VisibilityOff
+                                        else Icons.Outlined.Visibility,
+                                        contentDescription = stringResource(
+                                            if (row.hidden) R.string.layer_show else R.string.layer_hide
+                                        ),
+                                        tint = Ui.icon
+                                    )
+                                }
                             }
                             IconButton(onClick = { onDelete(row) }) {
                                 Icon(

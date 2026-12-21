@@ -525,13 +525,30 @@ class EditStack(
     initialMasks: Map<String, LayerMask> = emptyMap()
 ) {
 
-    /** Instantanea completa: las mascaras se deshacen con su capa, no por separado. */
-    private data class Snapshot(val edits: List<Edit>, val masks: Map<String, LayerMask>)
+    /**
+     * Instantanea completa: las mascaras se deshacen con su capa, no por separado, y el
+     * encuadre va DENTRO porque recortar tambien es editar (#205).
+     */
+    private data class Snapshot(
+        val edits: List<Edit>,
+        val masks: Map<String, LayerMask>,
+        val geometry: GeometryModel
+    )
 
     private var current: List<Edit> = initialEdits.toList()
     private var currentMasks: Map<String, LayerMask> = initialMasks.filterValues { !it.isEmpty }
     private val undoStack = ArrayDeque<Snapshot>()
     private val redoStack = ArrayDeque<Snapshot>()
+
+    /**
+     * Recorte, enderezado y cuartos de vuelta. Vive aqui, y no suelto en la pantalla, porque
+     * si no deshacer no lo ve: medido en #205, con un look aplicado y un recorte encima,
+     * deshacer quitaba el LOOK y dejaba el recorte, o sea que revertia una operacion que no
+     * era la ultima, y la hoja de ediciones decia "ninguna edicion" sobre una foto recortada
+     * y girada 41,7 grados.
+     */
+    var geometry: GeometryModel = GeometryModel()
+        private set
 
     val edits: List<Edit> get() = current
 
@@ -616,50 +633,72 @@ class EditStack(
     }
 
     /**
-     * Gira los puntos colocados [quarterTurns] cuartos, historial incluido (#182).
+     * Gira el marco [quarterTurns] cuartos: los puntos colocados y el encuadre a la vez.
      *
-     * Girar la foto no es una edicion, es cambiar el sistema de coordenadas en el que estan
-     * escritas TODAS las que hay, tambien las guardadas para deshacer: dejar las
-     * instantaneas en el marco de antes haria que el primer deshacer tras un giro devolviera
-     * los puntos al sitio equivocado. Por eso esto no apila un paso de deshacer; no hay nada
-     * que deshacer, y el propio giro se deshace girando al otro lado.
+     * Girar cambia el sistema de coordenadas en el que estan escritas TODAS las ediciones
+     * (#182), asi que los puntos de la pila y el recorte giran juntos o uno de los dos acaba
+     * en otra foto. Antes el historial se giraba entero, instantanea a instantanea, para que
+     * el primer deshacer tras un giro no devolviera los puntos al marco de antes. Eso ya no
+     * hace falta: ahora cada instantanea lleva SU encuadre, asi que una guardada antes del
+     * giro es coherente consigo misma - puntos del marco viejo con el encuadre viejo - y
+     * deshacer la restaura entera. Lo que se gana es que el giro se puede deshacer, que es
+     * lo que el usuario espera del boton (#205).
      */
     fun turnPoints(quarterTurns: Int) {
         if (((quarterTurns % 4) + 4) % 4 == 0) return
-        fun gira(s: Snapshot) = Snapshot(
-            s.edits.map { PointTurn.edit(it, quarterTurns) },
-            s.masks.mapValues { (_, m) -> PointTurn.mask(m, quarterTurns) }
-        )
+        pushUndo()
         current = current.map { PointTurn.edit(it, quarterTurns) }
         currentMasks = currentMasks.mapValues { (_, m) -> PointTurn.mask(m, quarterTurns) }
-        val undos = undoStack.map { gira(it) }
-        undoStack.clear()
-        undoStack.addAll(undos)
-        val redos = redoStack.map { gira(it) }
-        redoStack.clear()
-        redoStack.addAll(redos)
+        geometry = geometry.turned(quarterTurns)
+    }
+
+    /**
+     * Encuadre nuevo, con su paso de deshacer. Devuelve false si no cambia nada, para no
+     * gastar un paso en cerrar el recorte sin haberlo tocado.
+     */
+    fun setGeometry(next: GeometryModel): Boolean {
+        if (next == geometry) return false
+        pushUndo()
+        geometry = next
+        return true
+    }
+
+    /**
+     * Encuadre que YA traia la sesion al abrirla. No es un paso que deshacer: al abrir una
+     * foto no hay nada antes a lo que volver, y apilarlo dejaria el boton de deshacer
+     * encendido sobre una foto que el usuario no ha tocado todavia.
+     */
+    fun adoptGeometry(next: GeometryModel) {
+        geometry = next
     }
 
     fun undo(): Boolean {
         val previous = undoStack.removeLastOrNull() ?: return false
-        redoStack.addLast(Snapshot(current, currentMasks))
+        redoStack.addLast(Snapshot(current, currentMasks, geometry))
         current = previous.edits
         currentMasks = previous.masks
+        geometry = previous.geometry
         return true
     }
 
     fun redo(): Boolean {
         val next = redoStack.removeLastOrNull() ?: return false
-        undoStack.addLast(Snapshot(current, currentMasks))
+        undoStack.addLast(Snapshot(current, currentMasks, geometry))
         current = next.edits
         currentMasks = next.masks
+        geometry = next.geometry
         return true
     }
 
-    fun reset(edits: List<Edit>) {
+    /**
+     * Deja la pila en [edits] y el encuadre en [geometry], en UN solo paso de deshacer: es
+     * lo que necesita "Quitar todo", que por eso se puede deshacer entero (#120).
+     */
+    fun reset(edits: List<Edit>, geometry: GeometryModel = this.geometry) {
         pushUndo()
         current = edits.toList()
         currentMasks = currentMasks.filterKeys { key -> edits.any { it.toolId == key } }
+        this.geometry = geometry
     }
 
     /** Anade un punto de control selectivo (fusiona en el edit Selective existente). */
@@ -714,7 +753,7 @@ class EditStack(
     fun toJson(): String = json.encodeToString(EditState.serializer(), toState())
 
     private fun pushUndo() {
-        undoStack.addLast(Snapshot(current, currentMasks))
+        undoStack.addLast(Snapshot(current, currentMasks, geometry))
         // Cada trazo de sanado o punto selectivo guarda una instantanea con la lista
         // ACUMULADA, asi que sin tope la memoria crece con el cuadrado del numero de
         // trazos. Al pasar del tope se descarta la instantanea mas antigua.

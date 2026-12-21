@@ -551,7 +551,11 @@ fun EditorScreen(
     var previewBakedTurns by remember { mutableIntStateOf(0) }
     var stack by remember { mutableStateOf(EditStack()) }
     var stackVersion by remember { mutableIntStateOf(0) }
-    var geometry by remember { mutableStateOf(GeometryModel()) }
+    // El encuadre lo guarda la PILA, que es la unica que sabe deshacer (#205). Esto es solo
+    // la copia que mira Compose para repintar, y es de solo lectura a proposito: asi el
+    // compilador caza cualquier intento de cambiar el recorte por detras del historial.
+    val geometryState = remember { mutableStateOf(GeometryModel()) }
+    val geometry by geometryState
     var activeTool by remember { mutableStateOf<EditorTool?>(null) }
     var workingAdj by remember { mutableStateOf<app.revela.core.ColorMath.Adjustments?>(null) }
     var showOriginal by remember { mutableStateOf(false) }
@@ -1041,8 +1045,8 @@ fun EditorScreen(
      * vez de vaciarlo, con lo que el revert no se podia deshacer (#120).
      */
     fun revertAll() {
-        stack.reset(emptyList())
-        geometry = GeometryModel()
+        stack.reset(emptyList(), GeometryModel())
+        geometryState.value = stack.geometry
         hiddenLayers = emptySet()
         stackVersion++
         persistSession()
@@ -1057,13 +1061,28 @@ fun EditorScreen(
         // Los puntos ya colocados giran con la foto: estan escritos en fracciones del
         // lienzo que se ve, y ese lienzo acaba de cambiar (#182). Va antes de tocar la
         // geometria para que nadie pueda leer la pila a medio girar.
-        stack.turnPoints(quarters)
         // Y el recorte con ellos (#188): sus cuatro bordes tambien son fracciones del lienzo
         // que se ve. Si los puntos giran y el encuadre no, un punto puesto dentro del
-        // encuadre puede acabar fuera, que es peor que no girar ninguno de los dos.
-        geometry = geometry.turned(quarters)
+        // encuadre puede acabar fuera, que es peor que no girar ninguno de los dos. Los dos
+        // giros van dentro de turnPoints, en un unico paso de deshacer (#205).
+        stack.turnPoints(quarters)
+        geometryState.value = stack.geometry
         viewScale = 1f
         viewOffset = Offset.Zero
+        stackVersion++
+        persistSession()
+    }
+
+    /**
+     * Encuadre recien confirmado por la herramienta de recorte.
+     *
+     * Pasa por la pila para que deshacer lo vea (#205), y esta escrito UNA vez porque antes
+     * estaba duplicado en los dos botones de Hecho que confirman el recorte, y dos copias de
+     * lo mismo acaban separandose: es el accidente de #118 y #120 otra vez.
+     */
+    fun commitGeometry(next: GeometryModel) {
+        if (!stack.setGeometry(next)) return
+        geometryState.value = stack.geometry
         stackVersion++
         persistSession()
     }
@@ -1180,8 +1199,10 @@ fun EditorScreen(
                 SessionIndexStore.adopt(context.filesDir, uri.toString())
                 val restored = SessionIndexStore.loadFor(context.filesDir, null, uri.toString())
                     ?: SessionStore.load(context, uri)
-                stack = restored?.first ?: EditStack()
-                geometry = restored?.second ?: GeometryModel()
+                stack = (restored?.first ?: EditStack()).also {
+                    it.adoptGeometry(restored?.second ?: GeometryModel())
+                }
+                geometryState.value = restored?.second ?: GeometryModel()
                 hiddenLayers = HiddenLayers.load(
                     context.filesDir, SessionIndexStore.idFor(uri.toString())
                 )
@@ -1297,8 +1318,10 @@ fun EditorScreen(
         hiddenLayers = HiddenLayers.load(
             context.filesDir, SessionIndexStore.idFor(target.toString())
         )
-        stack = restored?.first ?: EditStack()
-        geometry = restored?.second ?: GeometryModel()
+        stack = (restored?.first ?: EditStack()).also {
+            it.adoptGeometry(restored?.second ?: GeometryModel())
+        }
+        geometryState.value = restored?.second ?: GeometryModel()
         stackVersion++
     }
 
@@ -3189,10 +3212,7 @@ fun EditorScreen(
                                         onDrawModeChange = { cropDrawMode = it },
                                         onChange = { workingGeometry = it },
                                         onCommit = {
-                                            workingGeometry?.let {
-                                                geometry = it
-                                                persistSession()
-                                            }
+                                            workingGeometry?.let { commitGeometry(it) }
                                             workingGeometry = null
                                             activeTool = null
                                         },
@@ -4362,6 +4382,7 @@ fun EditorScreen(
             IconButton(
                 onClick = {
                     if (stack.undo()) {
+                        geometryState.value = stack.geometry
                         stackVersion++
                         persistSession()
                     }
@@ -4371,6 +4392,7 @@ fun EditorScreen(
             IconButton(
                 onClick = {
                     if (stack.redo()) {
+                        geometryState.value = stack.geometry
                         stackVersion++
                         persistSession()
                     }
@@ -4494,10 +4516,7 @@ fun EditorScreen(
             IconButton(onClick = {
                 when (activeTool) {
                     EditorTool.CROP -> {
-                        workingGeometry?.let {
-                            geometry = it
-                            persistSession()
-                        }
+                        workingGeometry?.let { commitGeometry(it) }
                     }
                     EditorTool.SELECTIVE -> {
                         val wp = workingPoint
@@ -4713,7 +4732,10 @@ fun EditorScreen(
     }
 
     if (showLayers) {
-        val rows = LayerList.rows(stack.edits, hiddenLayers, stack.masks) { layerLabel(it) }
+        val rows = LayerList.rows(
+            stack.edits, hiddenLayers, stack.masks,
+            geometry = geometry, geometryLabel = stringResource(R.string.tool_crop)
+        ) { layerLabel(it) }
         LayersSheet(
             rows = rows,
             canUndo = stack.canUndo,
@@ -4721,6 +4743,7 @@ fun EditorScreen(
             canRevert = stack.edits.isNotEmpty() || geometry != GeometryModel(),
             onUndo = {
                 if (stack.undo()) {
+                    geometryState.value = stack.geometry
                     stackVersion++
                     persistSession()
                     persistHidden()
@@ -4728,6 +4751,7 @@ fun EditorScreen(
             },
             onRedo = {
                 if (stack.redo()) {
+                    geometryState.value = stack.geometry
                     stackVersion++
                     persistSession()
                     persistHidden()
@@ -4753,11 +4777,17 @@ fun EditorScreen(
                 bottomTab = BottomTab.NONE
             },
             onDelete = { row ->
-                stack.removeTool(row.toolId)
-                hiddenLayers = hiddenLayers - row.toolId
-                stackVersion++
-                persistSession()
-                persistHidden()
+                // La fila del encuadre no tiene edit que quitar: borrarla es devolver el
+                // marco entero, y eso es un paso de deshacer como cualquier otro (#205).
+                if (row.toolId == LayerList.GEOMETRY_ROW) {
+                    commitGeometry(GeometryModel())
+                } else {
+                    stack.removeTool(row.toolId)
+                    hiddenLayers = hiddenLayers - row.toolId
+                    stackVersion++
+                    persistSession()
+                    persistHidden()
+                }
             },
             onDismiss = { showLayers = false }
         )
