@@ -80,6 +80,9 @@ object FramePipeline {
         // sin esto, a 20 grados el foco caia cerca de un sexto del alto por debajo de la
         // cara. Cero = el lienzo no se ha enderezado.
         straightenDeg: Float = 0f,
+        // El espejo que el renderizador hornea ENTRE los cuartos y el enderezado (#302).
+        // Sin esto, voltear la foto dejaba el alisado y el foco al otro lado de ella.
+        mirror: Boolean = false,
         // El recorte, para poder volver a medir [window] cuando Expand cambia el lienzo a
         // mitad de la pila (#275). Sin el, la ventana se queda como llego, que es lo que
         // hacia antes: bueno para los tests que pasan la ventana a mano y para las pilas
@@ -177,6 +180,7 @@ object FramePipeline {
                     // cuartos de vuelta y despues el enderezado, que ademas recorta (#179).
                     pixels, w, h, e.strength, e.smoothing, e.eyes, e.spotlight,
                     e.face.turned(giro, caraW, caraH)
+                        .let { if (mirror) it.mirrored() else it }
                         .straightened(straightenDeg, lienzoW, lienzoH)
                         // Y por ultimo el margen que haya anadido un Expand ANTERIOR a esta
                         // capa en la pila: si el Expand va despues, aqui todavia no hay

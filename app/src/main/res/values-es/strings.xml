@@ -151,6 +151,7 @@
     <!-- Rotate -->
     <string name="rotate_90_left">90 izq</string>
     <string name="rotate_90_right">90 der</string>
+    <string name="mirror">Espejo</string>
     <string name="rotate_hint">Gira el marco en cuartos de vuelta. El enderezado fino está en Recortar.</string>
 
     <!-- Black and white -->

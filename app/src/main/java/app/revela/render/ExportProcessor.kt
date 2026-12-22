@@ -172,7 +172,13 @@ object ExportProcessor {
             val rotation = Matrix().apply {
                 if (exifTransform.quarterTurns != 0) postRotate(exifTransform.quarterTurns * 90f)
                 if (exifTransform.mirrorX) postScale(-1f, 1f)
-                postRotate(geometry.totalRotationDeg)
+                // Los cuartos de vuelta y el enderezado van por separado, con el espejo del
+                // usuario EN MEDIO: es el mismo orden que hornea la previa, y es el que hace
+                // que el enderezado se mida sobre el lienzo ya volteado igual que alli
+                // (#302). Sin espejo las dos rotaciones se suman y da lo mismo que antes.
+                postRotate((geometry.quarterTurns % 4) * 90f)
+                if (geometry.mirrorX) postScale(-1f, 1f)
+                postRotate(geometry.straightenDeg)
             }
             // Lienzo RECTO, con los cuartos de vuelta aplicados y el enderezado todavia no:
             // es el rectangulo que gira, y es lo que hay que pasarle a largestInscribed.
@@ -222,6 +228,7 @@ object ExportProcessor {
                 // El enderezado no tiene version del EXIF: es el de la geometria y ya esta
                 // horneado aqui tambien, recorte al rectangulo inscrito incluido (#179).
                 quarterTurns = geometry.quarterTurns,
+                mirror = geometry.mirrorX,
                 straightenDeg = geometry.straightenDeg,
                 geometry = geometry
             )

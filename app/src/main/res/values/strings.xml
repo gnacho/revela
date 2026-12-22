@@ -151,6 +151,7 @@
     <!-- Rotate -->
     <string name="rotate_90_left">90 left</string>
     <string name="rotate_90_right">90 right</string>
+    <string name="mirror">Mirror</string>
     <string name="rotate_hint">Rotate the frame in quarter turns. Fine straightening is under Crop.</string>
 
     <!-- Black and white -->

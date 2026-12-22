@@ -66,6 +66,7 @@ object SourcePoint {
         private val rectoW: Float,
         private val rectoH: Float,
         private val straightenDeg: Float,
+        private val mirror: Boolean,
         private val pasos: List<Paso>,
         val canvasW: Int,
         val canvasH: Int
@@ -138,9 +139,14 @@ object SourcePoint {
                 py = (-rx * s + ry * c) + giradoH / 2f
             }
 
-            // 3. Desgirar, que es girar lo que falta para la vuelta entera.
-            val fx = (px / giradoW).coerceIn(0f, 1f)
+            // 3. Deshacer el espejo, que en la ida va entre el giro y el enderezado: aqui
+            //    toca justo al reves, ya deshecho el enderezado y antes de desgirar. Se
+            //    deshace solo, porque reflejar dos veces es no hacer nada (#302).
+            val fx0 = (px / giradoW).coerceIn(0f, 1f)
             val fy = (py / giradoH).coerceIn(0f, 1f)
+            val fx = if (mirror) 1f - fx0 else fx0
+
+            // 4. Desgirar, que es girar lo que falta para la vuelta entera.
             return PointTurn.fraction(fx, fy, (4 - t) % 4)
         }
     }
@@ -157,7 +163,8 @@ object SourcePoint {
         straightenDeg: Float,
         edits: List<Edit>,
         srcW: Int,
-        srcH: Int
+        srcH: Int,
+        mirror: Boolean = false
     ): Mapper? {
         if (srcW <= 0 || srcH <= 0) return null
         val t = ((quarterTurns % 4) + 4) % 4
@@ -200,7 +207,9 @@ object SourcePoint {
             }
         }
 
-        return Mapper(t, giradoW, giradoH, rectoW, rectoH, straightenDeg, pasos, w.toInt(), h.toInt())
+        return Mapper(
+            t, giradoW, giradoH, rectoW, rectoH, straightenDeg, mirror, pasos, w.toInt(), h.toInt()
+        )
     }
 
     /**
@@ -215,7 +224,8 @@ object SourcePoint {
         straightenDeg: Float,
         edits: List<Edit>,
         srcW: Int,
-        srcH: Int
+        srcH: Int,
+        mirror: Boolean = false
     ): Pair<Float, Float>? =
-        mapper(quarterTurns, straightenDeg, edits, srcW, srcH)?.of(nx, ny)
+        mapper(quarterTurns, straightenDeg, edits, srcW, srcH, mirror)?.of(nx, ny)
 }
