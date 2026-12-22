@@ -61,7 +61,7 @@ class SourcePointTest {
         turns: Int,
         deg: Float,
         expands: List<ExpandEdges> = emptyList()
-    ) = SourcePoint.of(nx, ny, turns, deg, expands, srcW, srcH)
+    ) = SourcePoint.of(nx, ny, turns, deg, expands.map { Edit.Expand(edges = it) }, srcW, srcH)
 
     private fun redondo(x: Float, y: Float, turns: Int, deg: Float, expands: List<ExpandEdges>) {
         val (cx, cy) = ida(x, y, turns, deg, expands)
@@ -159,8 +159,8 @@ class SourcePointTest {
 
     @Test
     fun `una foto sin tamano no devuelve nada`() {
-        assertNull(SourcePoint.of(0.5f, 0.5f, 0, 0f, emptyList(), 0, 800))
-        assertNull(SourcePoint.of(0.5f, 0.5f, 0, 0f, emptyList(), 1200, 0))
+        assertNull(SourcePoint.of(0.5f, 0.5f, 0, 0f, emptyList<Edit>(), 0, 800))
+        assertNull(SourcePoint.of(0.5f, 0.5f, 0, 0f, emptyList<Edit>(), 1200, 0))
     }
 
     @Test

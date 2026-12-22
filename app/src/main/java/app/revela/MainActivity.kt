@@ -2746,9 +2746,7 @@ fun EditorScreen(
                                                 // hay que desandar los tres (#285).
                                                 val src = app.revela.core.SourcePoint.of(
                                                     fx, fy, g.quarterTurns, g.straightenDeg,
-                                                    stack.edits.filterIsInstance<app.revela.core.Edit.Expand>()
-                                                        .map { it.edges },
-                                                    b.width, b.height
+                                                    stack.edits, b.width, b.height
                                                 )
                                                 if (src == null) {
                                                     wbProblem =
