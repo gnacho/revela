@@ -187,4 +187,54 @@ class CropTurnTest {
         assertEquals((original.cropTop * lienzo).toInt(), (g.cropTop * lienzo).toInt(), "y tras cuatro giros")
         assertEquals(4, g.quarterTurns, "cuatro giros tendrian que sumar cuatro cuartos")
     }
+
+    @Test
+    fun `girar desde el panel de Recortar no se lleva nada por delante`() {
+        // La secuencia exacta que ejecuta el editor al pulsar el boton del panel desde
+        // #296: la pila gira - puntos, mascaras y encuadre confirmado - y el recuadro a
+        // medio arrastrar gira con ella. Antes el panel escribia la geometria a mano:
+        // `straightenDeg = 0f` y el recorte a 0..1, sin tocar puntos ni mascaras.
+        val stack = EditStack()
+        stack.apply(Edit.Vignette(strength = 0.5f, centerX = 0.2f, centerY = 0.2f))
+        stack.setMask(Tool.EXPOSURE, LayerMask(strokes = listOf(HealStroke(0.1f, listOf(0.2f), listOf(0.2f)))))
+        stack.adoptGeometry(
+            GeometryModel(
+                cropLeft = 0f, cropTop = 0f, cropRight = 0.5f, cropBottom = 0.5f,
+                straightenDeg = 7f
+            )
+        )
+        // El recuadro que el usuario esta arrastrando, que es una copia aparte.
+        val working = stack.geometry.copy(cropRight = 0.4f, cropBottom = 0.6f)
+
+        stack.turnPoints(1)
+        val workingTurned = working.turned(1)
+
+        // El cuadrante de arriba a la izquierda pasa a ser el de arriba a la derecha.
+        assertEquals(0.5f, stack.geometry.cropLeft, 1e-6f, "el encuadre confirmado no ha girado")
+        assertEquals(1f, stack.geometry.cropRight, 1e-6f)
+        assertEquals(0f, stack.geometry.cropTop, 1e-6f)
+        assertEquals(0.5f, stack.geometry.cropBottom, 1e-6f)
+        assertEquals(7f, stack.geometry.straightenDeg, "el enderezado se ha perdido")
+        assertEquals(1, stack.geometry.quarterTurns)
+
+        // El recuadro a medio arrastrar tambien, y conserva su tamano con los lados
+        // cambiados: 0,4 x 0,6 pasa a 0,6 x 0,4.
+        assertEquals(0.6f, workingTurned.cropRight - workingTurned.cropLeft, 1e-6f)
+        assertEquals(0.4f, workingTurned.cropBottom - workingTurned.cropTop, 1e-6f)
+        assertEquals(7f, workingTurned.straightenDeg)
+
+        // Y los puntos y las mascaras, que el panel ni miraba.
+        val v = stack.edits.filterIsInstance<Edit.Vignette>().first()
+        val esperado = PointTurn.fraction(0.2f, 0.2f, 1)
+        assertEquals(esperado.first, v.centerX, 1e-6f, "la vineta no ha girado")
+        assertEquals(esperado.second, v.centerY, 1e-6f)
+        val m = stack.maskFor(Tool.EXPOSURE)!!.strokes[0]
+        assertEquals(esperado.first, m.xs[0], 1e-6f, "la mascara no ha girado")
+
+        // Un unico paso de deshacer lo devuelve todo.
+        assertTrue(stack.undo(), "el giro tiene que ser algo que deshacer")
+        assertEquals(0f, stack.geometry.cropLeft, 1e-6f)
+        assertEquals(0.5f, stack.geometry.cropRight, 1e-6f)
+        assertEquals(0.2f, stack.edits.filterIsInstance<Edit.Vignette>().first().centerX, 1e-6f)
+    }
 }

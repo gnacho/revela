@@ -62,6 +62,13 @@ fun CropPanel(
     drawMode: Boolean,
     onDrawModeChange: (Boolean) -> Unit,
     onChange: (GeometryModel) -> Unit,
+    /**
+     * Un cuarto de vuelta, con el mismo peso que el de la herramienta Rotar: los puntos y
+     * las mascaras giran con la foto y el encuadre la sigue (#296). Antes estos dos
+     * botones escribian la geometria a mano, sin puntos ni mascaras, y de paso borraban el
+     * recorte y el enderezado.
+     */
+    onRotate: (Int) -> Unit,
     onCommit: () -> Unit,
     onCancel: () -> Unit
 ) {
@@ -130,24 +137,12 @@ fun CropPanel(
             verticalArrangement = Arrangement.Center,
             itemVerticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = {
-                onChange(
-                    geometry.copy(
-                        quarterTurns = geometry.quarterTurns - 1,
-                        straightenDeg = 0f,
-                        cropLeft = 0f, cropTop = 0f, cropRight = 1f, cropBottom = 1f
-                    )
-                )
-            }) { Icon(Icons.Filled.RotateLeft, stringResource(R.string.rotate_left), tint = Ui.icon) }
-            IconButton(onClick = {
-                onChange(
-                    geometry.copy(
-                        quarterTurns = geometry.quarterTurns + 1,
-                        straightenDeg = 0f,
-                        cropLeft = 0f, cropTop = 0f, cropRight = 1f, cropBottom = 1f
-                    )
-                )
-            }) { Icon(Icons.Filled.RotateRight, stringResource(R.string.rotate_right), tint = Ui.icon) }
+            IconButton(onClick = { onRotate(-1) }) {
+                Icon(Icons.Filled.RotateLeft, stringResource(R.string.rotate_left), tint = Ui.icon)
+            }
+            IconButton(onClick = { onRotate(1) }) {
+                Icon(Icons.Filled.RotateRight, stringResource(R.string.rotate_right), tint = Ui.icon)
+            }
             IconButton(onClick = { onChange(GeometryModel()) }) {
                 Icon(Icons.Filled.RestartAlt, stringResource(R.string.reset_geometry), tint = Ui.icon)
             }

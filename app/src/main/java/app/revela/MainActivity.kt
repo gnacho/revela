@@ -1232,6 +1232,10 @@ fun EditorScreen(
         // encuadre puede acabar fuera, que es peor que no girar ninguno de los dos. Los dos
         // giros van dentro de turnPoints, en un unico paso de deshacer (#205).
         stack.turnPoints(quarters)
+        // Y el recuadro que se este arrastrando en Recortar, si hay alguno: es una copia
+        // aparte de la geometria, asi que el giro de la pila no lo alcanza. Dejandolo
+        // quieto, el recorte a medio elegir deja de senalar el mismo trozo de foto (#296).
+        workingGeometry = workingGeometry?.turned(quarters)
         geometryState.value = stack.geometry
         viewScale = 1f
         viewOffset = Offset.Zero
@@ -3790,6 +3794,11 @@ fun EditorScreen(
                                             drawMode = cropDrawMode,
                                             onDrawModeChange = { cropDrawMode = it },
                                             onChange = { workingGeometry = it },
+                                            // El mismo giro que la herramienta Rotar, ni uno
+                                            // escrito a mano aqui: giran tambien los puntos y
+                                            // las mascaras, y en un unico paso de deshacer
+                                            // (#296).
+                                            onRotate = { rotateBy(it) },
                                             onCommit = {
                                                 workingGeometry?.let { commitGeometry(it) }
                                                 workingGeometry = null
