@@ -579,6 +579,10 @@ fun EditorScreen(
     // Cuartos de vuelta que la previa YA lleva horneados. Separados de los grados porque
     // son los que dicen si la caja de la foto va traspuesta (#143).
     var previewBakedTurns by remember { mutableIntStateOf(0) }
+    // El encuadre con el que se horneo la previa que hay en pantalla. El histograma mide ese
+    // bitmap, asi que necesita saber a que lienzo corresponde: mientras el render va por
+    // detras, el recorte de ahora apunta a otro sitio (#297).
+    var previewGeometry by remember { mutableStateOf<app.revela.core.GeometryModel?>(null) }
     var stack by remember { mutableStateOf(EditStack()) }
     var stackVersion by remember { mutableIntStateOf(0) }
     // El encuadre lo guarda la PILA, que es la unica que sabe deshacer (#205). Esto es solo
@@ -1574,6 +1578,7 @@ fun EditorScreen(
             preview = bmp
             previewBakedDeg = snapshotGeometry.totalRotationDeg
             previewBakedTurns = quarter
+            previewGeometry = snapshotGeometry
         }
     }
 
@@ -1589,28 +1594,26 @@ fun EditorScreen(
         }
     }
 
-    // Histograma del preview actual (48 tramos de luminancia)
-    LaunchedEffect(preview) {
+    // Histograma del preview actual (48 tramos de luminancia), de lo que se VE: el bitmap de
+    // la previa es el lienzo entero, porque el recorte lo aplica el visor y no el render, asi
+    // que hay que acotarlo a la ventana o se cuenta lo que el recorte ya tiro (#297).
+    // `geometry` esta entre las claves porque confirmar un encuadre no cambia el bitmap
+    // cuando ningun edit es sensible a la ventana: sin ella el histograma se quedaria
+    // midiendo el encuadre anterior sobre el mismo bitmap.
+    LaunchedEffect(preview, previewGeometry, geometry, showOriginal) {
         val bmp = preview ?: return@LaunchedEffect
+        val baked = previewGeometry ?: return@LaunchedEffect
+        // Comparar es lo original, sin recortar: es lo que el boton de comparar enseña.
+        val g = if (showOriginal) null
+        else app.revela.core.Histogram.measured(geometry, baked)
         launch(Dispatchers.Default) {
             val w = bmp.width
             val h = bmp.height
-            val total = w * h
-            val px = IntArray(total)
+            val px = IntArray(w * h)
             bmp.getPixels(px, 0, w, 0, 0, w, h)
-            val stride = maxOf(1, total / 60000)
-            val bins = IntArray(48)
-            var i = 0
-            while (i < total) {
-                val p = px[i]
-                val r = (p shr 16) and 0xFF
-                val g = (p shr 8) and 0xFF
-                val b = p and 0xFF
-                val l = (r * 299 + g * 587 + b * 114) / 1000
-                bins[l * 48 / 256]++
-                i += stride
-            }
-            histBins = bins
+            histBins = app.revela.core.Histogram.of(
+                px, w, h, g?.let { app.revela.core.FrameWindow.of(it, w, h) }
+            )
         }
     }
 
