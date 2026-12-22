@@ -382,17 +382,40 @@ object ExportProcessor {
                 ExifInterface.TAG_F_NUMBER,
                 ExifInterface.TAG_EXPOSURE_TIME,
                 ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
-                ExifInterface.TAG_FOCAL_LENGTH,
-                ExifInterface.TAG_GPS_LATITUDE,
-                ExifInterface.TAG_GPS_LATITUDE_REF,
-                ExifInterface.TAG_GPS_LONGITUDE,
-                ExifInterface.TAG_GPS_LONGITUDE_REF
+                ExifInterface.TAG_FOCAL_LENGTH
             )) {
                 val value = src.getAttribute(tag)
                 if (value != null) dst.setAttribute(tag, value)
             }
+            copyLocation(src, dst)
             dst.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
             dst.saveAttributes()
         }
+    }
+
+    /**
+     * Copia la ubicacion solo si se puede leer entera (#246).
+     *
+     * El bloque GPS va junto o no va. Copiando etiqueta a etiqueta, una foto de otra app
+     * salia con 0 0' 0" y las letras de referencia vacias: el sistema entrega las fotos
+     * ajenas con la ubicacion REDACTADA cuando la app no pide ACCESS_MEDIA_LOCATION, y
+     * redactada no es ausente, son las cuatro etiquetas puestas a cero. Copiarlas tal cual
+     * hacia que la copia afirmara haberse tomado en el golfo de Guinea.
+     *
+     * [ExifInterface.getLatLong] es justo la comprobacion que hace falta: devuelve null si
+     * los grados o las letras no forman una ubicacion. Si no la hay, no se escribe nada;
+     * perder la ubicacion es lo que ya pasaba, afirmar otra no.
+     */
+    private fun copyLocation(src: ExifInterface, dst: ExifInterface) {
+        if (src.latLong == null) return
+        val tags = arrayOf(
+            ExifInterface.TAG_GPS_LATITUDE,
+            ExifInterface.TAG_GPS_LATITUDE_REF,
+            ExifInterface.TAG_GPS_LONGITUDE,
+            ExifInterface.TAG_GPS_LONGITUDE_REF
+        )
+        // Se leen las cuatro antes de escribir ninguna: media ubicacion tambien miente.
+        val values = tags.map { src.getAttribute(it) ?: return }
+        tags.forEachIndexed { i, tag -> dst.setAttribute(tag, values[i]) }
     }
 }
