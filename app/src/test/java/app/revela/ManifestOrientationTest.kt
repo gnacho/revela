@@ -8,13 +8,17 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * La actividad va en vertical fijo (#223).
+ * La actividad NO pide orientacion (#245).
  *
- * El editor es una pila vertical y en apaisado la franja inferior se come el alto: la foto
- * medida en el emulador pasaba del 25,5% de la pantalla al 5,7%, con el 72% del ancho en
- * blanco. Mientras no exista un reparto propio para pantallas anchas, la peticion de
- * orientacion es lo que evita ofrecer un modo que la app no sabe dibujar, y es una linea
- * de manifiesto que se borra sin querer con cualquier retoque de al lado.
+ * La pidio en vertical fijo desde #223, cuando el editor era una pila vertical y en
+ * apaisado la franja inferior se comia el alto: la foto pasaba del 25,5% de la pantalla
+ * al 5,7%, con el 72% del ancho en blanco. Ese reparto existe desde #225, que en ventana
+ * ancha manda las herramientas a una columna lateral, y entonces el candado dejo de
+ * proteger y empezo a estorbar: medido a 914x411 dp, la foto se dibuja a 1082x721 px
+ * frente a 996x664 en vertical, un 18% mas de area.
+ *
+ * El test se queda, con el signo cambiado: volver a poner `screenOrientation` tiene que
+ * ser una decision, no el resultado de copiar un bloque de manifiesto de otro sitio.
  */
 class ManifestOrientationTest {
 
@@ -47,17 +51,25 @@ class ManifestOrientationTest {
     }
 
     @Test
-    fun `la actividad pide orientacion vertical`() {
-        assertEquals("portrait", mainActivityAttrs()["screenOrientation"])
+    fun `la actividad no pide ninguna orientacion`() {
+        assertEquals(
+            null, mainActivityAttrs()["screenOrientation"],
+            "la app se dibuja en las dos orientaciones desde #245: si vuelve a aparecer " +
+                "screenOrientation, que sea porque alguien lo ha decidido"
+        )
     }
 
     @Test
     fun `la actividad sigue gestionando ella los cambios de configuracion`() {
-        // El vertical fijo no exime de esto: el idioma, el tema, la densidad y el tamano
-        // de fuente cambian igual, y recrear la actividad con una foto abierta perderia
-        // la edicion en curso.
+        // Ahora pesa mas que antes: sin orientacion fija, girar el movil es un cambio de
+        // configuracion de verdad, y recrear la actividad con una foto abierta perderia
+        // la edicion en curso. El idioma, el tema, la densidad y el tamano de fuente
+        // siguen contando igual.
         val configChanges = mainActivityAttrs()["configChanges"].orEmpty().split("|").toSet()
-        listOf("locale", "uiMode", "density", "fontScale", "screenSize").forEach {
+        listOf(
+            "orientation", "screenSize", "screenLayout", "smallestScreenSize",
+            "locale", "uiMode", "density", "fontScale"
+        ).forEach {
             assertTrue(it in configChanges, "falta $it en configChanges")
         }
     }

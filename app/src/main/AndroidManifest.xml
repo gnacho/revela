@@ -19,21 +19,24 @@
         android:allowBackup="true">
 
         <!--
-            Vertical fijo (#223). El editor es una pila vertical: barra, foto, franja de
-            104dp y pestanas. En apaisado la franja se come el alto y la foto queda en el
-            5,7% de la pantalla (25,5% en vertical) con el 72% del ancho en blanco. Una
-            pantalla ancha pide otro reparto, no el mismo girado, asi que hasta que exista
-            ese reparto la app no ofrece un modo que no sabe dibujar.
-            Ojo: segun la documentacion de Android 16, con targetSdk 36 o superior el
-            sistema IGNORA screenOrientation en pantallas de sw>=600dp, asi que en tablet
-            y en ventana de escritorio esto no sujeta nada y hara falta el reparto propio.
+            Sin orientacion fija (#245). La hubo (#223) porque el editor era una pila
+            vertical y en apaisado la franja de 104dp se comia el alto: la foto quedaba
+            en el 5,7% de la pantalla con el 72% del ancho en blanco. Ese reparto ya
+            existe desde #225: en ventana ancha las herramientas van en una columna
+            lateral y el alto entero vuelve a ser de la foto, asi que el candado estaba
+            tapando un problema que ya no esta.
+            Medido a 914x411 dp antes de quitarlo: la foto se dibuja a 1082x721 px frente
+            a 996x664 en vertical, un 18% mas de area, y a 1414x943 con una herramienta
+            abierta. El candado hacia la foto MAS PEQUENA, no mas grande.
+            Ojo de todas formas: con targetSdk 36 o superior el sistema IGNORA
+            screenOrientation en pantallas de sw>=600dp, asi que en tablet nunca sujeto
+            nada y lo que se veia alli ya era este reparto.
             https://developer.android.com/about/versions/16/behavior-changes-16
         -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboardHidden|keyboard|navigation|locale|layoutDirection|fontScale|fontWeightAdjustment">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

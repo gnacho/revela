@@ -118,11 +118,17 @@ fun CropPanel(
                 )
             }
         }
-        Row(
+        // FlowRow y no Row: en una columna estrecha los cinco mandos no caben de una
+        // tirada y un Row aprieta al ultimo hasta partirle el texto. Medido a 914x411 dp
+        // antes de este cambio, "Cancel" se dibujaba como "Can" / "cel" en un boton de
+        // 80x106 px (#245). Asi lo que se va a la linea siguiente es el boton entero.
+        // Donde ya cabia no cambia nada: en vertical sigue siendo una sola linea.
+        androidx.compose.foundation.layout.FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.Center,
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = {
                 onChange(
