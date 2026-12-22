@@ -109,7 +109,11 @@ object SessionIndexStore {
                 note = note,
                 // La fecha va como instante: el formato lo pone quien pinta la tarjeta,
                 // con el idioma de la pantalla y no con el de hace tres meses (#221).
-                labelDateAt = takenAt ?: now,
+                // Si ya habia una y el proveedor no dice cuando se hizo la foto, se
+                // conserva: la tarjeta dice cuando se hizo o cuando se abrio por primera
+                // vez, no cuando se movio el ultimo deslizador (#243).
+                labelDateAt = takenAt ?: prev.firstOrNull { it.id == id }?.labelDateAt
+                    ?.takeIf { it > 0 } ?: now,
                 originalDeleted = borrada
             )
             indexFile(dir).writeText(SessionIndexCodec.toJson(updated))
@@ -198,7 +202,12 @@ object SessionIndexStore {
             return newId
         }
 
-        val id = upsert(dir, newUri, restored.first, restored.second, now, resolvedName, takenAt)
+        // La fecha de la tarjeta viaja con la sesion, como la miniatura y la nota: volver a
+        // encontrar una foto no la hace de hoy (#243).
+        val id = upsert(
+            dir, newUri, restored.first, restored.second, now, resolvedName,
+            takenAt ?: old.labelDateAt.takeIf { it > 0 }
+        )
         if (old.thumbPath.isNotEmpty() && thumbFile(dir, oldId).exists()) {
             runCatching { saveThumb(dir, id, thumbFile(dir, oldId).readBytes()) }
         }

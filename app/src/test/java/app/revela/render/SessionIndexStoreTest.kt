@@ -210,6 +210,99 @@ class SessionIndexStoreTest {
     }
 
     @Test
+    fun `volver a guardar no mueve la fecha de la tarjeta`() {
+        // La tarjeta dice cuando se hizo la foto, o cuando se abrio si eso no se sabe. Lo
+        // que no puede decir es cuando se movio el ultimo deslizador: sin esto, cada
+        // guardado reescribia labelDateAt con el momento de guardar, y una foto de hace
+        // tres meses pasaba a ser de hoy por retocarle el contraste (#243).
+        val dir = tmpDir()
+        val uri = "content://media/picker/0/com.android.providers.media.photopicker/media/143"
+        val abierta = 1_797_000_000_000L
+        SessionIndexStore.upsert(dir, uri, stackWithExposure(), GeometryModel(), now = abierta)
+
+        SessionIndexStore.upsert(
+            dir, uri, EditStack(listOf(Edit.Exposure(0.9f))), GeometryModel(),
+            now = abierta + 86_400_000L
+        )
+
+        val entrada = SessionIndexStore.list(dir).single()
+        assertEquals(abierta, entrada.labelDateAt, "la fecha de la tarjeta se queda")
+        assertEquals(
+            abierta + 86_400_000L, entrada.lastOpenedAt,
+            "y la de la ultima vez sigue siendo la de hoy"
+        )
+    }
+
+    @Test
+    fun `la fecha que llega del proveedor manda sobre la guardada`() {
+        val dir = tmpDir()
+        val uri = "content://media/picker/0/com.android.providers.media.photopicker/media/143"
+        val hecha = 1_600_000_000_000L
+        SessionIndexStore.upsert(
+            dir, uri, stackWithExposure(), GeometryModel(), now = 1_797_000_000_000L
+        )
+
+        SessionIndexStore.upsert(
+            dir, uri, stackWithExposure(), GeometryModel(),
+            now = 1_797_100_000_000L, takenAt = hecha
+        )
+
+        assertEquals(hecha, SessionIndexStore.list(dir).single().labelDateAt)
+    }
+
+    @Test
+    fun `una fecha congelada se descongela y se reescribe ya como instante`() {
+        // La entrada es la medida en el emulador: URI del selector, sin nombre que ensenar,
+        // con la fecha escrita en ingles dentro del nombre (#243).
+        val dir = tmpDir()
+        val uri = "content://media/picker_get_content/0/" +
+            "com.android.providers.media.photopicker/media/1093"
+        val id = SessionIndexStore.idFor(uri)
+        File(dir, "revela_index.json").writeText(
+            """[{"id":"$id","uri":"$uri","displayName":"12/21/26 9:24 PM",""" +
+                """"thumbPath":"","lastOpenedAt":1797892076625}]"""
+        )
+
+        val leida = SessionIndexStore.list(dir).single()
+        assertEquals("", leida.displayName, "al leer ya no lleva texto")
+        val instante = leida.labelDateAt
+        assertTrue(instante > 0, "y lleva el instante que se rescato del texto")
+
+        // Y al guardar otra vez, que es donde volvia a colarse, queda escrito en disco.
+        SessionIndexStore.upsert(
+            dir, uri, stackWithExposure(), GeometryModel(), now = 1_797_999_000_000L
+        )
+
+        val enDisco = SessionIndexCodec.fromJson(File(dir, "revela_index.json").readText()).single()
+        assertEquals("", enDisco.displayName)
+        assertEquals(instante, enDisco.labelDateAt, "y la fecha rescatada no se pierde")
+        assertFalse(
+            File(dir, "revela_index.json").readText().contains("9:24 PM"),
+            "el texto en ingles ya no esta en el indice"
+        )
+    }
+
+    @Test
+    fun `relocate se lleva la fecha de la tarjeta a la foto reencontrada`() {
+        val dir = tmpDir()
+        val hecha = 1_600_000_000_000L
+        val viejo = SessionIndexStore.upsert(
+            dir, "content://media/external/images/media/1", stackWithExposure(), GeometryModel(),
+            now = 1_797_000_000_000L, takenAt = hecha
+        )
+
+        val nuevo = SessionIndexStore.relocate(
+            dir, viejo, "content://media/external/images/media/2", now = 1_797_100_000_000L
+        )
+
+        assertNotNull(nuevo)
+        assertEquals(
+            hecha, SessionIndexStore.list(dir).single { it.id == nuevo }.labelDateAt,
+            "volver a encontrar una foto no la hace de hoy"
+        )
+    }
+
+    @Test
     fun `hasLook detecta sesiones con EditLook`() {
         val dir = tmpDir()
         val sinLook = SessionIndexStore.upsert(dir, "content://a/sin", stackWithExposure(), GeometryModel(), now = 1000L)

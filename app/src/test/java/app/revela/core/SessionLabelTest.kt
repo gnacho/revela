@@ -63,8 +63,10 @@ class SessionLabelTest {
 
     @Test
     fun `una entrada vieja con la fecha ya congelada se ensena tal cual`() {
-        // labelDateAt 0 es todo lo escrito antes de este cambio: no se toca, que si no la
-        // biblioteca de quien actualiza cambiaria sola de texto.
+        // labelDateAt 0 es todo lo escrito antes de este cambio, y aqui se ensena tal cual:
+        // esto pinta lo que hay en la entrada y no adivina nada. De devolver esas fechas a
+        // ser un instante se encarga el codec al leer el indice (#243), que es el unico
+        // sitio donde el arreglo no se deshace en el siguiente guardado.
         val vieja = entrada(name = "21/12/26 19:40", fecha = 0)
         assertEquals("21/12/26 19:40", SessionLabel.of(vieja, EN))
     }
