@@ -124,10 +124,13 @@ fun HomeScreen(
     // Idioma EFECTIVO de la pantalla, no el del telefono: el ajuste de idioma de la app
     // manda, y las fechas de las tarjetas tienen que seguirlo (#221).
     val locale = LocalConfiguration.current.locales[0]
-    // Ancho de la ventana para decidir las columnas de la rejilla (#236).
-    val gridWidthDp = with(LocalDensity.current) {
+    // Ancho de la ventana, para las columnas de la rejilla (#236) y el ancho de fila de la
+    // lista (#239). Se mide el contenedor y no la Configuration porque es lo que de verdad
+    // ocupa la app en multiventana.
+    val windowWidthDp = with(LocalDensity.current) {
         LocalWindowInfo.current.containerSize.width.toDp()
-    }.value.toInt()
+    }.value
+    val gridWidthDp = windowWidthDp.toInt()
     val scope = rememberCoroutineScope()
     var entries by remember { mutableStateOf<List<SessionEntry>>(emptyList()) }
     var thumbs by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
@@ -335,16 +338,21 @@ fun HomeScreen(
                 )
             }
         } else if (appSettings.viewMode == "list") {
+            // La fila se acota y la lista centra lo que sobra (#239): a lo ancho de una
+            // ventana de tableta, el boton de borrar acababa a dos mil pixeles del nombre.
+            // Un telefono no llega al tope y se queda igual que estaba.
+            val rowWidth = app.revela.core.LibraryList.rowWidthDp(windowWidthDp).dp
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 items(visible, key = { it.id }) { entry ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .width(rowWidth)
                             .clip(RoundedCornerShape(12.dp))
                             .background(Ui.card)
                             .clickable { onOpenSession(entry) }
