@@ -109,7 +109,7 @@
     <string name="tune_gesture_hint">Arrastra en vertical para elegir parámetro - en horizontal para ajustar</string>
 
     <!-- Selective -->
-    <string name="selective_hint">Toca para añadir punto (máx 8) - arrastra el punto para moverlo - pulsación larga para borrar - desliza en horizontal para ajustar</string>
+    <string name="selective_hint">Toca para añadir punto (máx 8) - arrastra el punto para moverlo - pellizca para su alcance - pulsación larga para borrar - desliza en horizontal para ajustar</string>
 
     <!-- Vignette / heal / brush percentages -->
     <string name="brush_size_percent">Brocha: %1$d%%</string>

@@ -26,6 +26,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -706,6 +709,10 @@ fun EditorScreen(
     var selParam by remember { mutableStateOf(SelParam.BRIGHTNESS) }
     var activePoint by remember { mutableIntStateOf(-1) }
     var workingPoint by remember { mutableStateOf<ControlPoint?>(null) }
+    // Radio en curso mientras los dos dedos estan abajo. NaN = no hay pellizco; el
+    // anillo se dibuja igual para la marca activa, esto solo lo adelanta antes de que
+    // el cambio llegue a la pila (#263).
+    var pinchRadius by remember { mutableFloatStateOf(Float.NaN) }
 
     // Vineta: el edit entero en curso, no solo la intensidad, porque ahora lleva
     // brillo interior y centro y los tres se previsualizan juntos.
@@ -2198,6 +2205,65 @@ fun EditorScreen(
                                             }
                                         )
                                     }
+                                    // Pellizco para el alcance de la marca (#263). Va el
+                                    // ULTIMO de la cadena a proposito: en el pase Main los
+                                    // eventos suben de dentro hacia fuera, asi que el
+                                    // eslabon final los ve ANTES que el arrastre y puede
+                                    // quedarselos cuando hay dos dedos.
+                                    //
+                                    // No vale `detectTransformGestures`: ese tambien
+                                    // atiende el arrastre de un dedo y se tragaria el
+                                    // mover la marca y el ajustar el parametro. Este bucle
+                                    // mira sin consumir hasta que aparece el segundo dedo;
+                                    // si nunca aparece, no toca el evento y el arrastre
+                                    // sigue su camino.
+                                    .pointerInput(g, photoBoxW, photoBoxH) {
+                                        awaitEachGesture {
+                                            awaitFirstDown(requireUnconsumed = false)
+                                            var idx = -1
+                                            var radius = 0f
+                                            while (true) {
+                                                val ev = awaitPointerEvent()
+                                                val abajo = ev.changes.filter { it.pressed }
+                                                if (abajo.size < 2) {
+                                                    if (abajo.isEmpty()) break else continue
+                                                }
+                                                if (idx < 0) {
+                                                    val pts = ptsNowRef.value
+                                                    val centro = abajo.fold(Offset.Zero) { a, c ->
+                                                        a + c.position
+                                                    } / abajo.size.toFloat()
+                                                    val (fx, fy) = app.revela.core.ViewportMath.normalized(
+                                                        centro.x, centro.y, photoBoxW, photoBoxH,
+                                                        g.cropLeft, g.cropTop,
+                                                        g.cropWidthNorm, g.cropHeightNorm
+                                                    )
+                                                    idx = app.revela.core.SelectiveRadius.target(
+                                                        pts, activePointRef.value, fx, fy
+                                                    )
+                                                    if (idx < 0) continue
+                                                    activePoint = idx
+                                                    radius = pts[idx].radius
+                                                }
+                                                val zoom = ev.calculateZoom()
+                                                radius = app.revela.core.SelectiveRadius.scaled(radius, zoom)
+                                                pinchRadius = radius
+                                                ev.changes.forEach { it.consume() }
+                                            }
+                                            // El dedo se levanta: lo pellizcado se guarda.
+                                            // Si no hubo segundo dedo, `idx` sigue a -1 y
+                                            // aqui no ha pasado nada.
+                                            val pts = ptsNowRef.value
+                                            if (idx in pts.indices && radius != pts[idx].radius) {
+                                                stack.updateSelectivePoint(
+                                                    idx, pts[idx].copy(radius = radius)
+                                                )
+                                                stackVersion++
+                                                persistSession()
+                                            }
+                                            pinchRadius = Float.NaN
+                                        }
+                                    }
                             )
 
                             Canvas(modifier = Modifier.matchParentSize()) {
@@ -2212,6 +2278,32 @@ fun EditorScreen(
                                         radius = if (active) 7f else 4f,
                                         center = Offset(cx, cy)
                                     )
+                                }
+                                // El anillo de la marca activa: hasta ahora el alcance era
+                                // invisible y habia que adivinarlo por el resultado (#263).
+                                // Solo el de la activa, que es una circunferencia en
+                                // pantalla; ocho a la vez serian una maraña.
+                                ptsNow.getOrNull(activePoint)?.let { p ->
+                                    val r = app.revela.core.SelectiveRadius.ringPx(
+                                        if (pinchRadius.isNaN()) p.radius else pinchRadius,
+                                        size.width, size.height,
+                                        g.cropWidthNorm, g.cropHeightNorm
+                                    )
+                                    if (r > 0f) {
+                                        val cx = ((p.x - g.cropLeft) / g.cropWidthNorm) * size.width
+                                        val cy = ((p.y - g.cropTop) / g.cropHeightNorm) * size.height
+                                        // Dos trazos, claro sobre oscuro: el anillo cae
+                                        // tanto sobre cielos como sobre sombras y con uno
+                                        // solo desaparece en la mitad de las fotos.
+                                        drawCircle(
+                                            Color.Black.copy(alpha = 0.45f), radius = r,
+                                            center = Offset(cx, cy), style = Stroke(width = 4f)
+                                        )
+                                        drawCircle(
+                                            Color(0xFF7AA2FF).copy(alpha = 0.9f), radius = r,
+                                            center = Offset(cx, cy), style = Stroke(width = 2f)
+                                        )
+                                    }
                                 }
                                 ptsNow.forEachIndexed { idx, p ->
                                     val cx = ((p.x - g.cropLeft) / g.cropWidthNorm) * size.width
