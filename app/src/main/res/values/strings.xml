@@ -345,6 +345,7 @@
     <string name="layers_redo">Redo</string>
     <string name="layers_revert">Revert all</string>
     <string name="layer_delete">Delete layer</string>
+    <string name="brush_show_mask">Show mask</string>
     <string name="layer_mask">Mask layer</string>
     <string name="layer_mask_edit">Edit layer mask</string>
     <string name="mask_editing">Mask: %1$s</string>

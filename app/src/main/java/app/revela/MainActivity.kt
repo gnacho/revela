@@ -753,6 +753,9 @@ fun EditorScreen(
     var perspFill by remember { mutableStateOf("") }
     var brushParam by remember { mutableStateOf(app.revela.core.BrushMath.EXPOSURE) }
     var brushAmount by remember { mutableFloatStateOf(0.5f) }
+    // Ensenar por encima de la foto lo que ya se ha pintado con este parametro (#271).
+    // Apagado por defecto: la foto manda, el tinte es para consultarlo.
+    var brushMaskShown by remember { mutableStateOf(false) }
 
     // Mascara en curso: capa que se esta enmascarando y trazos aun sin confirmar.
     var maskTarget by remember { mutableStateOf<String?>(null) }
@@ -2490,7 +2493,46 @@ fun EditorScreen(
                                         )
                                     }
                             )
+                            // Tinte de lo YA pintado con este parametro. Se recalcula solo
+                            // cuando cambia la pila, el parametro o el propio interruptor:
+                            // mover el dedo no lo toca.
+                            val tinte: ImageBitmap? = remember(
+                                brushMaskShown, brushParam, stackVersion, photoBoxW, photoBoxH
+                            ) {
+                                if (!brushMaskShown || photoBoxW < 1f || photoBoxH < 1f) {
+                                    null
+                                } else {
+                                    val capa = stack.edits
+                                        .filterIsInstance<Edit.Brush>()
+                                        .lastOrNull { it.param == brushParam }
+                                    val (tw, th) = app.revela.core.BrushMaskPreview.size(
+                                        photoBoxW.toInt(), photoBoxH.toInt()
+                                    )
+                                    val px = app.revela.core.BrushMaskPreview.argb(
+                                        capa, photoBoxW.toInt(), photoBoxH.toInt(),
+                                        app.revela.core.BrushMaskPreview.TINT
+                                    )
+                                    if (px.isEmpty() || px.all { it == 0 }) {
+                                        null
+                                    } else {
+                                        android.graphics.Bitmap.createBitmap(
+                                            px, tw, th, android.graphics.Bitmap.Config.ARGB_8888
+                                        ).asImageBitmap()
+                                    }
+                                }
+                            }
                             Canvas(modifier = Modifier.matchParentSize()) {
+                                tinte?.let {
+                                    drawImage(
+                                        image = it,
+                                        srcOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                                        srcSize = androidx.compose.ui.unit.IntSize(it.width, it.height),
+                                        dstOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                                        dstSize = androidx.compose.ui.unit.IntSize(
+                                            size.width.toInt(), size.height.toInt()
+                                        )
+                                    )
+                                }
                                 val r = brushSize * size.minDimension
                                 for (i in strokeX.indices) {
                                     drawCircle(
@@ -3515,6 +3557,18 @@ fun EditorScreen(
                                                 strokeX.clear()
                                                 strokeY.clear()
                                             }) { Text(stringResource(R.string.discard)) }
+                                            // Ver lo ya pintado (#271). Es un interruptor de
+                                            // vista: no toca la pila ni la foto.
+                                            FilterChip(
+                                                selected = brushMaskShown,
+                                                onClick = { brushMaskShown = !brushMaskShown },
+                                                label = {
+                                                    Text(
+                                                        stringResource(R.string.brush_show_mask),
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            )
                                         }
                                     }
 

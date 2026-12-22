@@ -345,6 +345,7 @@
     <string name="layers_redo">Rehacer</string>
     <string name="layers_revert">Revertir todo</string>
     <string name="layer_delete">Eliminar capa</string>
+    <string name="brush_show_mask">Ver máscara</string>
     <string name="layer_mask">Enmascarar capa</string>
     <string name="layer_mask_edit">Editar la mascara de la capa</string>
     <string name="mask_editing">Mascara: %1$s</string>
