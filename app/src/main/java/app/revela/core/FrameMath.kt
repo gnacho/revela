@@ -1175,8 +1175,19 @@ object FrameMath {
         offsetY: Float = 0f
     ) {
         if (opacity <= 0f) return
-        // cover: escala del overlay para cubrir el marco
-        val cover = maxOf(ow.toFloat() / w, oh.toFloat() / h)
+        // Cuanto de la 2a foto entra en el marco, en pixeles suyos por pixel de marco.
+        //
+        // Con el MAYOR de los dos cocientes el marco pedia un rectangulo MAS GRANDE que la
+        // propia foto, asi que la foto entera cabia dentro y todo lo de alrededor se
+        // muestreaba fuera de rango: el muestreo lo recorta al borde, o sea que la ultima
+        // fila o columna de la 2a foto se embadurnaba por el resto del marco (#279). Con
+        // una foto de 400x1200 en un marco de 996x664 la foto ocupaba 222 px de 996 y el
+        // 78% restante era su columna del borde estirada.
+        //
+        // Con el MENOR, el marco pide el recorte centrado mas grande que cabe en la 2a
+        // foto y la llena entera, que es cubrir. Cuando las dos fotos tienen la misma
+        // proporcion los dos cocientes son el mismo numero y no cambia nada.
+        val cover = minOf(ow.toFloat() / w, oh.toFloat() / h)
         val covX = (ow - w * cover) / 2f
         val covY = (oh - h * cover) / 2f
         val rad = Math.toRadians(-rotationDeg.toDouble()).toFloat()

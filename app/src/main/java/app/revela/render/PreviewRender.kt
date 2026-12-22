@@ -241,13 +241,4 @@ object PreviewRender {
         )
         bmp
     }
-
-    /** Escala una imagen a las dimensiones del marco (para doble exposicion). */
-    fun scaleToFrame(src: BaseImage, w: Int, h: Int): IntArray {
-        val bmp = Bitmap.createScaledBitmap(src.toBitmap(), w, h, true)
-        val out = IntArray(w * h)
-        bmp.getPixels(out, 0, w, 0, 0, w, h)
-        bmp.recycle()
-        return out
-    }
 }
