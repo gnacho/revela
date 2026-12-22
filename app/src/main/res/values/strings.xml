@@ -164,6 +164,7 @@
     <string name="wb_pick_hint">Tap something neutral in the photo: a white wall, a sheet of paper, a grey card.</string>
     <string name="wb_clipped">That point is blown out, so its colour is gone. Tap somewhere darker.</string>
     <string name="wb_too_dark">That point is too dark to read a colour from. Tap somewhere brighter.</string>
+    <string name="wb_not_photo">That point is fill, not photo, so it has no colour of its own. Tap inside the photo.</string>
     <string name="yellow">Yellow</string>
     <string name="green">Green</string>
     <string name="blue">Blue</string>
