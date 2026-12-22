@@ -140,9 +140,12 @@
     <string name="head_pose_step1">Paso 1: toca el ojo izquierdo</string>
     <string name="head_pose_step2">Paso 2: toca el ojo derecho</string>
     <string name="head_pose_step3">Paso 3: toca la boca</string>
-    <string name="head_pose_adjust">Ajusta el giro o arrastra los puntos azules</string>
+    <string name="head_pose_adjust">Ajusta los mandos o arrastra los puntos azules</string>
     <string name="horizontal_rotation_degrees">Giro horizontal %1$d grados</string>
     <string name="vertical_rotation_degrees">Giro vertical %1$d grados</string>
+    <string name="pupil_size">Tamaño de pupila %1$d</string>
+    <string name="smile_amount">Sonrisa %1$d</string>
+    <string name="focal_length">Distancia focal %1$d</string>
     <string name="reset_points">Reiniciar puntos</string>
 
     <!-- Rotate -->

@@ -140,9 +140,12 @@
     <string name="head_pose_step1">Step 1: tap the left eye</string>
     <string name="head_pose_step2">Step 2: tap the right eye</string>
     <string name="head_pose_step3">Step 3: tap the mouth</string>
-    <string name="head_pose_adjust">Adjust the rotation or drag the blue points</string>
+    <string name="head_pose_adjust">Adjust the sliders or drag the blue points</string>
     <string name="horizontal_rotation_degrees">Horizontal rotation %1$d degrees</string>
     <string name="vertical_rotation_degrees">Vertical rotation %1$d degrees</string>
+    <string name="pupil_size">Pupil size %1$d</string>
+    <string name="smile_amount">Smile %1$d</string>
+    <string name="focal_length">Focal length %1$d</string>
     <string name="reset_points">Reset points</string>
 
     <!-- Rotate -->

@@ -18,7 +18,9 @@ object HeadPoseMath {
         val le = edit.leftEye ?: return src.copyOf()
         val re = edit.rightEye ?: return src.copyOf()
         val mo = edit.mouth ?: return src.copyOf()
-        if (edit.yawDeg == 0f && edit.pitchDeg == 0f) return src.copyOf()
+        val quieto = edit.yawDeg == 0f && edit.pitchDeg == 0f &&
+            edit.pupilSize == 0f && edit.smile == 0f && edit.focalLength == 0f
+        if (quieto) return src.copyOf()
 
         // Todo lo que sigue se mide en ANCHOS: la x en fracciones tal cual y la y
         // multiplicada por la proporcion del lienzo. Mezclar fracciones de un eje con las
@@ -58,7 +60,13 @@ object HeadPoseMath {
         val radius = eyeDist * 2.2f
 
         // Malla de desplazamiento (forward warp: out(p) = src(p - d(p)))
-        val g = 24
+        //
+        // El numero de divisiones ya no es fijo: lo pide el efecto mas fino que este
+        // encendido. Con solo el giro salen las 24 de siempre; con el ojo o la boca, las
+        // que hagan falta para que el efecto no se diluya entre dos nodos (#264).
+        val g = HeadPoseFeatures.meshResolution(
+            HeadPoseFeatures.smallestRadius(edit, eyeDist), asp
+        )
         val du = FloatArray((g + 1) * (g + 1))
         val dv = FloatArray((g + 1) * (g + 1))
         for (j in 0..g) {
@@ -73,14 +81,33 @@ object HeadPoseMath {
                     val wgt = 1f / ((dist * dist + 1e-6f) * (dist + 0.02f))
                     sx += lm.dx * wgt; sy += lm.dy * wgt; sw += wgt
                 }
-                if (sw > 0f) {
-                    val idx = j * (g + 1) + i
-                    // fade suave hacia el borde del radio para evitar pliegues
-                    du[idx] = sx / sw
-                    // La malla se muestrea en fracciones de cada eje, asi que el
-                    // desplazamiento vertical vuelve de anchos a fracciones de alto.
-                    dv[idx] = sy / sw / asp
+                // El giro: media ponderada de lo que piden los cuatro landmarks.
+                // fade suave hacia el borde del radio para evitar pliegues
+                var ax = 0f; var ay = 0f
+                if (sw > 0f) { ax = sx / sw; ay = sy / sw }
+
+                // Encima, los tres retoques de la cara, cada uno con su propio alcance
+                // (#264). Se suman al giro en vez de sustituirlo: girar la cabeza y
+                // agrandar los ojos son cosas distintas y tienen que poder ir juntas.
+                var extra = HeadPoseFeatures.Disp.ZERO
+                if (edit.pupilSize != 0f) {
+                    extra += HeadPoseFeatures.pupil(x, y, leX, leY, eyeDist, edit.pupilSize)
+                    extra += HeadPoseFeatures.pupil(x, y, reX, reY, eyeDist, edit.pupilSize)
                 }
+                if (edit.smile != 0f) {
+                    extra += HeadPoseFeatures.smile(
+                        x, y, moX, moY, ojoX, ojoY, abajoX, abajoY, eyeDist, edit.smile
+                    )
+                }
+                if (edit.focalLength != 0f) {
+                    extra += HeadPoseFeatures.focal(x, y, noseX, noseY, eyeDist, edit.focalLength)
+                }
+
+                val idx = j * (g + 1) + i
+                du[idx] = ax + extra.dx
+                // La malla se muestrea en fracciones de cada eje, asi que el
+                // desplazamiento vertical vuelve de anchos a fracciones de alto.
+                dv[idx] = (ay + extra.dy) / asp
             }
         }
 
