@@ -51,50 +51,89 @@ object BrushMath {
         return density
     }
 
+    /**
+     * Intensidad por pixel de una capa con varias pinceladas (#270).
+     *
+     * Las pinceladas se componen EN ORDEN, cada una mezclando hacia su propio valor con el
+     * peso de su borde suave: `v = v + (amount - v) * d`. Dos consecuencias, las dos
+     * buscadas: repasar una zona la lleva al valor de la ultima pasada en vez de sumar sin
+     * freno, y una pasada a cero deja a cero justo lo que toca, que es el borrador.
+     *
+     * Con una sola pincelada el resultado es `amount * d`, que es exactamente lo que
+     * calculaba la version anterior, asi que las fotos ya guardadas no se mueven.
+     */
+    fun buildValue(dabs: List<BrushStrokes.Dab>, w: Int, h: Int): FloatArray {
+        val value = FloatArray(w * h)
+        for (dab in dabs) {
+            val d = buildDensity(listOf(dab.stroke), w, h)
+            for (i in value.indices) {
+                val peso = d[i]
+                if (peso <= 0f) continue
+                value[i] += (dab.amount - value[i]) * peso
+            }
+        }
+        return value
+    }
+
+    /** Aplica el parametro con la intensidad que tenga cada pixel (-1..1). */
+    fun applyValue(pixels: IntArray, w: Int, h: Int, param: String, value: FloatArray) {
+        for (i in pixels.indices) {
+            val v = value[i]
+            if (v == 0f) continue
+            apply1(pixels, i, param, v)
+        }
+    }
+
     /** Aplica el parametro con amount -1..1 ponderado por densidad. */
     fun apply(pixels: IntArray, w: Int, h: Int, param: String, amount: Float, density: FloatArray) {
         if (amount == 0f) return
         for (i in pixels.indices) {
             val d = density[i]
             if (d <= 0f) continue
-            val p = pixels[i]
-            val r = (p shr 16) and 0xFF
-            val g = (p shr 8) and 0xFF
-            val b = p and 0xFF
-            val a = when (param) {
-                EXPOSURE -> {
-                    // +2..-2 pasos EV escalados por amount*d
-                    val f = exp2(amount * d * 1.5f)
-                    val rr = (r * f).toInt().coerceIn(0, 255)
-                    val gg = (g * f).toInt().coerceIn(0, 255)
-                    val bb = (b * f).toInt().coerceIn(0, 255)
-                    (rr shl 16) or (gg shl 8) or bb
-                }
-                DODGE_BURN -> {
-                    val f = exp2(amount * d * 2.5f)
-                    val rr = (r * f).toInt().coerceIn(0, 255)
-                    val gg = (g * f).toInt().coerceIn(0, 255)
-                    val bb = (b * f).toInt().coerceIn(0, 255)
-                    (rr shl 16) or (gg shl 8) or bb
-                }
-                SATURATION -> {
-                    val l = (r * 299 + g * 587 + b * 114) / 1000
-                    val s = amount * d
-                    val rr = (l + (r - l) * (1f + s)).toInt().coerceIn(0, 255)
-                    val gg = (l + (g - l) * (1f + s)).toInt().coerceIn(0, 255)
-                    val bb = (l + (b - l) * (1f + s)).toInt().coerceIn(0, 255)
-                    (rr shl 16) or (gg shl 8) or bb
-                }
-                TEMPERATURE -> {
-                    val t = amount * d * 60f
-                    val rr = (r + t).toInt().coerceIn(0, 255)
-                    val bb = (b - t).toInt().coerceIn(0, 255)
-                    (rr shl 16) or (g shl 8) or bb
-                }
-                else -> p
-            }
-            pixels[i] = (p and 0xFF000000.toInt()) or a
+            apply1(pixels, i, param, amount * d)
         }
+    }
+
+    /**
+     * El parametro sobre UN pixel con la intensidad ya resuelta.
+     *
+     * Antes la cuenta estaba escrita con `amount * d` repartido por dentro de cada rama.
+     * Separarlo deja una sola copia de la formula de cada parametro: la version por capa y
+     * la version por pincelada no pueden derivar.
+     */
+    private fun apply1(pixels: IntArray, i: Int, param: String, amount: Float) {
+        val p = pixels[i]
+        val r = (p shr 16) and 0xFF
+        val g = (p shr 8) and 0xFF
+        val b = p and 0xFF
+        val a = when (param) {
+            // +2..-2 pasos EV escalados por la intensidad
+            EXPOSURE -> ganancia(r, g, b, exp2(amount * 1.5f))
+            DODGE_BURN -> ganancia(r, g, b, exp2(amount * 2.5f))
+            SATURATION -> {
+                val l = (r * 299 + g * 587 + b * 114) / 1000
+                val rr = (l + (r - l) * (1f + amount)).toInt().coerceIn(0, 255)
+                val gg = (l + (g - l) * (1f + amount)).toInt().coerceIn(0, 255)
+                val bb = (l + (b - l) * (1f + amount)).toInt().coerceIn(0, 255)
+                (rr shl 16) or (gg shl 8) or bb
+            }
+            TEMPERATURE -> {
+                val t = amount * 60f
+                val rr = (r + t).toInt().coerceIn(0, 255)
+                val bb = (b - t).toInt().coerceIn(0, 255)
+                (rr shl 16) or (g shl 8) or bb
+            }
+            else -> p
+        }
+        pixels[i] = (p and 0xFF000000.toInt()) or a
+    }
+
+    /** Multiplica los tres canales por el mismo factor, acotando. */
+    private fun ganancia(r: Int, g: Int, b: Int, f: Float): Int {
+        val rr = (r * f).toInt().coerceIn(0, 255)
+        val gg = (g * f).toInt().coerceIn(0, 255)
+        val bb = (b * f).toInt().coerceIn(0, 255)
+        return (rr shl 16) or (gg shl 8) or bb
     }
 
     private fun exp2(x: Float): Float {

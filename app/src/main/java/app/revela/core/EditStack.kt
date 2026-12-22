@@ -484,8 +484,19 @@ sealed interface Edit {
     @SerialName("brush")
     data class Brush(
         val param: String = "exposure",
+        /**
+         * Intensidad de la capa entera. Desde #270 la que manda es la de cada pincelada
+         * ([amounts]); esta se conserva para las sesiones guardadas antes, donde era la
+         * unica que habia. Ver [BrushStrokes.dabs].
+         */
         val amount: Float = 0f,
-        val strokes: List<HealStroke> = emptyList()
+        val strokes: List<HealStroke> = emptyList(),
+        /**
+         * Intensidad de cada pincelada, en el mismo orden que [strokes]. Vacia o mas corta
+         * que [strokes] significa que las que faltan van con [amount], que es como se leen
+         * las sesiones anteriores a #270.
+         */
+        val amounts: List<Float> = emptyList()
     ) : Edit {
         // un edit por parametro: cada pincel apila su propio efecto
         override val toolId: String get() = "${Tool.BRUSH}:$param"

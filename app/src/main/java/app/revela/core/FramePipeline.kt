@@ -190,10 +190,10 @@ object FramePipeline {
                 // Hay un edit de pincel por parametro (toolId = "brush:$param"), asi que la
                 // pila puede tener varios a la vez y todos cuentan.
                 is Edit.Brush ->
-                    if (e.strokes.isNotEmpty()) {
-                        BrushMath.apply(
-                            pixels, w, h, e.param, e.amount,
-                            BrushMath.buildDensity(e.strokes, w, h)
+                    if (!BrushStrokes.isEmpty(e)) {
+                        BrushMath.applyValue(
+                            pixels, w, h, e.param,
+                            BrushMath.buildValue(BrushStrokes.dabs(e), w, h)
                         )
                     }
 

@@ -3478,19 +3478,31 @@ fun EditorScreen(
                                             Button(
                                                 onClick = {
                                                     if (strokeX.isNotEmpty()) {
-                                                        stack.apply(
-                                                            Edit.Brush(
-                                                                param = brushParam,
-                                                                amount = brushAmount,
-                                                                strokes = listOf(
-                                                                    app.revela.core.HealStroke(
-                                                                        radiusNorm = brushSize,
-                                                                        xs = strokeX.toList(),
-                                                                        ys = strokeY.toList()
-                                                                    )
-                                                                )
-                                                            )
+                                                        // La pincelada se ANADE a las que ya
+                                                        // tenga ese parametro, con la
+                                                        // intensidad que tiene el mando ahora
+                                                        // mismo (#270).
+                                                        val previa = stack.edits
+                                                            .filterIsInstance<Edit.Brush>()
+                                                            .lastOrNull { it.param == brushParam }
+                                                        val capa = app.revela.core.BrushStrokes.with(
+                                                            previous = previa,
+                                                            param = brushParam,
+                                                            stroke = app.revela.core.HealStroke(
+                                                                radiusNorm = brushSize,
+                                                                xs = strokeX.toList(),
+                                                                ys = strokeY.toList()
+                                                            ),
+                                                            amount = brushAmount
                                                         )
+                                                        // Borrar hasta dejarlo todo a cero quita
+                                                        // la capa: si no, quedaria en la lista
+                                                        // una capa que no pinta nada.
+                                                        if (app.revela.core.BrushStrokes.isEmpty(capa)) {
+                                                            stack.removeTool(capa.toolId)
+                                                        } else {
+                                                            stack.apply(capa)
+                                                        }
                                                         stackVersion++
                                                         strokeX.clear()
                                                         strokeY.clear()
