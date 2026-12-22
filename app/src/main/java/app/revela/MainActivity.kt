@@ -106,6 +106,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -1005,6 +1008,22 @@ fun EditorScreen(
     // diferencia. Se mide y no se da por cero porque en multiventana la ventana no empieza
     // donde empieza la pantalla (#254).
     var editorRootTopWinPx by remember { mutableFloatStateOf(Float.NaN) }
+    // Resto de la barra superior, en px de ventana. Hace falta entera, no solo el borde
+    // de abajo, para saber que trozo de ella cae sobre la foto (#250).
+    var topBarTopWinPx by remember { mutableFloatStateOf(Float.NaN) }
+    var topBarLeftWinPx by remember { mutableFloatStateOf(Float.NaN) }
+    var topBarRightWinPx by remember { mutableFloatStateOf(Float.NaN) }
+    // Donde cae la foto DIBUJADA en la ventana (#250). Se publica desde dentro del
+    // encuadre porque la barra cuelga de otra rama del arbol y no ve aquellas medidas, y
+    // la sombra tiene que pintarse solo sobre la foto: a los lados la barra ya esta sobre
+    // el fondo de la app, que es el contraste que la app eligio.
+    var photoWinLeftPx by remember { mutableFloatStateOf(Float.NaN) }
+    var photoWinTopPx by remember { mutableFloatStateOf(Float.NaN) }
+    var photoWinRightPx by remember { mutableFloatStateOf(Float.NaN) }
+    var photoWinBottomPx by remember { mutableFloatStateOf(Float.NaN) }
+    val scrimTailPx = with(LocalDensity.current) {
+        app.revela.core.TopBarScrim.TAIL_DP.dp.toPx()
+    }
 
     /** Miniatura de la sesion actual para la biblioteca HOME (PNG en filesDir/thumbs). */
     suspend fun flushThumb() {
@@ -1664,9 +1683,16 @@ fun EditorScreen(
         // weight(1f)) que contiene la caja de la foto y el cajon de Herramientas.
         var editorBoxBottomWinPx by remember { mutableFloatStateOf(Float.NaN) }
         var editorBoxTopWinPx by remember { mutableFloatStateOf(Float.NaN) }
+        // Los lados de esa misma caja: con ellos y el ancho de la columna lateral sale el
+        // centro horizontal del encuadre, que es donde se centra la foto (#250).
+        var editorBoxLeftWinPx by remember { mutableFloatStateOf(Float.NaN) }
+        var editorBoxRightWinPx by remember { mutableFloatStateOf(Float.NaN) }
         // Alto DIBUJADO de la foto (px): tamano de la imagen con su escala cover y
         // el zoom del usuario. Se publica desde el layout de la foto.
         var photoDrawnHpx by remember { mutableFloatStateOf(Float.NaN) }
+        // Lo mismo en ancho. Solo lo usa la sombra de la barra (#250): para saber donde
+        // acaba la foto por los lados y no manchar el fondo de la app.
+        var photoDrawnWpx by remember { mutableFloatStateOf(Float.NaN) }
         // Alto de LAYOUT del cajon: es lo que mide su contenido (sin estirarlo), y con
         // el se calcula cuanto tiene que subir la foto.
         var panelHWinPx by remember { mutableFloatStateOf(Float.NaN) }
@@ -1679,6 +1705,8 @@ fun EditorScreen(
         // Alto visible de la caja de recorte (px): es lo que de verdad se ve de la
         // foto, que con un encuadre aplicado es MENOS que la foto dibujada.
         var viewportBoxHpx by remember { mutableFloatStateOf(Float.NaN) }
+        /** Ancho visible de la caja de recorte (px), para la sombra de la barra (#250). */
+        var viewportBoxWpx by remember { mutableFloatStateOf(Float.NaN) }
         // Separacion real (px de pantalla) entre el borde inferior de la foto y el
         // cajon de Herramientas.
         val fotoCajonMargenPx = 10f
@@ -1802,6 +1830,34 @@ fun EditorScreen(
             label = "toolFitShift"
         )
 
+        // Donde queda la foto DIBUJADA, en coordenadas de ventana, para que la barra de
+        // arriba sepa que trozo de ella tiene foto debajo (#250). Se calcula aqui, con
+        // las mismas piezas que usa el layout, en vez de medirse: `boundsInWindow` del
+        // nodo de la foto viene recortado por los `clipToBounds` de arriba y ademas lleva
+        // ya aplicada la capa, que es justo lo que realimenta el calculo (gotchas (a) y
+        // (f) de la bitacora). La escala y el desplazamiento de encaje van aqui a mano
+        // porque viven en la capa, no en el layout.
+        val sideColumnWpx = with(layoutDensity) { (if (wide) sideColumnW else 0.dp).toPx() }
+        val photoVisibleWpx = when {
+            photoDrawnWpx.isNaN() -> Float.NaN
+            viewportBoxWpx.isNaN() -> photoDrawnWpx
+            else -> minOf(photoDrawnWpx, viewportBoxWpx)
+        }
+        // En ancho el encuadre le cede sitio a la columna lateral, asi que su centro ya
+        // no es el centro de la caja. Los 16dp de margen son iguales a los dos lados y se
+        // cancelan.
+        val photoCenterXpx =
+            (editorBoxLeftWinPx + editorBoxRightWinPx - sideColumnWpx) / 2f + viewOffset.x
+        val photoCenterYpx = viewportCenterYpx - toolsShiftPxC - toolFitShiftPx
+        val photoHalfWpx = photoVisibleWpx * toolFitScale / 2f
+        val photoHalfHpx = photoVisibleHpx * toolFitScale / 2f
+        SideEffect {
+            photoWinLeftPx = photoCenterXpx - photoHalfWpx
+            photoWinRightPx = photoCenterXpx + photoHalfWpx
+            photoWinTopPx = photoCenterYpx - photoHalfHpx
+            photoWinBottomPx = photoCenterYpx + photoHalfHpx
+        }
+
         // Traslacion suave SOLO con el cajon de Herramientas: la foto SUBE sin
         // cambiar de tamano hasta quedar ~10px (reales) por encima del borde
         // superior del cajon. Con Estilos o la barra de favoritos no se mueve
@@ -1812,6 +1868,8 @@ fun EditorScreen(
                 val b = it.boundsInWindow()
                 editorBoxBottomWinPx = b.bottom
                 editorBoxTopWinPx = b.top
+                editorBoxLeftWinPx = b.left
+                editorBoxRightWinPx = b.right
             }
         ) {
         // El encuadre se contiene en el area LIBRE: la franja inferior (favoritos,
@@ -1931,6 +1989,7 @@ fun EditorScreen(
                             // ajuste: si se midiera ya escalado, encoger la foto
                             // agrandaria el hueco y el calculo se realimentaria.
                             viewportBoxHpx = coords.size.height * viewScale
+                            viewportBoxWpx = coords.size.width * viewScale
                         }
                         .clipToBounds()
                         .pointerInput("debugtap") {
@@ -1987,6 +2046,7 @@ fun EditorScreen(
                                     // Alto de layout de la foto (sin transforms): el
                                     // dibujado es esto por su escala cover y el zoom.
                                     photoDrawnHpx = coords.size.height * cover * viewScale
+                                    photoDrawnWpx = coords.size.width * cover * viewScale
                                 }
                                 .graphicsLayer {
                                     rotationZ = pendingDeg
@@ -4551,7 +4611,45 @@ fun EditorScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .onGloballyPositioned { topBarBottomWinPx = it.boundsInWindow().bottom }
+                .onGloballyPositioned {
+                    val b = it.boundsInWindow()
+                    topBarBottomWinPx = b.bottom
+                    topBarTopWinPx = b.top
+                    topBarLeftWinPx = b.left
+                    topBarRightWinPx = b.right
+                }
+                // Sombra detras de los controles, solo donde la foto se mete debajo
+                // (#250). Va aqui, antes del padding, para cubrir la fila entera, y
+                // DETRAS del contenido: los iconos no se oscurecen, solo lo que hay bajo
+                // ellos. No cambia el tamano de la fila, asi que la medida de arriba
+                // sigue valiendo y no se realimenta.
+                .drawBehind {
+                    val banda = app.revela.core.TopBarScrim.band(
+                        topBarLeftWinPx, topBarTopWinPx, topBarRightWinPx, topBarBottomWinPx,
+                        photoWinLeftPx, photoWinTopPx, photoWinRightPx, photoWinBottomPx,
+                        scrimTailPx
+                    ) ?: return@drawBehind
+                    val arriba = banda.top - topBarTopWinPx
+                    val corte = app.revela.core.TopBarScrim
+                        .fadeStart(banda, topBarBottomWinPx)
+                        .coerceAtMost(0.999f)
+                    // Del color del FONDO de la app, no negro: en tema claro los iconos
+                    // son oscuros y un velo negro los dejaba peor que al principio
+                    // (1,67:1 medido). Asi el velo empuja hacia el fondo contra el que la
+                    // app eligio sus iconos, sea cual sea el tema.
+                    val sombra = Ui.bg.copy(alpha = app.revela.core.TopBarScrim.ALPHA)
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0f to sombra,
+                            corte to sombra,
+                            1f to Color.Transparent,
+                            startY = arriba,
+                            endY = arriba + banda.height
+                        ),
+                        topLeft = Offset(banda.left - topBarLeftWinPx, arriba),
+                        size = Size(banda.width, banda.height)
+                    )
+                }
             .padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
