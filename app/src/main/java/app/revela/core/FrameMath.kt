@@ -1206,6 +1206,26 @@ object FrameMath {
                 val ry = tx * sin + ty * cos
                 val oxF = (rx + 0.5f) * w * cover + covX
                 val oyF = (ry + 0.5f) * h * cover + covY
+                // Donde la capa no llega, la foto de abajo se queda como esta (#283).
+                //
+                // Los tres mandos del panel la sacan del marco a proposito: la escala baja
+                // hasta 0.5, la rotacion llega a 45 grados y se puede arrastrar medio marco.
+                // Antes el muestreo recortaba las coordenadas al borde de la 2a foto, asi que
+                // el hueco que dejaba se llenaba con su ultima fila o columna repetida: con
+                // la escala a 0.5 los dos lados solos ocupaban 341.296 px de 661.344.
+                //
+                // A escala 1 esto no cambia nada: `cover` pide el recorte centrado mas grande
+                // que cabe en la 2a foto, asi que todos los puntos del marco caen dentro de
+                // ella y la guarda no descarta ninguno (#279, #280).
+                // El limite es el BORDE de la 2a foto, no el centro de su ultimo pixel: el
+                // muestreo bilineal ya trata ese medio pixel de los lados clavando el del
+                // borde, que es lo correcto dentro de la imagen. Con `ow - 0.5f` se perdia
+                // justo la ultima columna del marco cuando las proporciones no coinciden,
+                // porque el recorte de `cover` la deja en 399.8 de 400.
+                if (oxF < 0f || oxF > ow || oyF < 0f || oyF > oh) {
+                    i++
+                    continue
+                }
                 val o = PerspectiveMath.sampleBilinear(overlay, ow, oh, oxF / ow, oyF / oh)
                 val p = pixels[i]
                 val r = BlendModes.mix((p ushr 16) and 0xFF, (o ushr 16) and 0xFF, blend, opacity)
