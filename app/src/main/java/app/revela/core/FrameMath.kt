@@ -254,7 +254,14 @@ object FrameMath {
         inner: Float = 0f,
         centerX: Float = 0.5f,
         centerY: Float = 0.5f,
-        window: FrameWindow? = null
+        window: FrameWindow? = null,
+        /**
+         * Donde acaba el centro y empieza la caida, en fraccion del camino a la esquina mas
+         * lejana (#303). Era [VIGNETTE_START] a secas, y los looks que traen vineta propia
+         * (Vintage, Retrolux, Grunge, Noir) la siguen usando sin pasar nada: su vineta es
+         * parte del look, no un ajuste del usuario.
+         */
+        start: Float = VIGNETTE_START
     ) {
         if (strength == 0f && inner == 0f) return
         val win = window ?: FrameWindow.whole(w, h)
@@ -277,10 +284,10 @@ object FrameMath {
                 val dx = x - cx
                 val dy = y - cy
                 val d = sqrt(dx * dx + dy * dy) / maxD
-                val fall = smoothstep(VIGNETTE_START, 1f, d)
+                val fall = smoothstep(start, 1f, d)
                 // El interior es el complementario: manda donde la caida exterior aun no
                 // ha empezado, asi que los dos controles no se pisan en la misma zona.
-                val core = 1f - smoothstep(0f, VIGNETTE_START, d)
+                val core = 1f - smoothstep(0f, start, d)
                 if (fall <= 0f && core <= 0f) continue
                 val factor = (1f - strength * fall) * (1f + inner * core * INNER_RANGE)
                 val i = y * w + x

@@ -2936,10 +2936,47 @@ fun EditorScreen(
                                             )
                                         }
                                     }
+                                    // Pellizco para el tamano del centro (#303). Mismo
+                                    // bucle que el alcance de las marcas de Selectivo: mira
+                                    // sin consumir hasta que aparece el segundo dedo, para
+                                    // no tragarse el toque que mueve el centro.
+                                    .pointerInput(g) {
+                                        awaitEachGesture {
+                                            awaitFirstDown(requireUnconsumed = false)
+                                            var tam = -1f
+                                            while (true) {
+                                                val ev = awaitPointerEvent()
+                                                val abajo = ev.changes.filter { it.pressed }
+                                                if (abajo.size < 2) {
+                                                    if (abajo.isEmpty()) break else continue
+                                                }
+                                                if (tam < 0f) tam = curV.size
+                                                tam = app.revela.core.VignetteSize.scaled(
+                                                    tam, ev.calculateZoom()
+                                                )
+                                                workingVignette = curV.copy(size = tam)
+                                                ev.changes.forEach { it.consume() }
+                                            }
+                                        }
+                                    }
                             )
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val cx = ((curV.centerX - g.cropLeft) / g.cropWidthNorm) * size.width
                                 val cy = ((curV.centerY - g.cropTop) / g.cropHeightNorm) * size.height
+                                // El anillo del tamano, que es lo que el pellizco mueve: sin
+                                // el, el centro se agranda y en pantalla no se ve nada hasta
+                                // que uno de los dos brillos esta subido.
+                                val anillo = app.revela.core.VignetteSize.ringPx(
+                                    curV.size, cx, cy, size.width, size.height
+                                )
+                                if (anillo > 0f) {
+                                    drawCircle(
+                                        Color.White.copy(alpha = 0.65f),
+                                        radius = anillo,
+                                        center = Offset(cx, cy),
+                                        style = Stroke(2f)
+                                    )
+                                }
                                 drawCircle(Color.White, radius = 22f, center = Offset(cx, cy), style = Stroke(3f))
                                 drawCircle(Color.White, radius = 5f, center = Offset(cx, cy))
                             }

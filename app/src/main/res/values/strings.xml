@@ -175,7 +175,7 @@
     <string name="grain_size">Grain size</string>
     <string name="coloured_grain">Coloured grain</string>
     <string name="grain">Grain</string>
-    <string name="vignette_center_hint">Tap the photo to move the centre of the vignette.</string>
+    <string name="vignette_center_hint">Tap the photo to move the centre of the vignette, pinch to resize it.</string>
     <string name="luminance">Luminance</string>
     <string name="curve_soft">Soft contrast</string>
     <string name="curve_hard">Hard contrast</string>

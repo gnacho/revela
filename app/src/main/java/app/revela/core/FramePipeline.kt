@@ -217,7 +217,7 @@ object FramePipeline {
                 )
                 is Edit.Selective -> FrameMath.applySelective(pixels, w, h, e.points)
                 is Edit.Vignette -> FrameMath.applyVignette(
-                    pixels, w, h, e.strength, e.inner, e.centerX, e.centerY, window
+                    pixels, w, h, e.strength, e.inner, e.centerX, e.centerY, window, e.size
                 )
                 is Edit.Grain -> FrameMath.applyGrain(pixels, w, h, e.strength, e.size, e.colour)
 
