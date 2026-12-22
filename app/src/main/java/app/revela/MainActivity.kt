@@ -1095,11 +1095,25 @@ fun EditorScreen(
             v
         )
 
-    /** AUTO de un toque: auto-niveles sobre la base; sustituye los ajustes tonales. */
+    /**
+     * La ventana del recorte y el camino de vuelta a la foto, que es lo que los dos AUTO de
+     * un toque necesitan para medir lo que se VE y no la foto entera (#290).
+     */
+    fun loQueSeVe(b: app.revela.render.BaseImage): Pair<app.revela.core.FrameWindow, app.revela.core.SourcePoint.Mapper>? {
+        val m = app.revela.core.SourcePoint.mapper(
+            geometry.quarterTurns, geometry.straightenDeg, stack.edits, b.width, b.height
+        ) ?: return null
+        return Pair(app.revela.core.FrameWindow.of(geometry, m.canvasW, m.canvasH), m)
+    }
+
+    /** AUTO de un toque: auto-niveles sobre lo que se ve; sustituye los ajustes tonales. */
     fun runAuto() {
         val b = base ?: return
+        val ve = loQueSeVe(b)
         scope.launch {
-            val r = withContext(Dispatchers.Default) { AutoLevels.compute(b) }
+            val r = withContext(Dispatchers.Default) {
+                AutoLevels.compute(b, ve?.first, ve?.second)
+            }
             autoSnapshot = stack.edits
             stack.removeTool(Tool.EXPOSURE)
             stack.removeTool(Tool.CONTRAST)
@@ -4011,7 +4025,9 @@ fun EditorScreen(
                                             OutlinedButton(
                                                 onClick = {
                                                     base?.let { b ->
-                                                        val n = app.revela.core.WhiteBalanceMath.auto(b)
+                                                        val ve = loQueSeVe(b)
+                                                        val n = app.revela.core.WhiteBalanceMath
+                                                            .auto(b, ve?.first, ve?.second)
                                                         workingAdj = effective().copy(
                                                             temperature = n.temperature,
                                                             tint = n.tint

@@ -31,7 +31,7 @@ object SourcePoint {
      * capas que mueven donde esta cada cosa: las demas cambian el color, que es justo lo
      * que el cuentagotas NO quiere leer.
      */
-    private sealed interface Paso {
+    internal sealed interface Paso {
         /** Expand: el lienzo de antes queda en ([left], [top]) dentro de uno mayor. */
         class Metido(
             val left: Float,
@@ -49,22 +49,116 @@ object SourcePoint {
     }
 
     /**
-     * Donde cae ([nx], [ny]), fracciones del lienzo que se ve, dentro de una foto de
-     * [srcW] x [srcH], tambien en fracciones.
+     * El camino de vuelta ya resuelto, listo para preguntarle por muchos puntos (#290).
+     *
+     * La cadena de la pila se recorre UNA vez, al construirlo, y despues cada punto solo
+     * paga las cuentas que le tocan. Lo pide el AUTO de un toque, que mide el encuadre
+     * entero: con [of] rehaciendo la cadena en cada muestra serian decenas de miles de
+     * recorridos de la pila para una sola pulsacion.
+     *
+     * [canvasW] x [canvasH] es lo que mide el lienzo que se ve, que es contra lo que hay
+     * que medir la ventana del recorte.
+     */
+    class Mapper internal constructor(
+        private val t: Int,
+        private val giradoW: Float,
+        private val giradoH: Float,
+        private val rectoW: Float,
+        private val rectoH: Float,
+        private val straightenDeg: Float,
+        private val pasos: List<Paso>,
+        val canvasW: Int,
+        val canvasH: Int
+    ) {
+        /**
+         * Donde cae ([nx], [ny]), fracciones del lienzo que se ve, dentro de la foto, en
+         * fracciones tambien. Nulo donde no hay foto debajo.
+         */
+        fun of(nx: Float, ny: Float): Pair<Float, Float>? {
+            var px = nx * canvasW
+            var py = ny * canvasH
+
+            // 1. Deshacer la pila, de la ultima capa a la primera.
+            for (p in pasos.asReversed()) {
+                when (p) {
+                    // Sacar el relleno de Expand. Fuera del lienzo de antes es relleno: ahi
+                    // no hay foto que leer.
+                    is Paso.Metido -> {
+                        px -= p.left
+                        py -= p.top
+                        if (px < 0f || py < 0f || px > p.antesW || py > p.antesH) return null
+                    }
+
+                    // Los warps no se invierten: ya estan escritos de destino a origen, que
+                    // es como muestrean. Solo hay que pedirselo de un punto (#288).
+                    is Paso.Torcido -> {
+                        val u = px / p.w
+                        val v = py / p.h
+                        val s = when (val e = p.edit) {
+                            is Edit.Perspective -> {
+                                val r = PerspectiveMath.sourceOf(e.corners, u, v)
+                                // Donde la foto ya no llega, el pase pinta el relleno
+                                // elegido. Si es un color plano, ahi no hay foto; si es el
+                                // borde replicado, lo que se ve ES un pixel de la foto, el
+                                // del borde, y el clamp de mas abajo lo deja justo en el.
+                                if (ExpandFill.flatColor(e.fill) != null &&
+                                    (r[0] < 0f || r[0] > 1f || r[1] < 0f || r[1] > 1f)
+                                ) {
+                                    return null
+                                }
+                                Pair(r[0], r[1])
+                            }
+
+                            is Edit.HeadPose ->
+                                HeadPoseMath.sourceOf(p.w.toInt(), p.h.toInt(), e, u, v)
+
+                            else -> Pair(u, v)
+                        }
+                        px = s.first.coerceIn(0f, 1f) * p.w
+                        py = s.second.coerceIn(0f, 1f) * p.h
+                    }
+                }
+            }
+
+            // 2. Deshacer el enderezado: el punto esta en el inscrito y vuelve al lienzo
+            //    recto.
+            //
+            //    Mismo giro que hornea `StraightenBake`, del reves. No lleva factor de
+            //    escala porque los dos lienzos ya lo traen: la ida mide el punto en pixeles
+            //    del RECTO, lo gira y lo divide entre el RECORTADO, que es menor; la vuelta
+            //    hace lo mismo al reves. Ese es el `canvasW * k` de
+            //    [PortraitMath.Face.straightened], que es exactamente el lado del recto.
+            if (straightenDeg != 0f && rectoW > 0f && rectoH > 0f) {
+                val rad = Math.toRadians(straightenDeg.toDouble()).toFloat()
+                val c = cos(rad)
+                val s = sin(rad)
+                val rx = px - rectoW / 2f
+                val ry = py - rectoH / 2f
+                px = (rx * c + ry * s) + giradoW / 2f
+                py = (-rx * s + ry * c) + giradoH / 2f
+            }
+
+            // 3. Desgirar, que es girar lo que falta para la vuelta entera.
+            val fx = (px / giradoW).coerceIn(0f, 1f)
+            val fy = (py / giradoH).coerceIn(0f, 1f)
+            return PointTurn.fraction(fx, fy, (4 - t) % 4)
+        }
+    }
+
+    /**
+     * El camino de vuelta de una foto de [srcW] x [srcH] bajo esta geometria y esta pila.
      *
      * [edits] es la pila del usuario tal cual, en orden: de ella salen las capas que mueven
-     * pixeles de sitio y se ignora el resto. Nulo cuando bajo el punto no hay foto que
-     * leer, que pasa en el relleno de Expand y en el de una perspectiva con relleno plano.
+     * pixeles de sitio y se ignora el resto. Nulo si la foto no mide nada o si el
+     * enderezado no deja rectangulo inscrito.
      */
-    fun of(
-        nx: Float,
-        ny: Float,
+    fun mapper(
         quarterTurns: Int,
         straightenDeg: Float,
         edits: List<Edit>,
         srcW: Int,
         srcH: Int
-    ): Pair<Float, Float>? {
+    ): Mapper? {
         if (srcW <= 0 || srcH <= 0) return null
         val t = ((quarterTurns % 4) + 4) % 4
 
@@ -106,72 +200,22 @@ object SourcePoint {
             }
         }
 
-        // Vuelta. En pixeles del lienzo que se ve.
-        var px = nx * w
-        var py = ny * h
-
-        // 1. Deshacer la pila, de la ultima capa a la primera.
-        for (p in pasos.asReversed()) {
-            when (p) {
-                // Sacar el relleno de Expand. Fuera del lienzo de antes es relleno: ahi no
-                // hay foto que leer.
-                is Paso.Metido -> {
-                    px -= p.left
-                    py -= p.top
-                    if (px < 0f || py < 0f || px > p.antesW || py > p.antesH) return null
-                }
-
-                // Los warps no se invierten: ya estan escritos de destino a origen, que es
-                // como muestrean. Solo hay que pedirselo de un punto (#288).
-                is Paso.Torcido -> {
-                    val u = px / p.w
-                    val v = py / p.h
-                    val s = when (val e = p.edit) {
-                        is Edit.Perspective -> {
-                            val r = PerspectiveMath.sourceOf(e.corners, u, v)
-                            // Donde la foto ya no llega, el pase pinta el relleno elegido.
-                            // Si es un color plano, ahi no hay foto; si es el borde
-                            // replicado, lo que se ve ES un pixel de la foto, el del borde,
-                            // y el clamp de mas abajo lo deja justo en el.
-                            if (ExpandFill.flatColor(e.fill) != null &&
-                                (r[0] < 0f || r[0] > 1f || r[1] < 0f || r[1] > 1f)
-                            ) {
-                                return null
-                            }
-                            Pair(r[0], r[1])
-                        }
-
-                        is Edit.HeadPose ->
-                            HeadPoseMath.sourceOf(p.w.toInt(), p.h.toInt(), e, u, v)
-
-                        else -> Pair(u, v)
-                    }
-                    px = s.first.coerceIn(0f, 1f) * p.w
-                    py = s.second.coerceIn(0f, 1f) * p.h
-                }
-            }
-        }
-
-        // 2. Deshacer el enderezado: el punto esta en el inscrito y vuelve al lienzo recto.
-        //
-        //    Mismo giro que hornea `StraightenBake`, del reves. No lleva factor de escala
-        //    porque los dos lienzos ya lo traen: la ida mide el punto en pixeles del RECTO,
-        //    lo gira y lo divide entre el RECORTADO, que es menor; la vuelta hace lo mismo
-        //    al reves. Ese es el `canvasW * k` de [PortraitMath.Face.straightened], que es
-        //    exactamente el lado del lienzo recto.
-        if (straightenDeg != 0f && rectoW > 0f && rectoH > 0f) {
-            val rad = Math.toRadians(straightenDeg.toDouble()).toFloat()
-            val c = cos(rad)
-            val s = sin(rad)
-            val rx = px - rectoW / 2f
-            val ry = py - rectoH / 2f
-            px = (rx * c + ry * s) + giradoW / 2f
-            py = (-rx * s + ry * c) + giradoH / 2f
-        }
-
-        // 3. Desgirar, que es girar lo que falta para la vuelta entera.
-        val fx = (px / giradoW).coerceIn(0f, 1f)
-        val fy = (py / giradoH).coerceIn(0f, 1f)
-        return PointTurn.fraction(fx, fy, (4 - t) % 4)
+        return Mapper(t, giradoW, giradoH, rectoW, rectoH, straightenDeg, pasos, w.toInt(), h.toInt())
     }
+
+    /**
+     * Donde cae ([nx], [ny]), fracciones del lienzo que se ve, dentro de una foto de
+     * [srcW] x [srcH], tambien en fracciones. Atajo para quien pregunta por un solo punto,
+     * como el cuentagotas del balance de blancos.
+     */
+    fun of(
+        nx: Float,
+        ny: Float,
+        quarterTurns: Int,
+        straightenDeg: Float,
+        edits: List<Edit>,
+        srcW: Int,
+        srcH: Int
+    ): Pair<Float, Float>? =
+        mapper(quarterTurns, straightenDeg, edits, srcW, srcH)?.of(nx, ny)
 }

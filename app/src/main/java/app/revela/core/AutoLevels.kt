@@ -13,29 +13,26 @@ object AutoLevels {
         val saturation: Float
     )
 
-    fun compute(image: BaseImage): Result {
-        val stepX = maxOf(1, image.width / 256)
-        val stepY = maxOf(1, image.height / 256)
+    /**
+     * Los niveles que pide lo que se VE.
+     *
+     * [window] y [mapper] dicen que parte del lienzo sobrevive al recorte y como se vuelve
+     * de ahi a la foto (#290). Nulos, que es como se llamaba antes, mide la foto entera.
+     */
+    fun compute(
+        image: BaseImage,
+        window: FrameWindow? = null,
+        mapper: SourcePoint.Mapper? = null
+    ): Result {
         var n = 0L
         val lum = IntArray(256)
         var satSum = 0.0
-        var y = 0
-        while (y < image.height) {
-            var x = 0
-            val row = y * image.width
-            while (x < image.width) {
-                val p = image.pixels[row + x]
-                val r = (p shr 16) and 0xFF
-                val g = (p shr 8) and 0xFF
-                val b = p and 0xFF
-                val mx = maxOf(r, g, b)
-                val mn = minOf(r, g, b)
-                satSum += if (mx == 0) 0.0 else (mx - mn).toDouble() / mx
-                lum[(r * 299 + g * 587 + b * 114) / 1000]++
-                n++
-                x += stepX
-            }
-            y += stepY
+        FrameSampler.each(image, window, mapper) { r, g, b ->
+            val mx = maxOf(r, g, b)
+            val mn = minOf(r, g, b)
+            satSum += if (mx == 0) 0.0 else (mx - mn).toDouble() / mx
+            lum[(r * 299 + g * 587 + b * 114) / 1000]++
+            n++
         }
         if (n == 0L) return Result(0f, 0f, 0f)
 
