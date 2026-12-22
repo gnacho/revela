@@ -4073,16 +4073,14 @@ fun EditorScreen(
                                                 it.width, it.height, g0.quarterTurns
                                             )
                                         } ?: 1f
-                                        LaunchedEffect(sourceUri, activeTool) {
-                                            if (activeTool == EditorTool.CROP && workingGeometry == null &&
-                                                g0.cropLeft <= 0f && g0.cropTop <= 0f &&
-                                                g0.cropRight >= 1f && g0.cropBottom >= 1f
-                                            ) {
-                                                workingGeometry = g0.copy(
-                                                    cropLeft = 0.1f, cropTop = 0.1f, cropRight = 0.9f, cropBottom = 0.9f
-                                                )
-                                            }
-                                        }
+                                        // Abrir Recortar NO toca el encuadre: la caja arranca
+                                        // en el fotograma entero. Hasta #310 se metia a
+                                        // `0.1 .. 0.9` "para que se vieran los tiradores", y
+                                        // el precio era que abrir la herramienta y aceptar sin
+                                        // tocar nada se comia el 19% de la foto (medido: PNG
+                                        // exportado de 960x640 sobre un original de 1200x800).
+                                        // Los tiradores se cogen igual, porque `hitHandle` mira
+                                        // el radio tambien hacia DENTRO de la foto.
                                         CropPanel(
                                             geometry = cropWorking ?: geometry,
                                             frameAspect = frameAspect0,
