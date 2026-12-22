@@ -128,6 +128,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.revela.core.ControlPoint
@@ -1632,6 +1633,10 @@ fun EditorScreen(
                 .statusBarsPadding()
         ) {
         val toolsPanelOpen = activeTool == null && bottomTab == BottomTab.TOOLS && base != null
+        // Ventana ancha (tableta, plegable abierto, ventana de escritorio): la franja de
+        // abajo se va a una columna lateral y la foto se queda con el resto del alto
+        // (#225). Todo lo que cambia de sitio esta marcado con "wide" mas abajo.
+        val (wide, sideColumnW) = editorShape()
         // Geometria real medida en runtime, en coordenadas del Box padre (el de
         // weight(1f)) que contiene la caja de la foto y el cajon de Herramientas.
         var editorBoxBottomWinPx by remember { mutableFloatStateOf(Float.NaN) }
@@ -1666,7 +1671,11 @@ fun EditorScreen(
         // resta media franja al centro de la zona. NO se mide con boundsInWindow: esa
         // caja lleva aplicado el propio desplazamiento del cajon y realimentaria el
         // calculo (convergia a la mitad del desplazamiento).
-        val franjaHpx = with(layoutDensity) { app.revela.core.LooksStrip.BAND_DP.dp.toPx() }
+        // En ancho no hay franja inferior que descontar: lo que ceda la foto lo cede de
+        // ancho, a la columna lateral, y vertical se queda con la zona entera.
+        val franjaHpx = if (wide) 0f else {
+            with(layoutDensity) { app.revela.core.LooksStrip.BAND_DP.dp.toPx() }
+        }
         val viewportCenterYpx =
             (editorBoxTopWinPx + editorBoxBottomWinPx - franjaHpx) / 2f + viewOffset.y
         val photoTopPx = viewportCenterYpx - photoDrawnHpx / 2f
@@ -1678,7 +1687,12 @@ fun EditorScreen(
         // fotoCajonMargenPx por encima del cajon, sin irse al techo. Su alto maximo es
         // el hueco que quedaria con la foto pegada arriba; si el contenido no cabe ahi,
         // la rejilla mantiene su scroll interno.
-        val toolsPanelMaxH = if (!geomReady) {
+        val toolsPanelMaxH = if (wide) {
+            // En la columna lateral la rejilla no le quita sitio a la foto: puede usar
+            // todo el alto que tenga la columna y quedarse con su scroll interno.
+            if (!geomReady) Dp.Infinity
+            else with(layoutDensity) { (editorBoxBottomWinPx - editorBoxTopWinPx).toDp() }
+        } else if (!geomReady) {
             266.dp // valor de referencia mientras no hay medida
         } else {
             with(layoutDensity) {
@@ -1686,7 +1700,8 @@ fun EditorScreen(
                     .coerceAtLeast(160f).toDp()
             }
         }
-        val toolsShiftPx = if (!geomReady || panelHWinPx.isNaN()) {
+        // La foto solo tiene que apartarse del cajon cuando el cajon le viene por debajo.
+        val toolsShiftPx = if (wide) 0f else if (!geomReady || panelHWinPx.isNaN()) {
             0f
         } else {
             val panelTopPx = editorBoxBottomWinPx - panelHWinPx
@@ -1791,8 +1806,14 @@ fun EditorScreen(
                 .padding(
                     start = 16.dp,
                     top = 14.dp,
-                    end = 16.dp,
-                    bottom = 14.dp + if (base != null) app.revela.core.LooksStrip.BAND_DP.dp else 0.dp
+                    // En ancho la banda esta al lado, no debajo: lo que hay que
+                    // reservarle es ancho, y el alto entero vuelve a ser de la foto.
+                    end = 16.dp + if (wide) sideColumnW else 0.dp,
+                    bottom = 14.dp + if (!wide && base != null) {
+                        app.revela.core.LooksStrip.BAND_DP.dp
+                    } else {
+                        0.dp
+                    }
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -2818,14 +2839,29 @@ fun EditorScreen(
             }
             // Ventana de imagen (siempre visible); paneles abiertos van en espacio real bajo la franja
             }
-            // Paneles de herramienta como overlay inferior
+        }
+            // Paneles de herramienta como overlay inferior. El bloque va en una lambda
+            // composable para que compile como metodo aparte: metido en el cuerpo de
+            // EditorScreen se pasa del limite de 64 KB de bytecode de un metodo (#225).
+            val panelSlot = Modifier.toolPanelSlot(
+                this,
+                wide,
+                sideColumnW,
+                if (base != null) app.revela.core.LooksStrip.BAND_DP.dp else 0.dp
+            )
+            val toolPanels: @Composable () -> Unit = {
             if (activeTool != null) {
                 Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
+                    // Cuelga de la zona entera, no de la caja de la foto: en ancho tiene
+                    // que poder irse a la columna lateral, que esta fuera de esa caja.
+                    modifier = panelSlot
                         // Donde empieza el panel es donde deja de caber la foto (#46).
-                        .onGloballyPositioned { toolPanelTopWinPx = it.boundsInWindow().top }
+                        // Al lado no le quita alto a nada: NaN apaga ese encaje, que es lo
+                        // que mira toolFitActive.
+                        .onGloballyPositioned {
+                            toolPanelTopWinPx =
+                                if (wide) Float.NaN else it.boundsInWindow().top
+                        }
                 ) {
                     when (activeTool) {
                                 EditorTool.CURVES -> CurvesPanel(
@@ -4289,7 +4325,8 @@ fun EditorScreen(
                             }
                 }
             }
-        }
+            }
+            toolPanels()
         // Sin velo: la foto queda a brillo normal con el cajon abierto. Para cerrar basta
         // tocar la zona de la foto visible (tap fuera del panel, como hacia el velo antes)
         if (toolsPanelOpen) {
@@ -4301,18 +4338,15 @@ fun EditorScreen(
                     .clickable { bottomTab = BottomTab.NONE }
             )
         }
-        // Panel de herramientas: sube por encima de la parte inferior de la foto
+        // Panel de herramientas: sube por encima de la parte inferior de la foto, o entra
+        // por el lado si la banda vive en la columna lateral (#225).
         androidx.compose.animation.AnimatedVisibility(
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.bandSlot(this, wide, sideColumnW),
             visible = activeTool == null && bottomTab == BottomTab.TOOLS && base != null,
-            enter = slideInVertically(
-                initialOffsetY = { it },
-                animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f)
-            ) + fadeIn(tween(140)),
-            exit = slideOutVertically(
-                targetOffsetY = { it },
-                animationSpec = tween(150, easing = FastOutSlowInEasing)
-            ) + fadeOut(tween(150))
+            enter = bandEnter(wide, spring(dampingRatio = 0.82f, stiffness = 380f)) +
+                fadeIn(tween(140)),
+            exit = bandExit(wide, tween(150, easing = FastOutSlowInEasing)) +
+                fadeOut(tween(150))
         ) {
             // Panel de herramientas: solo la rejilla completa; la fila de favoritos
             // grande que habia aqui se consideraba un bug (duplicaba la FavoritesBar).
@@ -4346,16 +4380,12 @@ fun EditorScreen(
         // Carrusel de estilos: sube por encima de la parte inferior de la foto.
         // entrada con tween suave: sin muelle, sin rebote
         androidx.compose.animation.AnimatedVisibility(
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.bandSlot(this, wide, sideColumnW),
             visible = activeTool == null && bottomTab == BottomTab.LOOKS && base != null,
-            enter = slideInVertically(
-                initialOffsetY = { it },
-                animationSpec = tween(240, easing = FastOutSlowInEasing)
-            ) + fadeIn(tween(180)),
-            exit = slideOutVertically(
-                targetOffsetY = { it },
-                animationSpec = tween(150, easing = FastOutSlowInEasing)
-            ) + fadeOut(tween(150))
+            enter = bandEnter(wide, tween(240, easing = FastOutSlowInEasing)) +
+                fadeIn(tween(180)),
+            exit = bandExit(wide, tween(150, easing = FastOutSlowInEasing)) +
+                fadeOut(tween(150))
         ) {
             if (activeTool == null && base != null) {
             // Altura FIJA (no depende del contenido): con looks custom o miniaturas
@@ -4410,10 +4440,12 @@ fun EditorScreen(
         // al abrir Estilos/Herramientas se desliza abajo y en su lugar sube el panel, EN LA
         // MISMA BANDA; la foto no cambia de tamano ni de posicion ni un pixel (issue #2).
         androidx.compose.animation.AnimatedVisibility(
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.bandSlot(this, wide, sideColumnW),
             visible = activeTool == null && base != null && bottomTab == BottomTab.NONE,
-            exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(150, easing = FastOutSlowInEasing)) + fadeOut(tween(150)),
-            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(140))
+            exit = bandExit(wide, tween(150, easing = FastOutSlowInEasing)) +
+                fadeOut(tween(150)),
+            enter = bandEnter(wide, tween(220, easing = FastOutSlowInEasing)) +
+                fadeIn(tween(140))
         ) {
             // Altura fija igual que el carrusel (LooksStrip.BAND_DP) y fondo solido: ocupa exactamente
             // la banda que cede al carrusel, sin reubicar la foto.
@@ -4440,7 +4472,12 @@ fun EditorScreen(
         if (activeTool == null) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    // En ancho las pestanas son el pie de la columna lateral: se quedan
+                    // con su ancho y pegadas al lado, justo debajo de la banda.
+                    .then(
+                        if (wide) Modifier.align(Alignment.End).width(sideColumnW)
+                        else Modifier.fillMaxWidth()
+                    )
                     .background(Ui.panel)
                     .navigationBarsPadding()
             ) {
