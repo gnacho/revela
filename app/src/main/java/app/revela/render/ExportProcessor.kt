@@ -366,28 +366,27 @@ object ExportProcessor {
     private const val MAX_RENDER_ATTEMPTS = 3
 
     /**
-     * Copia metadatos basicos de la fuente. La orientacion de la salida es siempre NORMAL
-     * porque el pase de geometria ya horneo la orientacion EXIF del origen en los pixeles;
-     * copiar la etiqueta original giraria la imagen dos veces.
+     * Copia metadatos de la fuente. Que etiquetas y por que, en [app.revela.core.ExportExif];
+     * aqui solo se leen y se escriben.
+     *
+     * La orientacion de la salida es siempre NORMAL porque el pase de geometria ya horneo
+     * la orientacion EXIF del origen en los pixeles; copiar la etiqueta original giraria
+     * la imagen dos veces.
      */
     private fun copyExif(resolver: android.content.ContentResolver, source: Uri, targetFile: java.io.File) {
         runCatching {
             val src = resolver.openInputStream(source)?.use { ExifInterface(it) } ?: return
             val dst = ExifInterface(targetFile.absolutePath)
-            for (tag in arrayOf(
-                ExifInterface.TAG_MAKE,
-                ExifInterface.TAG_MODEL,
-                ExifInterface.TAG_DATETIME_ORIGINAL,
-                ExifInterface.TAG_DATETIME,
-                ExifInterface.TAG_F_NUMBER,
-                ExifInterface.TAG_EXPOSURE_TIME,
-                ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
-                ExifInterface.TAG_FOCAL_LENGTH
-            )) {
+            for (tag in app.revela.core.ExportExif.COPIED_TAGS) {
                 val value = src.getAttribute(tag)
                 if (value != null) dst.setAttribute(tag, value)
             }
             copyLocation(src, dst)
+            // Quien escribio ESTE fichero es la app, no la camara (#247).
+            dst.setAttribute(
+                app.revela.core.ExportExif.SOFTWARE_TAG,
+                app.revela.core.ExportExif.software(app.revela.BuildConfig.VERSION_NAME)
+            )
             dst.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
             dst.saveAttributes()
         }
