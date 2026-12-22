@@ -28,6 +28,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -123,6 +124,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
@@ -816,6 +818,17 @@ fun EditorScreen(
         hpMouth = p.mouth
         hpStep = 3
         pushHeadPose()
+    }
+
+    // Las herramientas que no ceden el pellizco (Selectivo, Vineta, Texto, Doble
+    // exposicion, y las tres que ensenan el lienzo entero) vuelven a la foto ajustada al
+    // abrirse: entrar en ellas con la foto ampliada dejaba al usuario mirando un trozo sin
+    // ninguna forma de alejarse, porque el gesto que alejaria significa ahi otra cosa (#307).
+    LaunchedEffect(activeTool) {
+        if (!app.revela.core.ZoomNavigator.allowsViewportPinch(activeTool?.id)) {
+            viewScale = 1f
+            viewOffset = Offset.Zero
+        }
     }
 
     // Inicializa el estado de trabajo al entrar en cada herramienta geometrica
@@ -1805,10 +1818,20 @@ fun EditorScreen(
         val franjaHpx = if (wide) 0f else {
             with(layoutDensity) { app.revela.core.LooksStrip.BAND_DP.dp.toPx() }
         }
+        // Centro del visor con la foto EN REPOSO: ni la ampliacion ni el arrastre del
+        // usuario cuentan aqui. Sumar `viewOffset.y` realimentaba el ajuste (arrastrar
+        // movia el hueco libre, que movia la foto, que movia el hueco): medido con la foto
+        // ampliada en Sanacion, 200 px de arrastre desplazaban el recuadro del navegador
+        // 218, mas de lo que mide el propio navegador (#307).
         val viewportCenterYpx =
-            (editorBoxTopWinPx + editorBoxBottomWinPx - franjaHpx) / 2f + viewOffset.y
-        val photoTopPx = viewportCenterYpx - photoDrawnHpx / 2f
-        val photoBottomPx = viewportCenterYpx + photoDrawnHpx / 2f
+            (editorBoxTopWinPx + editorBoxBottomWinPx - franjaHpx) / 2f
+        // Alto que la foto OCUPA en pantalla: el de layout por la ampliacion del usuario.
+        // El ajuste a la banda libre, en cambio, se hace con el de layout a secas, porque
+        // si contara la ampliacion se realimentaria: ampliar encogeria la foto, lo que
+        // dejaria mas hueco, lo que la volveria a ampliar (#307).
+        val photoDrawnHscaledPx = photoDrawnHpx * viewScale
+        val photoTopPx = viewportCenterYpx - photoDrawnHscaledPx / 2f
+        val photoBottomPx = viewportCenterYpx + photoDrawnHscaledPx / 2f
         val geomReady = !photoDrawnHpx.isNaN() &&
             !editorBoxTopWinPx.isNaN() && !editorBoxBottomWinPx.isNaN()
         // El cajon mide lo que mide su contenido, sin estirarlo hasta abajo (eso dejaba
@@ -1825,7 +1848,7 @@ fun EditorScreen(
             266.dp // valor de referencia mientras no hay medida
         } else {
             with(layoutDensity) {
-                ((editorBoxBottomWinPx - editorBoxTopWinPx) - photoDrawnHpx - fotoCajonMargenPx)
+                ((editorBoxBottomWinPx - editorBoxTopWinPx) - photoDrawnHscaledPx - fotoCajonMargenPx)
                     .coerceAtLeast(160f).toDp()
             }
         }
@@ -2073,42 +2096,162 @@ fun EditorScreen(
                         }
                         .onGloballyPositioned { coords ->
                             // Alto de layout de la ventana de recorte, SIN la escala de
-                            // ajuste: si se midiera ya escalado, encoger la foto
-                            // agrandaria el hueco y el calculo se realimentaria.
-                            viewportBoxHpx = coords.size.height * viewScale
-                            viewportBoxWpx = coords.size.width * viewScale
+                            // ajuste y SIN la ampliacion del usuario: si se midiera ya
+                            // escalado, encoger la foto agrandaria el hueco y el calculo
+                            // se realimentaria. Quien necesite el tamano en pantalla lo
+                            // multiplica por `viewScale` donde haga falta (#307).
+                            viewportBoxHpx = coords.size.height.toFloat()
+                            viewportBoxWpx = coords.size.width.toFloat()
                         }
                         .clipToBounds()
-                        .let { mod ->
-                            if (toolNow == null) {
-                                mod.pointerInput(b, g, frameW, frameH, w, h) {
-                                    detectTransformGestures { _, pan, zoom, _ ->
-                                        val newScale = (viewScale * zoom).coerceIn(1f, 6f)
-                                        viewScale = newScale
-                                        // Limite de pan: la foto no puede salirse del recuadro
-                                        // (borde de la imagen escalada siempre dentro del viewport).
-                                        // El mismo desplazamiento que el layout: si el
-                                        // limite del arrastre usa otro, la foto se puede
-                                        // sacar del visor por un lado y no por el otro.
-                                        val offXpx = offsetXpx
-                                        val offYpx = offsetYpx
-                                        fun clampAxis(img: Float, box: Float, offPx: Float, cur: Float, delta: Float): Float {
-                                            val imgLeft = (box - img) / 2f + offPx
-                                            val c = box / 2f
-                                            val minT = -c - (imgLeft - c) * newScale
-                                            val maxT = box - c - (imgLeft + img - c) * newScale
-                                            return if (minT >= maxT) 0f else (cur + delta).coerceIn(minT, maxT)
-                                        }
-                                        viewOffset = Offset(
-                                            x = clampAxis(frameW, w, offXpx, viewOffset.x, pan.x),
-                                            y = clampAxis(frameH, h, offYpx, viewOffset.y, pan.y)
+                        .then(
+                            // Ampliar, arrastrar y doble toque, tambien con una herramienta
+                            // abierta mientras esa herramienta no tenga ya dueno para los
+                            // dos dedos (#307).
+                            //
+                            // Va en el PADRE y escuchando el pase Initial, que es el unico
+                            // que recorre de fuera hacia dentro. Los otros dos caminos
+                            // estan medidos y no valen: en el pase Main el padre mira
+                            // DESPUES que sus overlays, asi que el arrastre de la
+                            // herramienta se quedaba el gesto entero y el pellizco no
+                            // ampliaba nada; y un overlay hermano por encima deja CIEGO al
+                            // de la herramienta, porque en Compose un `pointerInput` no
+                            // comparte el reparto del toque con sus hermanos (medido: un
+                            // trazo de Sanacion dejaba de guardarse, la pila se quedaba
+                            // vacia donde antes salia `heal`).
+                            //
+                            // Con un solo dedo mira y NO consume, de modo que el gesto de
+                            // cada herramienta sigue su camino intacto; en cuanto aparece
+                            // el segundo, consume y el trazo a medias se cancela solo.
+                            if (app.revela.core.ZoomNavigator.allowsViewportPinch(toolNow?.id)) {
+                                Modifier.pointerInput(b, g, frameW, frameH, w, h) {
+                                    // Hora y sitio del toque anterior, para contar el doble
+                                    // toque a mano: `detectTapGestures` se queda el `down`
+                                    // nada mas verlo y dejaria sin tocar a la herramienta.
+                                    var tapAnteriorMs = 0L
+                                    var tapAnteriorPos = Offset.Zero
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(
+                                            requireUnconsumed = false,
+                                            pass = PointerEventPass.Initial
                                         )
+                                        var dosDedos = false
+                                        var arrastrado = false
+                                        var finMs = down.uptimeMillis
+                                        while (true) {
+                                            val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                            val abajo = ev.changes.filter { it.pressed }
+                                            if (abajo.size < 2) {
+                                                if (abajo.isEmpty()) {
+                                                    finMs = ev.changes.maxOf { it.uptimeMillis }
+                                                    break
+                                                }
+                                                if ((abajo[0].position - down.position)
+                                                        .getDistance() > viewConfiguration.touchSlop
+                                                ) {
+                                                    arrastrado = true
+                                                    // Sin herramienta delante, el dedo no
+                                                    // tiene otro cometido: arrastra la foto.
+                                                    if (app.revela.core.ZoomNavigator
+                                                            .allowsOneFingerPan(toolNow?.id, viewScale)
+                                                    ) {
+                                                        val pan1 = ev.calculatePan()
+                                                        viewOffset = Offset(
+                                                            x = app.revela.core.ZoomNavigator.clampTranslation(
+                                                                frameW, w, offsetXpx, viewOffset.x,
+                                                                app.revela.core.ZoomNavigator
+                                                                    .panToScreen(pan1.x, viewScale),
+                                                                viewScale
+                                                            ),
+                                                            y = app.revela.core.ZoomNavigator.clampTranslation(
+                                                                frameH, h, offsetYpx, viewOffset.y,
+                                                                app.revela.core.ZoomNavigator
+                                                                    .panToScreen(pan1.y, viewScale),
+                                                                viewScale
+                                                            )
+                                                        )
+                                                        ev.changes.forEach { it.consume() }
+                                                    }
+                                                }
+                                                continue
+                                            }
+                                            dosDedos = true
+                                            val nueva = app.revela.core.ZoomNavigator
+                                                .scaled(viewScale, ev.calculateZoom())
+                                            val pan = ev.calculatePan()
+                                            viewScale = nueva
+                                            // El mismo desplazamiento del recorte que usa el
+                                            // layout: con otro, la foto se sale del visor
+                                            // por un lado y no por el otro.
+                                            viewOffset = Offset(
+                                                x = app.revela.core.ZoomNavigator.clampTranslation(
+                                                    frameW, w, offsetXpx, viewOffset.x,
+                                                    app.revela.core.ZoomNavigator
+                                                        .panToScreen(pan.x, nueva),
+                                                    nueva
+                                                ),
+                                                y = app.revela.core.ZoomNavigator.clampTranslation(
+                                                    frameH, h, offsetYpx, viewOffset.y,
+                                                    app.revela.core.ZoomNavigator
+                                                        .panToScreen(pan.y, nueva),
+                                                    nueva
+                                                )
+                                            )
+                                            ev.changes.forEach { it.consume() }
+                                        }
+
+                                        // El doble toque se decide con el gesto ya visto
+                                        // entero, para no haber consumido nada por el
+                                        // camino (#306).
+                                        if (!dosDedos && !arrastrado) {
+                                            val doble = app.revela.core.ZoomNavigator.isDoubleTap(
+                                                gapMs = down.uptimeMillis - tapAnteriorMs,
+                                                distancePx = (down.position - tapAnteriorPos)
+                                                    .getDistance(),
+                                                timeoutMs = viewConfiguration.doubleTapTimeoutMillis,
+                                                slopPx = viewConfiguration.touchSlop * 2f
+                                            )
+                                            if (tapAnteriorMs > 0L && doble) {
+                                                tapAnteriorMs = 0L
+                                                val target = app.revela.core.ZoomNavigator
+                                                    .doubleTapScale(viewScale)
+                                                viewScale = target
+                                                viewOffset =
+                                                    if (target <= app.revela.core.ZoomNavigator.MIN_SCALE) {
+                                                        Offset.Zero
+                                                    } else {
+                                                        // Lo que el dedo senalaba se queda
+                                                        // bajo el dedo; por el centro se
+                                                        // iria de la pantalla justo lo que
+                                                        // se queria mirar.
+                                                        Offset(
+                                                            x = app.revela.core.ZoomNavigator.clampTranslation(
+                                                                frameW, w, offsetXpx, 0f,
+                                                                app.revela.core.ZoomNavigator
+                                                                    .focusTranslation(down.position.x, w, target),
+                                                                target
+                                                            ),
+                                                            y = app.revela.core.ZoomNavigator.clampTranslation(
+                                                                frameH, h, offsetYpx, 0f,
+                                                                app.revela.core.ZoomNavigator
+                                                                    .focusTranslation(down.position.y, h, target),
+                                                                target
+                                                            )
+                                                        )
+                                                    }
+                                            } else {
+                                                tapAnteriorMs = finMs
+                                                tapAnteriorPos = down.position
+                                            }
+                                        } else {
+                                            tapAnteriorMs = 0L
+                                        }
                                     }
                                 }
                             } else {
-                                mod
+                                Modifier
                             }
-                        }
+                        )
                 ) {
                     Box(
                         modifier = Modifier
@@ -2125,10 +2268,10 @@ fun EditorScreen(
                             modifier = Modifier
                                 .requiredSize(imgWdp, imgHdp)
                                 .onGloballyPositioned { coords ->
-                                    // Alto de layout de la foto (sin transforms): el
-                                    // dibujado es esto por su escala cover y el zoom.
-                                    photoDrawnHpx = coords.size.height * cover * viewScale
-                                    photoDrawnWpx = coords.size.width * cover * viewScale
+                                    // Alto de layout de la foto por su escala cover, sin la
+                                    // ampliacion del usuario (ver `photoDrawnHscaledPx`).
+                                    photoDrawnHpx = coords.size.height * cover
+                                    photoDrawnWpx = coords.size.width * cover
                                 }
                                 .graphicsLayer {
                                     rotationZ = pendingDeg
@@ -3163,6 +3306,82 @@ fun EditorScreen(
                         }
 
                         else -> {}
+                    }
+                }
+
+                // Navegador (#306): a 6x la pantalla ensena un trozo de pixeles sin
+                // ningun punto de referencia dentro, y sin esto no habia forma de saber
+                // que trozo era sin alejarse y perder el sitio.
+                //
+                // Cuelga del AREA y no de la caja de la foto a proposito: la caja la
+                // escala el zoom, asi que un hijo suyo se ampliaria con ella. Por eso hay
+                // que llevarlo a mano hasta la esquina ([cornerOffset]).
+                if (app.revela.core.ZoomNavigator.showsNavigator(viewScale)) {
+                    val k = app.revela.core.ZoomNavigator.NAV_FRACTION
+                    val navWpx = w * k
+                    val navHpx = h * k
+                    val navMarginPx = w * app.revela.core.ZoomNavigator.NAV_MARGIN_FRACTION
+                    val (navDx, navDy) = app.revela.core.ZoomNavigator.cornerOffset(
+                        w, h, toolFitScale, navWpx, navHpx, navMarginPx,
+                        toolsShiftPxC + toolFitShiftPx
+                    )
+                    val (visX, visW) = app.revela.core.ZoomNavigator.visibleSpan(
+                        w, viewOffset.x, viewScale
+                    )
+                    val (visY, visH) = app.revela.core.ZoomNavigator.visibleSpan(
+                        h, viewOffset.y, viewScale
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .absoluteOffset(
+                                x = with(density) { navDx.toDp() },
+                                y = with(density) { navDy.toDp() }
+                            )
+                            .requiredSize(
+                                with(density) { navWpx.toDp() },
+                                with(density) { navHpx.toDp() }
+                            )
+                            .clipToBounds(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        // La misma construccion que el visor, a escala k: caja del
+                        // encuadre corrida por el recorte y recortada por el borde. Hecha
+                        // de otra manera ensenaria el lienzo entero, que no es lo que el
+                        // visor tiene delante cuando hay un recorte puesto.
+                        Box(
+                            modifier = Modifier
+                                .requiredSize(frameWdp * k, frameHdp * k)
+                                .absoluteOffset(offsetXdp * k, offsetYdp * k),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.FillBounds,
+                                modifier = Modifier
+                                    .requiredSize(imgWdp * k, imgHdp * k)
+                                    .graphicsLayer {
+                                        rotationZ = pendingDeg
+                                        scaleX = cover
+                                        scaleY = cover
+                                    }
+                            )
+                        }
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            drawRect(
+                                color = Color.Black.copy(alpha = 0.45f),
+                                topLeft = Offset.Zero,
+                                size = this.size,
+                                style = Stroke(width = 3.dp.toPx())
+                            )
+                            drawRect(
+                                color = Color.White,
+                                topLeft = Offset(visX * this.size.width, visY * this.size.height),
+                                size = Size(visW * this.size.width, visH * this.size.height),
+                                style = Stroke(width = 2.dp.toPx())
+                            )
+                        }
                     }
                 }
             }
