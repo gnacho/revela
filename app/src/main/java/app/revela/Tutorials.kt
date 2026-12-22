@@ -30,8 +30,8 @@ object Tutorials {
             "Tap to drop a point and adjust only that area. Up to 8 points."),
         "brush" to ("Pinta el efecto donde quieras. Cada parametro es una capa aparte." to
             "Paint the effect where you want it. Each parameter is its own layer."),
-        "headPose" to ("Marca los dos ojos y la boca; la cara se gira sin tocar el resto." to
-            "Mark both eyes and the mouth; the face turns without touching the rest."),
+        "headPose" to ("Marca los dos ojos y la boca: giro, pupilas, sonrisa y focal, solo en la cara." to
+            "Mark both eyes and the mouth: pose, pupils, smile and focal length, face only."),
         "bnw" to ("Elige el filtro por color de origen: rojo realza pieles, azul cielos." to
             "Pick the filter by source colour: red flatters skin, blue deepens skies."),
         "whiteBalance" to ("Temperatura hacia ambar o azul; el tinte corrige el verde y el magenta." to

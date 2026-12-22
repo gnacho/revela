@@ -498,7 +498,12 @@ sealed interface Edit {
         val rightEye: ControlPoint? = null,
         val mouth: ControlPoint? = null,
         val yawDeg: Float = 0f,
-        val pitchDeg: Float = 0f
+        val pitchDeg: Float = 0f,
+        // Los tres de #264. De -1 a 1 con el 0 en "no tocar", asi que una sesion guardada
+        // cuando solo existia el giro se lee igual que antes.
+        val pupilSize: Float = 0f,
+        val smile: Float = 0f,
+        val focalLength: Float = 0f
     ) : Edit {
         override val toolId: String get() = Tool.HEAD_POSE
     }

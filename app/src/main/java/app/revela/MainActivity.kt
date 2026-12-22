@@ -763,11 +763,17 @@ fun EditorScreen(
     var hpMouth by remember { mutableStateOf<ControlPoint?>(null) }
     var hpYawDeg by remember { mutableFloatStateOf(0f) }
     var hpPitchDeg by remember { mutableFloatStateOf(0f) }
+    // Los tres retoques de la cara (#264). De -1 a 1, el 0 es no tocar.
+    var hpPupil by remember { mutableFloatStateOf(0f) }
+    var hpSmile by remember { mutableFloatStateOf(0f) }
+    var hpFocal by remember { mutableFloatStateOf(0f) }
     var hpStep by remember { mutableIntStateOf(0) }
 
     /** Publica el estado de trabajo de Pose como edit en vivo. */
     fun pushHeadPose() {
-        workingEdit = Edit.HeadPose(hpLeft, hpRight, hpMouth, hpYawDeg, hpPitchDeg)
+        workingEdit = Edit.HeadPose(
+            hpLeft, hpRight, hpMouth, hpYawDeg, hpPitchDeg, hpPupil, hpSmile, hpFocal
+        )
     }
 
     /**
@@ -851,6 +857,9 @@ fun EditorScreen(
                 hpMouth = existing?.mouth
                 hpYawDeg = existing?.yawDeg ?: 0f
                 hpPitchDeg = existing?.pitchDeg ?: 0f
+                hpPupil = existing?.pupilSize ?: 0f
+                hpSmile = existing?.smile ?: 0f
+                hpFocal = existing?.focalLength ?: 0f
                 // Con los tres puntos ya puestos, el paso es el ultimo: si no, el panel
                 // pedia marcar el ojo izquierdo encima de una foto que ya estaba deformada,
                 // y el primer toque, el de quien iba a ARRASTRAR un punto, lo reasignaba
@@ -3530,6 +3539,36 @@ fun EditorScreen(
                                             value = hpPitchDeg,
                                             onValueChange = { hpPitchDeg = it; pushHeadPose() },
                                             valueRange = -30f..30f
+                                        )
+                                        // Los otros tres mandos de la herramienta (#264).
+                                        // Van de -1 a 1 en el modelo y se ensenan de -100 a
+                                        // 100, como el resto de la aplicacion.
+                                        Text(
+                                            stringResource(R.string.pupil_size, (hpPupil * 100).toInt()),
+                                            color = Ui.text, fontSize = 12.sp
+                                        )
+                                        Slider(
+                                            value = hpPupil,
+                                            onValueChange = { hpPupil = it; pushHeadPose() },
+                                            valueRange = -1f..1f
+                                        )
+                                        Text(
+                                            stringResource(R.string.smile_amount, (hpSmile * 100).toInt()),
+                                            color = Ui.text, fontSize = 12.sp
+                                        )
+                                        Slider(
+                                            value = hpSmile,
+                                            onValueChange = { hpSmile = it; pushHeadPose() },
+                                            valueRange = -1f..1f
+                                        )
+                                        Text(
+                                            stringResource(R.string.focal_length, (hpFocal * 100).toInt()),
+                                            color = Ui.text, fontSize = 12.sp
+                                        )
+                                        Slider(
+                                            value = hpFocal,
+                                            onValueChange = { hpFocal = it; pushHeadPose() },
+                                            valueRange = -1f..1f
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             OutlinedButton(onClick = {
