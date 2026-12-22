@@ -43,7 +43,10 @@ object FramePipeline {
      */
     fun isWindowSensitive(e: Edit): Boolean = when (e) {
         is Edit.Vignette, is Edit.Vintage, is Edit.Retrolux, is Edit.LensBlur,
-        is Edit.Frame, is Edit.TextOverlay -> true
+        is Edit.Frame, is Edit.TextOverlay,
+        // La 2a foto se ajusta al encuadre y su centro, su escala y su giro se miden ahi
+        // (#282), asi que mover el recorte la mueve y hay que rehacer la previa.
+        is Edit.DoubleExpo -> true
         else -> false
     }
 
@@ -156,7 +159,8 @@ object FramePipeline {
                     if (overlay != null) {
                         FrameMath.applyDoubleExpo(
                             pixels, overlay.pixels, overlay.w, overlay.h, w, h,
-                            e.blend, e.opacity, e.scale, e.rotationDeg, e.offsetX, e.offsetY
+                            e.blend, e.opacity, e.scale, e.rotationDeg, e.offsetX, e.offsetY,
+                            window
                         )
                     }
 
