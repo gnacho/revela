@@ -24,12 +24,9 @@ class GeometryOrderTest {
         (0xFF shl 24) or (v shl 16) or (v shl 8) or v
     }
 
-    /** Lo mismo que hace la vista previa: pase de marco y despues pase geometrico. */
-    private fun render(edits: List<Edit>): Triple<IntArray, Int, Int> {
-        val px = base()
-        FramePipeline.apply(px, w, h, EditStack(edits), edits)
-        return GeometryPass.apply(px, w, h, edits)
-    }
+    /** Lo mismo que hace la vista previa: un solo pase, que ya devuelve el lienzo. */
+    private fun render(edits: List<Edit>): Triple<IntArray, Int, Int> =
+        FramePipeline.apply(base(), w, h, EditStack(edits), edits)
 
     private val cabeza = Edit.HeadPose(
         leftEye = ControlPoint(0.35f, 0.40f),
@@ -153,68 +150,82 @@ class GeometryOrderTest {
     }
 
     @Test
-    fun `sin expand el pase final ya no toca la geometria`() {
-        val px = base()
-        FramePipeline.apply(px, w, h, EditStack(listOf(cabeza)), listOf(cabeza))
-        val antes = px.copyOf()
-        val despues = GeometryPass.apply(px, w, h, listOf(cabeza)).first
-        assertTrue(antes.contentEquals(despues), "el pase final ha vuelto a deformar")
-    }
-
-    @Test
-    fun `con expand en la pila los warps siguen yendo al final`() {
-        // Expand cambia el tamano del lienzo y de momento sigue sacado al final, asi que
-        // mientras este en la pila los warps tienen que esperarle: hacerlos antes
-        // invertiria el orden de los dos (#275).
+    fun `expand antes del warp en la pila sale expand y luego el warp`() {
+        // Expand tambien va en su sitio de la pila (#275). Con el delante, el warp tiene que
+        // caer sobre el lienzo YA expandido, que es lo unico que hacia bien el pase final.
         val expand = Edit.Expand(edges = ExpandEdges(left = 0.2f), fill = ExpandFill.MIRROR)
-        assertTrue(GeometryPass.warpsAlFinal(listOf(expand, cabeza)))
-        assertEquals(false, GeometryPass.warpsAlFinal(listOf(cabeza)))
-
-        val px = base()
-        val edits = listOf(expand, cabeza)
-        FramePipeline.apply(px, w, h, EditStack(edits), edits)
-        assertTrue(px.contentEquals(base()), "el bucle no tenia que haber deformado nada")
-
-        val (f, fw, fh) = GeometryPass.apply(px, w, h, edits)
+        val (f, fw, fh) = render(listOf(expand, cabeza))
         val expandido = ExpandMath.expand(base(), w, h, expand.edges, expand.fillMode)
         assertEquals(expandido.second, fw)
         assertEquals(expandido.third, fh)
         assertTrue(
             f.contentEquals(HeadPoseMath.warp(expandido.first, fw, fh, cabeza)),
-            "con expand el orden tiene que seguir siendo expand y luego el warp"
+            "con expand delante el orden tiene que ser expand y luego el warp"
         )
     }
 
     @Test
-    fun `con expand en la pila perspective tampoco se adelanta`() {
-        // La misma guarda que head pose, y hace falta comprobarla aparte: si solo se vigila
-        // una de las dos, la otra se aplica en el bucle Y otra vez en el pase final, o sea
-        // dos deformaciones encima de la foto.
+    fun `el warp antes de expand en la pila sale al reves`() {
+        // Y este es el caso que el pase final no sabia hacer: con el warp delante, lo que se
+        // expande es la foto YA deformada, asi que el margen replica el borde deformado. Los
+        // dos resultados tienen que ser distintos o el orden de la pila no se respeta.
+        val expand = Edit.Expand(edges = ExpandEdges(left = 0.2f), fill = ExpandFill.MIRROR)
+        val (f, fw, fh) = render(listOf(cabeza, expand))
+        val deformado = HeadPoseMath.warp(base(), w, h, cabeza)
+        val esperado = ExpandMath.expand(deformado, w, h, expand.edges, expand.fillMode)
+        assertEquals(esperado.second, fw)
+        assertEquals(esperado.third, fh)
+        assertTrue(f.contentEquals(esperado.first), "con el warp delante hay que deformar primero")
+
+        val alReves = render(listOf(expand, cabeza)).first
+        assertTrue(!f.contentEquals(alReves), "el orden de la pila no cambia nada")
+    }
+
+    @Test
+    fun `con expand en la pila perspective tampoco se adelanta ni se repite`() {
+        // Hace falta comprobar los dos warps por separado: si solo se arregla uno, el otro
+        // se puede quedar aplicandose dos veces o ninguna.
         val expand = Edit.Expand(edges = ExpandEdges(top = 0.2f), fill = ExpandFill.MIRROR)
         val persp = Edit.Perspective(corners = PerspectiveCorners(tlX = 0.12f, trX = -0.12f))
-        val edits = listOf(expand, persp)
-
-        val px = base()
-        FramePipeline.apply(px, w, h, EditStack(edits), edits)
-        assertTrue(px.contentEquals(base()), "el bucle no tenia que haber deformado nada")
-
-        val (f, fw, fh) = GeometryPass.apply(px, w, h, edits)
+        val (f, fw, fh) = render(listOf(expand, persp))
         val expandido = ExpandMath.expand(base(), w, h, expand.edges, expand.fillMode)
+        assertEquals(expandido.second, fw)
+        assertEquals(expandido.third, fh)
         assertTrue(
             f.contentEquals(
                 PerspectiveMath.warp(expandido.first, fw, fh, persp.corners, persp.fill)
             ),
-            "con expand la perspectiva tiene que ir despues y una sola vez"
+            "con expand delante la perspectiva va despues y una sola vez"
         )
     }
 
     @Test
-    fun `un expand vacio no cuenta como expand`() {
-        // `warpsAlFinal` mira el contenido, no el tipo: una capa de Expand sin bordes no
-        // cambia el lienzo, asi que no hay motivo para retrasar los warps.
-        assertEquals(
-            false,
-            GeometryPass.warpsAlFinal(listOf(Edit.Expand(edges = ExpandEdges()), cabeza))
+    fun `lo pintado despues de expand cae en el lienzo expandido`() {
+        // El motivo de #275 visto desde la mano del usuario: el trazo se guarda en
+        // fracciones de lo que se ve en pantalla, que es el lienzo YA expandido. Si el
+        // expand se deja para el final, el pincel se aplica sobre el lienzo de antes y el
+        // efecto sale corrido hacia un lado, ademas de no poder tocar el margen.
+        val expand = Edit.Expand(edges = ExpandEdges(left = 0.4f), fill = ExpandFill.MIRROR)
+        val solo = render(listOf(expand))
+        val con = render(listOf(expand, pincel()))
+        assertEquals(solo.second, con.second, "el lienzo no puede cambiar por pintar")
+        val c = centro(solo.first, con.first, solo.second) ?: error("el pincel no pinto nada")
+        assertTrue(
+            abs(c.first - 0.5f) < 0.04f && abs(c.second - 0.5f) < 0.04f,
+            "el trazo se pinto en el centro de lo que se ve y el efecto salio en (${c.first}, ${c.second})"
+        )
+    }
+
+    @Test
+    fun `un expand vacio deja el lienzo como estaba`() {
+        // Una capa de Expand sin bordes es lo que queda al poner la herramienta a cero, y no
+        // tiene que cambiar ni el tamano ni un solo pixel.
+        val (f, fw, fh) = render(listOf(Edit.Expand(edges = ExpandEdges()), cabeza))
+        assertEquals(w, fw)
+        assertEquals(h, fh)
+        assertTrue(
+            f.contentEquals(HeadPoseMath.warp(base(), w, h, cabeza)),
+            "un expand vacio ha tocado algo"
         )
     }
 }

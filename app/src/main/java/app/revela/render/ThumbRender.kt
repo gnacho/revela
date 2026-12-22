@@ -143,7 +143,7 @@ object ThumbRender {
         geometry: app.revela.core.GeometryModel
     ): ImageBitmap {
         val copy = prep.px.copyOf()
-        FramePipeline.apply(
+        val (gFrame, gW, gH) = FramePipeline.apply(
             copy, prep.w, prep.h, stack, edits,
             overlay = overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) },
             // El trozo que sobrevive al recorte, que es contra lo que se miden la vineta, el
@@ -154,13 +154,13 @@ object ThumbRender {
             // La cara se busca sobre la miniatura SIN girar, unas lineas antes del giro
             // (#176) y del enderezado (#179).
             quarterTurns = prep.turns,
-            straightenDeg = geometry.straightenDeg
+            straightenDeg = geometry.straightenDeg,
+            geometry = geometry
         )
-        // Los otros dos pases que corren la previa y la exportacion y aqui faltaban (#203):
-        // el geometrico, que puede agrandar el lienzo (Expand), y el del texto, que pinta
-        // tambien el marco. Sin ellos una foto con texto salia sin texto en la tira, en la
-        // tarjeta de la biblioteca y en la miniatura de un estilo que lo lleve.
-        val (gFrame, gW, gH) = app.revela.core.GeometryPass.apply(copy, prep.w, prep.h, edits)
+        // El otro pase que corren la previa y la exportacion y aqui faltaba (#203): el del
+        // texto, que pinta tambien el marco. Sin el una foto con texto salia sin texto en la
+        // tira, en la tarjeta de la biblioteca y en la miniatura de un estilo que lo lleve.
+        // El lienzo sale del pase de marco porque Expand lo puede agrandar (#275).
         val bmp = mutableBitmap(gFrame, gW, gH)
         TextCompositor.apply(bmp, edits, app.revela.core.FrameWindow.of(geometry, gW, gH))
         // El MISMO rectangulo que acaban de usar la vineta, el marco y el texto, por lo

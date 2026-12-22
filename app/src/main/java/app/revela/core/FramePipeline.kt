@@ -76,15 +76,35 @@ object FramePipeline {
         // recorte al rectangulo inscrito incluido (#179). Misma historia que [quarterTurns]:
         // sin esto, a 20 grados el foco caia cerca de un sexto del alto por debajo de la
         // cara. Cero = el lienzo no se ha enderezado.
-        straightenDeg: Float = 0f
-    ) {
-        if (identity) return
+        straightenDeg: Float = 0f,
+        // El recorte, para poder volver a medir [window] cuando Expand cambia el lienzo a
+        // mitad de la pila (#275). Sin el, la ventana se queda como llego, que es lo que
+        // hacia antes: bueno para los tests que pasan la ventana a mano y para las pilas
+        // sin Expand, que son casi todas.
+        geometry: GeometryModel? = null
+    ): Triple<IntArray, Int, Int> {
+        // El lienzo deja de ser fijo: Expand lo agranda EN SU SITIO de la pila (#275), asi
+        // que a partir de ahi los pases corren sobre el lienzo nuevo y quien llama recibe el
+        // que de verdad ha salido.
+        @Suppress("NAME_SHADOWING") var pixels = pixels
+        @Suppress("NAME_SHADOWING") var w = w
+        @Suppress("NAME_SHADOWING") var h = h
+        @Suppress("NAME_SHADOWING") var window = window
+        if (identity) return Triple(pixels, w, h)
 
         val giro = ((quarterTurns % 4) + 4) % 4
         // Lo que median de ancho y alto cuando se midieron las caras, que es a lo que se
         // refieren sus fracciones.
         val caraW = if (giro % 2 == 0) w else h
         val caraH = if (giro % 2 == 0) h else w
+
+        // Donde ha quedado el lienzo original dentro del que se esta pintando ahora. Mientras
+        // no haya pasado ningun Expand es el lienzo entero, y todo lo que mira esto se queda
+        // exactamente como estaba.
+        var margenX = 0
+        var margenY = 0
+        var lienzoW = w
+        var lienzoH = h
 
         // Un look es un identificador en la pila; sus capas de efecto se cuelan aqui, al
         // pintar, y no en la pila del usuario (#159).
@@ -152,7 +172,13 @@ object FramePipeline {
                     // En el mismo orden en que el renderizador hornea el lienzo: primero los
                     // cuartos de vuelta y despues el enderezado, que ademas recorta (#179).
                     pixels, w, h, e.strength, e.smoothing, e.eyes, e.spotlight,
-                    e.face.turned(giro, caraW, caraH).straightened(straightenDeg, w, h), e.style
+                    e.face.turned(giro, caraW, caraH)
+                        .straightened(straightenDeg, lienzoW, lienzoH)
+                        // Y por ultimo el margen que haya anadido un Expand ANTERIOR a esta
+                        // capa en la pila: si el Expand va despues, aqui todavia no hay
+                        // margen y esto no hace nada (#275).
+                        .expanded(margenX, margenY, lienzoW, lienzoH, w, h),
+                    e.style
                 )
                 is Edit.Noir -> FrameMath.applyNoir(
                     pixels, w, h, e.strength, e.brightness, e.wash, e.grain, e.style
@@ -197,29 +223,55 @@ object FramePipeline {
                         )
                     }
 
-                // Los dos warps que NO cambian el tamano del lienzo van en SU SITIO de la
-                // pila (#273). Si se dejan para el final, arrastran todo lo que se haya
-                // pintado despues de ellos: el trazo se guarda bien, pero el efecto sale
-                // desplazado de donde se pinto. Como el lienzo no cambia, se resuelven
-                // aqui mismo sobre el marco que ya hay. Solo hay uno de cada en la pila:
-                // [EditStack.apply] reemplaza por `toolId`.
-                is Edit.HeadPose ->
-                    if (!GeometryPass.warpsAlFinal(edits)) {
-                        HeadPoseMath.warp(pixels, w, h, e).copyInto(pixels)
-                    }
+                // Los warps van en SU SITIO de la pila (#273). Sacados al final arrastraban
+                // todo lo que se hubiera pintado despues de ellos: el trazo se guardaba bien,
+                // pero el efecto salia desplazado de donde se habia pintado. Solo hay uno de
+                // cada en la pila: [EditStack.apply] reemplaza por `toolId`.
+                is Edit.HeadPose -> HeadPoseMath.warp(pixels, w, h, e).copyInto(pixels)
 
                 is Edit.Perspective ->
-                    if (!GeometryPass.warpsAlFinal(edits) && !e.corners.isIdentity()) {
+                    if (!e.corners.isIdentity()) {
                         PerspectiveMath.warp(pixels, w, h, e.corners, e.fill).copyInto(pixels)
                     }
 
-                // Expand, texto y marco no son del pase de marco: los aplican GeometryPass
-                // y TextCompositor despues.
+                // Expand agranda el lienzo, y lo hace AQUI, en su sitio de la pila (#275).
+                // Sacado al final arrastraba todo lo pintado despues de el, igual que los
+                // otros dos warps (#273), y ademas no dejaba pintar en el margen que anade:
+                // el trazo se guarda en fracciones de lo que se ve en pantalla, que es el
+                // lienzo ya expandido, y se aplicaba sobre el de antes de expandir.
+                //
+                // Desde aqui, todo lo que venga detras corre sobre el lienzo nuevo, que es
+                // justo lo que hace que pintar en el margen funcione sin tocar nada mas.
+                is Edit.Expand ->
+                    if (!e.edges.isEmpty()) {
+                        val r = ExpandMath.expand(pixels, w, h, e.edges, e.fillMode)
+                        val antesW = w
+                        val antesH = h
+                        pixels = r.first
+                        w = r.second
+                        h = r.third
+                        // El lienzo viejo queda dentro del nuevo, corrido por el margen de
+                        // la izquierda y el de arriba. Lo que mida en fracciones del lienzo
+                        // de antes (la cara, de momento) se remapea con esto.
+                        margenX += ((w - antesW) * e.edges.left /
+                            (e.edges.left + e.edges.right).coerceAtLeast(1e-6f)).toInt()
+                        margenY += ((h - antesH) * e.edges.top /
+                            (e.edges.top + e.edges.bottom).coerceAtLeast(1e-6f)).toInt()
+                        // El recorte son fracciones del lienzo, asi que al cambiar el lienzo
+                        // cambia la ventana: sin esto la vineta y el marco se siguen midiendo
+                        // contra el de antes y salen descentrados respecto al texto, que ya se
+                        // media contra el de despues.
+                        if (geometry != null) window = FrameWindow.of(geometry, w, h)
+                    }
+
+                // El texto y el marco no son del pase de marco: los pone TextCompositor
+                // despues, cuando el lienzo ya no va a cambiar mas.
                 else -> {}
             }
 
             if (before != null && density != null) MaskMath.blendInPlace(pixels, before, density)
         }
         flushColour()
+        return Triple(pixels, w, h)
     }
 }

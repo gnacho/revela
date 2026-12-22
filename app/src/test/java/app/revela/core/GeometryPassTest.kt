@@ -127,14 +127,14 @@ class GeometryPassTest {
     }
 
     @Test
-    fun `geometrypass aplica expand antes que perspective`() {
+    fun `el pase aplica expand antes que perspective si va antes en la pila`() {
         val w = 16; val h = 16
         val src = blocks(w, h)
         val edits = listOf<Edit>(
             Edit.Expand(edges = ExpandEdges(left = 0.25f), mirror = false),
             Edit.Perspective(corners = PerspectiveCorners(tlY = 0.1f))
         )
-        val (out, ow, oh) = GeometryPass.apply(src, w, h, edits)
+        val (out, ow, oh) = FramePipeline.apply(src, w, h, EditStack(edits), edits)
         assertEquals(20, ow)
         assertEquals(16, oh)
         assertEquals(out.size, ow * oh)
