@@ -1172,9 +1172,25 @@ object FrameMath {
         scale: Float = 1f,
         rotationDeg: Float = 0f,
         offsetX: Float = 0f,
-        offsetY: Float = 0f
+        offsetY: Float = 0f,
+        window: FrameWindow? = null
     ) {
         if (opacity <= 0f) return
+        // El marco de la 2a foto es el ENCUADRE, no el lienzo entero (#282).
+        //
+        // Es la misma regla que la vineta, el desenfoque, Retrolux, el marco y el texto: una
+        // capa con centro y tamano propios se mide contra el trozo que sobrevive al recorte,
+        // que es lo que ve quien mira la foto. Medida contra el lienzo, la 2a foto se
+        // centraba donde el recorte ya no estaba: con un recorte cuadrado a un lado de una
+        // foto de 1200x800, el circulo del centro de la 2a foto caia a 745 px en pantalla en
+        // vez de a 540, el centro de lo que se veia. Con un recorte mas cerrado se iba fuera
+        // del encuadre entero.
+        //
+        // Fuera de la ventana no se toca nada: eso se va a recortar de todas formas, y la
+        // previa solo dibuja la ventana.
+        val win = window ?: FrameWindow.whole(w, h)
+        val fw = win.width
+        val fh = win.height
         // Cuanto de la 2a foto entra en el marco, en pixeles suyos por pixel de marco.
         //
         // Con el MAYOR de los dos cocientes el marco pedia un rectangulo MAS GRANDE que la
@@ -1187,25 +1203,25 @@ object FrameMath {
         // Con el MENOR, el marco pide el recorte centrado mas grande que cabe en la 2a
         // foto y la llena entera, que es cubrir. Cuando las dos fotos tienen la misma
         // proporcion los dos cocientes son el mismo numero y no cambia nada.
-        val cover = minOf(ow.toFloat() / w, oh.toFloat() / h)
-        val covX = (ow - w * cover) / 2f
-        val covY = (oh - h * cover) / 2f
+        val cover = minOf(ow.toFloat() / fw, oh.toFloat() / fh)
+        val covX = (ow - fw * cover) / 2f
+        val covY = (oh - fh * cover) / 2f
         val rad = Math.toRadians(-rotationDeg.toDouble()).toFloat()
         val cos = kotlin.math.cos(rad)
         val sin = kotlin.math.sin(rad)
         val invScale = 1f / scale.coerceIn(0.1f, 5f)
-        var i = 0
-        for (y in 0 until h) {
-            val v = (y + 0.5f) / h - 0.5f
-            for (x in 0 until w) {
-                val u = (x + 0.5f) / w - 0.5f
+        for (y in win.top until win.bottom) {
+            val v = (y - win.top + 0.5f) / fh - 0.5f
+            var i = y * w + win.left
+            for (x in win.left until win.right) {
+                val u = (x - win.left + 0.5f) / fw - 0.5f
                 // transformacion inversa del punto destino
                 val tx = (u - offsetX) * invScale
                 val ty = (v - offsetY) * invScale
                 val rx = tx * cos - ty * sin
                 val ry = tx * sin + ty * cos
-                val oxF = (rx + 0.5f) * w * cover + covX
-                val oyF = (ry + 0.5f) * h * cover + covY
+                val oxF = (rx + 0.5f) * fw * cover + covX
+                val oyF = (ry + 0.5f) * fh * cover + covY
                 // Donde la capa no llega, la foto de abajo se queda como esta (#283).
                 //
                 // Los tres mandos del panel la sacan del marco a proposito: la escala baja
