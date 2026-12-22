@@ -81,15 +81,22 @@ data class EditorShape(val wide: Boolean, val sideColumnW: Dp)
 /**
  * Mide la ventana y decide la forma. Se mira el contenedor y no la Configuration porque es
  * lo que de verdad ocupa la app cuando va en multiventana o en una ventana de escritorio.
+ *
+ * [photoAspect] es la forma de la foto abierta (ancho / alto del encuadre que se dibuja), o
+ * null si todavia no hay ninguna. Entra en la decision porque la foto va CONTENIDA en su
+ * caja: con la misma ventana, a una foto vertical le viene bien la columna y a una apaisada
+ * puede venirle mejor la pila de siempre (#241).
  */
 @Composable
-fun editorShape(): EditorShape {
+fun editorShape(photoAspect: Float?): EditorShape {
     val size = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
     val widthDp = with(density) { size.width.toDp() }.value.toInt()
     val heightDp = with(density) { size.height.toDp() }.value.toInt()
+    val aspect = photoAspect?.takeIf { it > 0f && it.isFinite() }
+        ?: app.revela.core.WideLayout.DEFAULT_ASPECT
     return EditorShape(
-        wide = app.revela.core.WideLayout.isWide(widthDp, heightDp),
+        wide = app.revela.core.WideLayout.isWide(widthDp, heightDp, aspect),
         sideColumnW = app.revela.core.WideLayout.sideColumnWidthDp(widthDp).dp
     )
 }

@@ -1636,7 +1636,20 @@ fun EditorScreen(
         // Ventana ancha (tableta, plegable abierto, ventana de escritorio): la franja de
         // abajo se va a una columna lateral y la foto se queda con el resto del alto
         // (#225). Todo lo que cambia de sitio esta marcado con "wide" mas abajo.
-        val (wide, sideColumnW) = editorShape()
+        // La forma de la foto entra en la decision (#241): la foto va contenida en su caja,
+        // asi que quitarle ancho (columna) o alto (franja) no le cuesta lo mismo segun como
+        // sea de alta. Se mide lo que se DIBUJA: la previa trae los cuartos de vuelta
+        // horneados y el recorte sale de la geometria confirmada, que no cambia mientras se
+        // arrastra dentro de Crop (ahi se ensena la foto entera con el marco encima), asi
+        // que la pantalla no se reorganiza a mitad de gesto.
+        val (wide, sideColumnW) = editorShape(
+            app.revela.core.WideLayout.drawnAspect(
+                preview?.width ?: base?.width ?: 0,
+                preview?.height ?: base?.height ?: 0,
+                geometry.cropWidthNorm,
+                geometry.cropHeightNorm
+            )
+        )
         // Geometria real medida en runtime, en coordenadas del Box padre (el de
         // weight(1f)) que contiene la caja de la foto y el cajon de Herramientas.
         var editorBoxBottomWinPx by remember { mutableFloatStateOf(Float.NaN) }
