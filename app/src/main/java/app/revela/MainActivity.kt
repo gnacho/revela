@@ -2069,10 +2069,19 @@ fun EditorScreen(
                         EditorTool.SELECTIVE -> {
                             val ptsNow = stack.selectivePoints()
                             val ptsNowRef = rememberUpdatedState(ptsNow)
+                            // 🔥 Ni `activePoint` ni `selParam` pueden ser CLAVE del
+                            // `pointerInput` del arrastre: el propio gesto cambia
+                            // `activePoint` en su `onDragStart`, y cambiar una clave
+                            // RECREA el detector, o sea cancela el gesto que lo ha
+                            // cambiado. Por eso el primer arrastre sobre una marca que no
+                            // estaba seleccionada no movia nada y el segundo si (#262).
+                            // Se leen por referencia, que siempre trae el valor de ahora.
+                            val activePointRef = rememberUpdatedState(activePoint)
+                            val selParamRef = rememberUpdatedState(selParam)
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
-                                    .pointerInput(g, ptsNow.size, activePoint) {
+                                    .pointerInput(g, ptsNow.size) {
                                         detectTapGestures(
                                             onTap = { pos ->
                                                 val (fx, fy) = app.revela.core.ViewportMath.normalized(
@@ -2117,7 +2126,7 @@ fun EditorScreen(
                                             }
                                         )
                                     }
-                                    .pointerInput(selParam, activePoint) {
+                                    .pointerInput(g, photoBoxW, photoBoxH) {
                                         val span = 2f
                                         var start = 0f
                                         var moveMode = false
@@ -2137,9 +2146,17 @@ fun EditorScreen(
                                                 moveMode = near >= 0
                                                 if (moveMode) {
                                                     activePoint = near
-                                                } else if (activePoint in pts.indices) {
-                                                    val p = pts[activePoint]
-                                                    start = when (selParam) {
+                                                    // Se parte de la marca tocada AHORA.
+                                                    // Sin esto, `onDrag` se encontraba un
+                                                    // `workingPoint` nulo y se salia en el
+                                                    // primer fotograma: el gesto no movia
+                                                    // nada (#262). Y si algun dia no fuera
+                                                    // nulo, la marca saltaria a la posicion
+                                                    // de otro gesto.
+                                                    workingPoint = pts[near]
+                                                } else if (activePointRef.value in pts.indices) {
+                                                    val p = pts[activePointRef.value]
+                                                    start = when (selParamRef.value) {
                                                         SelParam.BRIGHTNESS -> p.brightness
                                                         SelParam.CONTRAST -> p.contrast
                                                         SelParam.SATURATION -> p.saturation
@@ -2152,18 +2169,17 @@ fun EditorScreen(
                                                 change.consume()
                                                 if (moveMode) {
                                                     val p = workingPoint ?: return@detectDragGestures
-                                                    workingPoint = p.copy(
-                                                        x = (p.x + amount.x / photoBoxW * g.cropWidthNorm)
-                                                            .coerceIn(0f, 1f),
-                                                        y = (p.y + amount.y / photoBoxH * g.cropHeightNorm)
-                                                            .coerceIn(0f, 1f)
+                                                    workingPoint = app.revela.core.SelectiveDrag.moved(
+                                                        p, amount.x, amount.y,
+                                                        photoBoxW, photoBoxH,
+                                                        g.cropWidthNorm, g.cropHeightNorm
                                                     )
-                                                } else if (activePoint in stack.selectivePoints().indices) {
+                                                } else if (activePointRef.value in stack.selectivePoints().indices) {
                                                     if (dragValue.isNaN()) dragValue = start
                                                     dragValue = (dragValue + amount.x / viewportWpx * span)
                                                         .coerceIn(-1f, 1f)
-                                                    val p = stack.selectivePoints()[activePoint]
-                                                    workingPoint = when (selParam) {
+                                                    val p = stack.selectivePoints()[activePointRef.value]
+                                                    workingPoint = when (selParamRef.value) {
                                                         SelParam.BRIGHTNESS -> p.copy(brightness = dragValue)
                                                         SelParam.CONTRAST -> p.copy(contrast = dragValue)
                                                         SelParam.SATURATION -> p.copy(saturation = dragValue)
@@ -2173,8 +2189,8 @@ fun EditorScreen(
                                             },
                                             onDragEnd = {
                                                 val wp = workingPoint
-                                                if (wp != null && activePoint >= 0) {
-                                                    stack.updateSelectivePoint(activePoint, wp)
+                                                if (wp != null && activePointRef.value >= 0) {
+                                                    stack.updateSelectivePoint(activePointRef.value, wp)
                                                     stackVersion++
                                                     persistSession()
                                                 }
