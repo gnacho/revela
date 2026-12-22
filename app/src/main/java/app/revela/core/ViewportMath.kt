@@ -44,6 +44,46 @@ object ViewportMath {
     fun fitShift(visibleH: Float, scale: Float): Float = (visibleH - visibleH * scale) / 2f
 
     /**
+     * Herramientas que trabajan sobre el LIENZO entero y por tanto tienen que ensenarlo
+     * entero, con el recorte suspendido mientras estan abiertas (#294).
+     *
+     * Las tres ponen tiradores contra el borde del lienzo: el recuadro del recorte, las
+     * cuatro esquinas de la perspectiva y los cuatro lados del ensanchado. Si el visor
+     * ensena solo el encuadre, esos tiradores caen fuera de la pantalla - medido: con un
+     * recorte a un cuadrante, de los cuatro de Perspectiva solo quedaba visible uno - y
+     * encima el recorte no se puede volver a abrir, porque lo que ya corto no se ve.
+     *
+     * Los rellenos de Perspectiva (`Edge fill`, `White`, `Black`) solo significan algo si
+     * lo que rellenan esta en pantalla, y a Expand se le va el sentido entero si no se ve
+     * crecer el lienzo.
+     */
+    fun showsWholeCanvas(toolId: String?): Boolean =
+        toolId == Tool.CROP || toolId == Tool.PERSPECTIVE || toolId == Tool.EXPAND
+
+    /**
+     * Forma del visor: la del lienzo cuando se ensena entero, y la del recorte cuando lo
+     * que se ve es el encuadre.
+     */
+    fun viewportAspect(
+        frameAspect: Float,
+        cropWidthNorm: Float,
+        cropHeightNorm: Float,
+        wholeCanvas: Boolean
+    ): Float =
+        if (wholeCanvas || cropHeightNorm <= 0f) frameAspect
+        else frameAspect * cropWidthNorm / cropHeightNorm
+
+    /**
+     * Lado de la caja del LIENZO dentro de un visor de lado [boxSide].
+     *
+     * Ensenando el encuadre la caja desborda - el visor es el recorte, asi que el lienzo
+     * entero es `1/cropSizeNorm` veces mas grande - y `clipToBounds` se queda con el trozo
+     * que toca. Ensenando el lienzo entero no desborda nada: caja y visor son lo mismo.
+     */
+    fun frameSide(boxSide: Float, cropSizeNorm: Float, wholeCanvas: Boolean): Float =
+        if (wholeCanvas || cropSizeNorm <= 0f) boxSide else boxSide / cropSizeNorm
+
+    /**
      * Desplazamiento de la caja del encuadre dentro del visor para que se vea el trozo
      * recortado y no otro (#129).
      *
@@ -55,9 +95,17 @@ object ViewportMath {
      * Antes se sumaba `-cropStart * frameSide` sobre ese centrado, que es la cuenta de
      * colocar la caja pegada al borde, no centrada: con un 1:1 de una foto 4:3 el editor
      * ensenaba la imagen 375 px (el 12,5%) a la derecha de lo que acababa en el fichero.
+     *
+     * Ensenando el lienzo entero ([wholeCanvas]) no hay nada que desplazar: la caja mide lo
+     * que el visor y el recorte es solo un recuadro dibujado encima (#294).
      */
-    fun cropOffset(frameSide: Float, cropStart: Float, cropSizeNorm: Float): Float =
-        frameSide * ((1f - cropSizeNorm) / 2f - cropStart)
+    fun cropOffset(
+        frameSide: Float,
+        cropStart: Float,
+        cropSizeNorm: Float,
+        wholeCanvas: Boolean = false
+    ): Float =
+        if (wholeCanvas) 0f else frameSide * ((1f - cropSizeNorm) / 2f - cropStart)
 
     /**
      * Toque sobre la caja de la foto -> coordenada normalizada de la IMAGEN completa.
@@ -81,6 +129,38 @@ object ViewportMath {
         val fy = if (boxH > 0f) cropTop + y / boxH * cropHeightNorm else cropTop
         return Pair(fx.coerceIn(0f, 1f), fy.coerceIn(0f, 1f))
     }
+
+    /**
+     * Punto del LIENZO -> pixel de la caja de la foto, para los tiradores que se dibujan
+     * sobre ella (esquinas de Perspectiva, lados de Expandir).
+     *
+     * Con [wholeCanvas] la caja ES el lienzo y no hay nada que descontar. Sin el, la caja
+     * ensena solo el encuadre y hay que restar el recorte, que es lo que hacen los overlays
+     * de las herramientas que se ven recortadas (marca selectiva, centro de la vineta).
+     *
+     * Lo segundo no vale para tiradores pegados al borde del lienzo: por definicion el
+     * lienzo es mas grande que el encuadre, asi que con cualquier recorte al menos tres de
+     * las cuatro esquinas se van de la pantalla (#294).
+     */
+    fun canvasPoint(
+        nx: Float,
+        ny: Float,
+        boxW: Float,
+        boxH: Float,
+        cropLeft: Float,
+        cropTop: Float,
+        cropWidthNorm: Float,
+        cropHeightNorm: Float,
+        wholeCanvas: Boolean
+    ): Pair<Float, Float> =
+        if (wholeCanvas) {
+            Pair(nx * boxW, ny * boxH)
+        } else {
+            Pair(
+                (nx - cropLeft) / cropWidthNorm * boxW,
+                (ny - cropTop) / cropHeightNorm * boxH
+            )
+        }
 
     /** Cuartos de vuelta que el bitmap que hay en pantalla todavia no lleva horneados. */
     fun pendingTurns(wanted: Int, baked: Int): Int = (((wanted - baked) % 4) + 4) % 4
