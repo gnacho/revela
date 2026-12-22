@@ -29,16 +29,21 @@ object PointTurn {
      * volver no deja los puntos corridos. Hay un test que lo mide en un lienzo de 100.000
      * px de ancho, que es mas de lo que cualquier foto trae.
      */
-    fun fraction(x: Float, y: Float, quarterTurns: Int): Pair<Float, Float> =
-        when (((quarterTurns % 4) + 4) % 4) {
+    fun fraction(x: Float, y: Float, quarterTurns: Int, mirror: Boolean = false): Pair<Float, Float> {
+        val (gx, gy) = when (((quarterTurns % 4) + 4) % 4) {
             1 -> (1f - y) to x
             2 -> (1f - x) to (1f - y)
             3 -> y to (1f - x)
             else -> x to y
         }
+        // El espejo DESPUES del giro, que es el orden que hornea el render y el que usa
+        // [ExifOrientation]: asi su eje es el vertical del lienzo que se ve y no cambia con
+        // los cuartos de vuelta (#302).
+        return if (mirror) (1f - gx) to gy else gx to gy
+    }
 
-    fun point(p: ControlPoint, quarterTurns: Int): ControlPoint {
-        val (x, y) = fraction(p.x, p.y, quarterTurns)
+    fun point(p: ControlPoint, quarterTurns: Int, mirror: Boolean = false): ControlPoint {
+        val (x, y) = fraction(p.x, p.y, quarterTurns, mirror)
         return p.copy(x = x, y = y)
     }
 
@@ -46,21 +51,21 @@ object PointTurn {
      * Un trazo girado. El radio no se toca: va en fracciones del lado CORTO, y girar no
      * cambia cual es el lado corto.
      */
-    fun stroke(s: HealStroke, quarterTurns: Int): HealStroke {
-        if (((quarterTurns % 4) + 4) % 4 == 0) return s
+    fun stroke(s: HealStroke, quarterTurns: Int, mirror: Boolean = false): HealStroke {
+        if (((quarterTurns % 4) + 4) % 4 == 0 && !mirror) return s
         val xs = ArrayList<Float>(s.xs.size)
         val ys = ArrayList<Float>(s.ys.size)
         for (i in s.xs.indices) {
-            val (x, y) = fraction(s.xs[i], s.ys.getOrElse(i) { 0f }, quarterTurns)
+            val (x, y) = fraction(s.xs[i], s.ys.getOrElse(i) { 0f }, quarterTurns, mirror)
             xs.add(x)
             ys.add(y)
         }
         return s.copy(xs = xs, ys = ys)
     }
 
-    fun mask(m: LayerMask, quarterTurns: Int): LayerMask {
-        if (((quarterTurns % 4) + 4) % 4 == 0) return m
-        return m.copy(strokes = m.strokes.map { stroke(it, quarterTurns) })
+    fun mask(m: LayerMask, quarterTurns: Int, mirror: Boolean = false): LayerMask {
+        if (((quarterTurns % 4) + 4) % 4 == 0 && !mirror) return m
+        return m.copy(strokes = m.strokes.map { stroke(it, quarterTurns, mirror) })
     }
 
     /**
@@ -76,33 +81,33 @@ object PointTurn {
      * - La orientacion del texto, por lo mismo: aqui se mueve donde estaba puesto, y si
      *   ademas debe quedar tumbado en pantalla es otra pregunta.
      */
-    fun edit(e: Edit, quarterTurns: Int): Edit {
-        if (((quarterTurns % 4) + 4) % 4 == 0) return e
+    fun edit(e: Edit, quarterTurns: Int, mirror: Boolean = false): Edit {
+        if (((quarterTurns % 4) + 4) % 4 == 0 && !mirror) return e
         return when (e) {
-            is Edit.Selective -> e.copy(points = e.points.map { point(it, quarterTurns) })
+            is Edit.Selective -> e.copy(points = e.points.map { point(it, quarterTurns, mirror) })
             is Edit.Vignette -> {
-                val (x, y) = fraction(e.centerX, e.centerY, quarterTurns)
+                val (x, y) = fraction(e.centerX, e.centerY, quarterTurns, mirror)
                 e.copy(centerX = x, centerY = y)
             }
             is Edit.Vintage -> {
-                val (x, y) = fraction(e.centerX, e.centerY, quarterTurns)
+                val (x, y) = fraction(e.centerX, e.centerY, quarterTurns, mirror)
                 e.copy(centerX = x, centerY = y)
             }
             is Edit.LensBlur -> {
-                val (x, y) = fraction(e.centerX, e.centerY, quarterTurns)
+                val (x, y) = fraction(e.centerX, e.centerY, quarterTurns, mirror)
                 e.copy(centerX = x, centerY = y)
             }
-            is Edit.Heal -> e.copy(strokes = e.strokes.map { stroke(it, quarterTurns) })
-            is Edit.Brush -> e.copy(strokes = e.strokes.map { stroke(it, quarterTurns) })
+            is Edit.Heal -> e.copy(strokes = e.strokes.map { stroke(it, quarterTurns, mirror) })
+            is Edit.Brush -> e.copy(strokes = e.strokes.map { stroke(it, quarterTurns, mirror) })
             is Edit.HeadPose -> e.copy(
-                leftEye = e.leftEye?.let { point(it, quarterTurns) },
-                rightEye = e.rightEye?.let { point(it, quarterTurns) },
-                mouth = e.mouth?.let { point(it, quarterTurns) }
+                leftEye = e.leftEye?.let { point(it, quarterTurns, mirror) },
+                rightEye = e.rightEye?.let { point(it, quarterTurns, mirror) },
+                mouth = e.mouth?.let { point(it, quarterTurns, mirror) }
             )
             // El texto que nadie ha arrastrado se coloca por su gravedad, y la gravedad no
             // es un punto: sigue valiendo despues de girar.
             is Edit.TextOverlay -> if (!e.placed) e else {
-                val (x, y) = fraction(e.posX, e.posY, quarterTurns)
+                val (x, y) = fraction(e.posX, e.posY, quarterTurns, mirror)
                 e.copy(posX = x, posY = y)
             }
             else -> e

@@ -118,6 +118,9 @@ object ThumbRender {
             w = r.second
             h = r.third
         }
+        // El espejo va aqui, FUERA del if: una foto sin girar tambien se voltea, y el orden
+        // es el mismo que en la previa y en la exportacion (giro, espejo, enderezado) (#302).
+        if (geometry.mirrorX) FrameMath.mirrorHorizontalInPlace(px, w, h)
         // El enderezado se hornea aqui, con el recorte al rectangulo inscrito, igual que en
         // la previa y en la exportacion (#139, #140, #202). Sin esto una foto enderezada 45
         // grados salia recta en la miniatura, y ademas la vineta, el marco y el texto corrian
@@ -153,7 +156,7 @@ object ThumbRender {
             face = prep.face,
             // La cara se busca sobre la miniatura SIN girar, unas lineas antes del giro
             // (#176) y del enderezado (#179).
-            quarterTurns = prep.turns,
+            quarterTurns = prep.turns, mirror = geometry.mirrorX,
             straightenDeg = geometry.straightenDeg,
             geometry = geometry
         )

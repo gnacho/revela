@@ -26,7 +26,9 @@ object FaceChoice {
         val giro = ((g.quarterTurns % 4) + 4) % 4
         val lienzoW = if (giro % 2 == 0) baseW else baseH
         val lienzoH = if (giro % 2 == 0) baseH else baseW
-        return face.turned(giro, baseW, baseH).straightened(g.straightenDeg, lienzoW, lienzoH)
+        return face.turned(giro, baseW, baseH)
+            .let { if (g.mirrorX) it.mirrored() else it }
+            .straightened(g.straightenDeg, lienzoW, lienzoH)
     }
 
     /**

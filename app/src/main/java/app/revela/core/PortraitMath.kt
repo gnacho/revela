@@ -295,6 +295,24 @@ object PortraitMath {
         }
 
         /**
+         * La misma cara en el lienzo volteado (#302).
+         *
+         * Hermana de [turned] y por el mismo motivo: el espejo se hornea antes de pintar, asi
+         * que al pase le llega un lienzo volteado y una cara que todavia habla del de antes.
+         * Sin esto, el alisado y el foco se quedaban al otro lado de la foto.
+         *
+         * Ni el radio ni la separacion de ojos cambian: reflejar no cambia ningun lado. Y
+         * [tiltDeg] cambia de signo, porque una cabeza inclinada vista en un espejo se
+         * inclina al otro lado.
+         */
+        fun mirrored(): Face {
+            // El apano de cuando no hay cara no se refleja: dice "el centro del encuadre", y
+            // el centro sigue siendo el centro despues de voltear.
+            if (!found) return this
+            return copy(x = 1f - x, tiltDeg = -tiltDeg)
+        }
+
+        /**
          * La misma cara despues de enderezar el lienzo [straightenDeg] grados (#179).
          *
          * Hermana de [turned], y por el mismo motivo: los renderizadores hornean el

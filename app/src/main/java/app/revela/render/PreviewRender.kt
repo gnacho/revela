@@ -200,6 +200,13 @@ object PreviewRender {
         val (upright, upW, upH) = FrameMath.rotateQuarter(
             base.pixels, base.width, base.height, quarterTurns
         )
+        // El espejo, DESPUES del giro y ANTES del enderezado, que es el orden que fija
+        // GeometryModel.mirrorX y el que ya usaba ExifOrientation para la orientacion del
+        // fichero. Aqui, no en el Composable: si se dejara al `scaleX` de la vista, los pases
+        // con forma o centro propios (vineta, marco, texto, mascaras) correrian sobre un
+        // lienzo distinto del que acaba en el fichero, que es justo lo que #139 arreglo para
+        // el enderezado (#302).
+        if (geometry.mirrorX) FrameMath.mirrorHorizontalInPlace(upright, upW, upH)
         // El enderezado se hornea AQUI, antes de los pases, igual que en la exportacion
         // (#139, #140). Antes la previa no lo horneaba y dejaba el giro al `rotationZ` del
         // Composable, asi que los pases con forma o centro propios (marco, texto, mascaras,
@@ -227,7 +234,8 @@ object PreviewRender {
             // El giro ya esta horneado unas lineas mas arriba y las caras hablan del lienzo
             // de antes, asi que el pase necesita saber cuanto se ha girado (#176) y cuanto se
             // ha enderezado (#179), en ese mismo orden, que es el que se hornea aqui.
-            quarterTurns = quarterTurns, straightenDeg = geometry.straightenDeg,
+            quarterTurns = quarterTurns, mirror = geometry.mirrorX,
+            straightenDeg = geometry.straightenDeg,
             geometry = geometry
         )
         val bmp = mutableBitmap(gFrame, gW, gH)

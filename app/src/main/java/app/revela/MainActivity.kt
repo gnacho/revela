@@ -62,6 +62,7 @@ import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.RotateLeft
 import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.MoreVert
@@ -807,7 +808,8 @@ fun EditorScreen(
     fun sembrarCara(face: app.revela.core.PortraitMath.Face) {
         val b = base ?: return
         val p = app.revela.core.HeadPoseSeed.fromFaceOnCanvas(
-            face, b.width, b.height, geometry.quarterTurns, geometry.straightenDeg
+            face, b.width, b.height, geometry.quarterTurns, geometry.straightenDeg,
+            geometry.mirrorX
         ) ?: return
         hpLeft = p.leftEye
         hpRight = p.rightEye
@@ -1110,7 +1112,8 @@ fun EditorScreen(
      */
     fun loQueSeVe(b: app.revela.render.BaseImage): Pair<app.revela.core.FrameWindow, app.revela.core.SourcePoint.Mapper>? {
         val m = app.revela.core.SourcePoint.mapper(
-            geometry.quarterTurns, geometry.straightenDeg, stack.edits, b.width, b.height
+            geometry.quarterTurns, geometry.straightenDeg, stack.edits, b.width, b.height,
+            geometry.mirrorX
         ) ?: return null
         return Pair(app.revela.core.FrameWindow.of(geometry, m.canvasW, m.canvasH), m)
     }
@@ -1243,6 +1246,24 @@ fun EditorScreen(
         // aparte de la geometria, asi que el giro de la pila no lo alcanza. Dejandolo
         // quieto, el recorte a medio elegir deja de senalar el mismo trozo de foto (#296).
         workingGeometry = workingGeometry?.turned(quarters)
+        geometryState.value = stack.geometry
+        viewScale = 1f
+        viewOffset = Offset.Zero
+        stackVersion++
+        persistSession()
+    }
+
+    /**
+     * Voltea la foto (#302).
+     *
+     * Hermano de [rotateBy] y con los mismos cuidados: los puntos colocados y el recorte se
+     * reflejan dentro de [EditStack.mirror], en un solo paso de deshacer, y el recuadro que
+     * se este arrastrando en Recortar se refleja aparte porque es una copia de la geometria
+     * que la pila no alcanza (#296).
+     */
+    fun mirrorPhoto() {
+        stack.mirror()
+        workingGeometry = workingGeometry?.mirrored()
         geometryState.value = stack.geometry
         viewScale = 1f
         viewOffset = Offset.Zero
@@ -2863,7 +2884,7 @@ fun EditorScreen(
                                                 // hay que desandar los tres (#285).
                                                 val src = app.revela.core.SourcePoint.of(
                                                     fx, fy, g.quarterTurns, g.straightenDeg,
-                                                    stack.edits, b.width, b.height
+                                                    stack.edits, b.width, b.height, g.mirrorX
                                                 )
                                                 if (src == null) {
                                                     wbProblem =
@@ -3921,11 +3942,17 @@ fun EditorScreen(
                                                 Spacer(Modifier.width(6.dp))
                                                 Text(stringResource(R.string.rotate_90_left), color = Ui.text)
                                             }
-                                            Spacer(Modifier.width(16.dp))
+                                            Spacer(Modifier.width(12.dp))
                                             OutlinedButton(onClick = { rotateBy(1) }) {
                                                 Icon(Icons.Filled.RotateRight, contentDescription = null, tint = Ui.icon)
                                                 Spacer(Modifier.width(6.dp))
                                                 Text(stringResource(R.string.rotate_90_right), color = Ui.text)
+                                            }
+                                            Spacer(Modifier.width(12.dp))
+                                            OutlinedButton(onClick = { mirrorPhoto() }) {
+                                                Icon(Icons.Filled.Flip, contentDescription = null, tint = Ui.icon)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(stringResource(R.string.mirror), color = Ui.text)
                                             }
                                         }
                                         Text(

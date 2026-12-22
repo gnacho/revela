@@ -17,7 +17,13 @@ data class GeometryModel(
     val cropLeft: Float = 0f,
     val cropTop: Float = 0f,
     val cropRight: Float = 1f,
-    val cropBottom: Float = 1f
+    val cropBottom: Float = 1f,
+    /**
+     * Espejo horizontal, aplicado DESPUES de los cuartos de vuelta y ANTES del enderezado,
+     * que es el mismo orden que ya usa [ExifOrientation] para la orientacion del fichero
+     * (#302). Por defecto false: una sesion guardada antes se lee igual que siempre.
+     */
+    val mirrorX: Boolean = false
 ) {
     val totalRotationDeg: Float
         get() = ((quarterTurns % 4) * 90f + straightenDeg)
@@ -55,6 +61,30 @@ data class GeometryModel(
             cropBottom = max(y1, y2)
         )
     }
+
+    /**
+     * Voltea la foto, recorte y enderezado incluidos (#302).
+     *
+     * Lo que el usuario espera al pulsar el espejo es que lo QUE SE VE se vuelque de lado a
+     * lado, nada mas: el encuadre que habia elegido sigue encuadrando lo mismo y el horizonte
+     * que habia enderezado sigue derecho. Eso obliga a tres cosas a la vez, no solo al flag:
+     *
+     * - el recorte se refleja en x, porque sus cuatro numeros son fracciones del lienzo que
+     *   se ve y el espejo cambia cual de los dos bordes es el izquierdo;
+     * - el enderezado cambia de signo, porque una inclinacion vista en un espejo se inclina
+     *   al otro lado: sin esto, voltear una foto enderezada 5 grados la dejaba torcida 10;
+     * - los puntos colocados se reflejan donde esten, que de eso se encarga
+     *   [PointTurn.edit] con `mirror = true`, igual que [turned] se apoya en el para girarlos.
+     *
+     * El espejo va DESPUES del giro a proposito: asi su eje es siempre el vertical del lienzo
+     * que se ve, y no depende de cuantos cuartos lleve la foto.
+     */
+    fun mirrored(): GeometryModel = copy(
+        mirrorX = !mirrorX,
+        straightenDeg = -straightenDeg,
+        cropLeft = 1f - cropRight,
+        cropRight = 1f - cropLeft
+    )
 }
 
 object GeometryMath {

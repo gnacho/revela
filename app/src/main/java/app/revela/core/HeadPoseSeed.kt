@@ -67,12 +67,17 @@ object HeadPoseSeed {
         baseW: Int,
         baseH: Int,
         quarterTurns: Int,
-        straightenDeg: Float = 0f
+        straightenDeg: Float = 0f,
+        // El espejo, horneado DESPUES del giro y ANTES del enderezado, que es el orden que
+        // fija GeometryModel.mirrorX (#302). False = el lienzo no se ha volteado.
+        mirror: Boolean = false
     ): Points? {
         val giro = ((quarterTurns % 4) + 4) % 4
         val lienzoW = if (giro % 2 == 0) baseW else baseH
         val lienzoH = if (giro % 2 == 0) baseH else baseW
-        val cara = face.turned(giro, baseW, baseH).straightened(straightenDeg, lienzoW, lienzoH)
+        val cara = face.turned(giro, baseW, baseH)
+            .let { if (mirror) it.mirrored() else it }
+            .straightened(straightenDeg, lienzoW, lienzoH)
         return fromFace(cara, lienzoW, lienzoH)
     }
 

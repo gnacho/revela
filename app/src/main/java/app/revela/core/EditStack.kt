@@ -685,6 +685,21 @@ class EditStack(
     }
 
     /**
+     * Voltea la foto con todo lo que lleva puesto (#302).
+     *
+     * Mismo trato que [turnPoints], que es su hermano: el espejo no es una edicion mas de la
+     * pila sino un CAMBIO DEL SISTEMA DE COORDENADAS, asi que los puntos y las mascaras se
+     * reflejan donde esten y el encuadre lo hace en [GeometryModel.mirrored]. Y como el giro,
+     * se apila para que el boton se pueda deshacer.
+     */
+    fun mirror() {
+        pushUndo()
+        current = current.map { PointTurn.edit(it, 0, mirror = true) }
+        currentMasks = currentMasks.mapValues { (_, m) -> PointTurn.mask(m, 0, mirror = true) }
+        geometry = geometry.mirrored()
+    }
+
+    /**
      * Encuadre nuevo, con su paso de deshacer. Devuelve false si no cambia nada, para no
      * gastar un paso en cerrar el recorte sin haberlo tocado.
      */
