@@ -109,7 +109,7 @@
     <string name="tune_gesture_hint">Drag vertically to choose a parameter - horizontally to adjust</string>
 
     <!-- Selective -->
-    <string name="selective_hint">Tap to add a point (max 8) - drag the point to move it - long press to delete - swipe horizontally to adjust</string>
+    <string name="selective_hint">Tap to add a point (max 8) - drag the point to move it - pinch to set how far it reaches - long press to delete - swipe horizontally to adjust</string>
 
     <!-- Vignette / heal / brush percentages -->
     <string name="brush_size_percent">Brush: %1$d%%</string>
