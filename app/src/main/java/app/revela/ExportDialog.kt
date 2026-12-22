@@ -3,6 +3,8 @@ package app.revela
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Button
@@ -17,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,7 +49,17 @@ fun ExportDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.export_image)) },
         text = {
-            Column {
+            // El cuerpo va con scroll porque el dialogo no se encoge: en una ventana
+            // baja se quedaba cortado sin aviso y sin gesto para llegar abajo. Medido
+            // en pantalla partida (411x457 dp): "Share after export" salia partida por
+            // la mitad de las letras y la linea de donde se guarda no salia. En
+            // apaisado (914x411 dp) desaparecia ademas el tope "1080 px" entero, que
+            // es una opcion, no un adorno (#251). Los botones quedan FUERA de esta
+            // columna, en sus propias ranuras, asi que siguen a la vista a cualquier
+            // alto.
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = !png, onClick = { png = false }, label = { Text(stringResource(R.string.format_jpeg)) })
                     FilterChip(selected = png, onClick = { png = true }, label = { Text(stringResource(R.string.format_png)) })
