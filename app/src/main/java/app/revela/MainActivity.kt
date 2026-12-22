@@ -743,6 +743,9 @@ fun EditorScreen(
     // detector cuesta y, sobre todo, puede dar un resultado distinto sobre la vista previa
     // y sobre la foto entera, con lo que lo exportado tendria el foco en otro sitio.
     var detectedFace by remember { mutableStateOf<PortraitMath.Face?>(null) }
+    // TODAS las caras que encontro el detector. La busqueda se hace una vez por foto, pero
+    // cual de ellas es LA cara depende del encuadre y cambia con cada recorte (#300).
+    var detectedFaces by remember { mutableStateOf<List<PortraitMath.Face>?>(null) }
 
     // Perspectiva / Expandir / Pincel / Pose: estado de trabajo
     var perspMode by remember { mutableStateOf("free") }
@@ -1519,19 +1522,20 @@ fun EditorScreen(
             // Un look con capa de Retrato tambien la necesita, y ahi no hay herramienta
             // abierta: la regla vive en el nucleo para poder fijarla con un test (#172).
             app.revela.core.LookExpansion.needsFace(effectiveEdits())
-        if (!quiereCara || base == null || detectedFace != null) {
+        if (!quiereCara || base == null || detectedFaces != null) {
             return@LaunchedEffect
         }
         val b = base ?: return@LaunchedEffect
-        val found = withContext(Dispatchers.Default) {
+        val todas = withContext(Dispatchers.Default) {
             val bmp = b.toBitmap()
             try {
-                FaceFinder.find(bmp)
+                FaceFinder.findAll(bmp)
             } finally {
                 bmp.recycle()
             }
         }
-        detectedFace = found
+        detectedFaces = todas
+        val found = app.revela.core.FaceChoice.best(todas, b.width, b.height, geometry)
         // Si el usuario ya habia tocado un deslizador antes de que terminase la busqueda,
         // ese edit lleva la cara de apano: se le mete la de verdad en cuanto se sabe.
         (workingEdit as? Edit.Portrait)?.let { if (!it.faceFound) workingEdit = it.withFace(found) }
@@ -1591,6 +1595,17 @@ fun EditorScreen(
         val mezcla = overlayImage
         launch(Dispatchers.Default) {
             lookThumbs = app.revela.render.ThumbRender.looks(b, stack, edits, mezcla, g)
+        }
+    }
+
+    // La cara elegida depende del encuadre: recortar a una persona de un grupo tiene que
+    // cambiarla, y para eso no hace falta volver a buscar, solo volver a elegir (#300).
+    LaunchedEffect(detectedFaces, geometry, base) {
+        val todas = detectedFaces ?: return@LaunchedEffect
+        val b = base ?: return@LaunchedEffect
+        val elegida = app.revela.core.FaceChoice.best(todas, b.width, b.height, geometry)
+        if (elegida != detectedFace) {
+            detectedFace = elegida
         }
     }
 
@@ -5567,14 +5582,19 @@ fun EditorScreen(
                     val caraExport = detectedFace ?: base?.takeIf {
                         app.revela.core.LookExpansion.needsFace(stack.edits)
                     }?.let { b ->
-                        withContext(Dispatchers.Default) {
+                        val todas = withContext(Dispatchers.Default) {
                             val bmp = b.toBitmap()
                             try {
-                                FaceFinder.find(bmp)
+                                FaceFinder.findAll(bmp)
                             } finally {
                                 bmp.recycle()
                             }
-                        }.also { detectedFace = it }
+                        }
+                        detectedFaces = todas
+                        // La misma eleccion que habria hecho la pantalla, para que el
+                        // fichero lleve el alisado sobre la misma cara (#300).
+                        app.revela.core.FaceChoice.best(todas, b.width, b.height, geometry)
+                            .also { detectedFace = it }
                     }
                     val result = ExportProcessor.export(
                         context, sourceUri!!, stack, geometry, options, hiddenLayers,
