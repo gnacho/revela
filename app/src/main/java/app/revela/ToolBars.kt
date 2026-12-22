@@ -302,7 +302,7 @@ fun ToolsGrid(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 6.dp, vertical = 10.dp)
         ) {
-            tools.chunked(5).forEach { rowTools ->
+            tools.chunked(app.revela.core.ToolsGrid.COLUMNS).forEach { rowTools ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -343,6 +343,15 @@ fun ToolsGrid(
                                 )
                             }
                         }
+                    }
+                    // Las celdas que faltan para completar la fila van vacias y pesan lo
+                    // mismo (#255). Con weight(1f) y nada mas, una fila corta se repartia
+                    // todo el ancho entre los que hubiera y sus celdas salian mas anchas
+                    // que las de las filas llenas: medido en vertical, 263 px de paso en
+                    // la ultima fila contra 211 px en las demas, o sea cuatro herramientas
+                    // flotando sin alinearse con ninguna columna.
+                    repeat(app.revela.core.ToolsGrid.fillers(rowTools.size)) {
+                        Spacer(Modifier.weight(1f))
                     }
                 }
                 Spacer(Modifier.height(4.dp))
