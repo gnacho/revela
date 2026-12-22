@@ -35,7 +35,13 @@ object WhiteBalanceMath {
         CLIPPED,
 
         /** Tan oscuro que lo que se mide es ruido, no luz. */
-        TOO_DARK
+        TOO_DARK,
+
+        /**
+         * El punto cae en el relleno que metio Expand, que no es foto: su color lo invento
+         * el relleno copiando el borde, asi que leerle una dominante no dice nada (#285).
+         */
+        NOT_PHOTO
     }
 
     sealed interface Pick {

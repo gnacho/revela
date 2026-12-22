@@ -2739,8 +2739,26 @@ fun EditorScreen(
                                                     g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
 
                                                 )
+                                                // El dedo habla del lienzo que se ve, que trae
+                                                // los cuartos de vuelta, el enderezado y el
+                                                // relleno de Expand ya horneados, y el color
+                                                // sin tocar solo esta en la foto de partida:
+                                                // hay que desandar los tres (#285).
+                                                val src = app.revela.core.SourcePoint.of(
+                                                    fx, fy, g.quarterTurns, g.straightenDeg,
+                                                    stack.edits.filterIsInstance<app.revela.core.Edit.Expand>()
+                                                        .map { it.edges },
+                                                    b.width, b.height
+                                                )
+                                                if (src == null) {
+                                                    wbProblem =
+                                                        app.revela.core.WhiteBalanceMath.Problem.NOT_PHOTO
+                                                    return@detectTapGestures
+                                                }
                                                 when (
-                                                    val r = app.revela.core.WhiteBalanceMath.pick(b, fx, fy)
+                                                    val r = app.revela.core.WhiteBalanceMath.pick(
+                                                        b, src.first, src.second
+                                                    )
                                                 ) {
                                                     is app.revela.core.WhiteBalanceMath.Pick.Ok -> {
                                                         workingAdj = effective().copy(
@@ -4023,6 +4041,9 @@ fun EditorScreen(
 
                                                 wbProblem == app.revela.core.WhiteBalanceMath.Problem.TOO_DARK ->
                                                     stringResource(R.string.wb_too_dark)
+
+                                                wbProblem == app.revela.core.WhiteBalanceMath.Problem.NOT_PHOTO ->
+                                                    stringResource(R.string.wb_not_photo)
 
                                                 wbPicking -> stringResource(R.string.wb_pick_hint)
                                                 else -> stringResource(R.string.wb_hint)

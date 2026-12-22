@@ -164,6 +164,7 @@
     <string name="wb_pick_hint">Toca algo neutro de la foto: una pared blanca, un folio, una carta de grises.</string>
     <string name="wb_clipped">Ese punto está quemado y ya no tiene color. Toca una zona más oscura.</string>
     <string name="wb_too_dark">Ese punto está demasiado oscuro para leerle un color. Toca una zona más clara.</string>
+    <string name="wb_not_photo">Ese punto es relleno, no foto, así que no tiene color propio. Toca dentro de la foto.</string>
     <string name="yellow">Amarillo</string>
     <string name="green">Verde</string>
     <string name="blue">Azul</string>
