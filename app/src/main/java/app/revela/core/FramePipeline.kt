@@ -197,8 +197,24 @@ object FramePipeline {
                         )
                     }
 
-                // Geometria, texto y marco no son del pase de marco: los aplican
-                // GeometryPass y TextCompositor despues.
+                // Los dos warps que NO cambian el tamano del lienzo van en SU SITIO de la
+                // pila (#273). Si se dejan para el final, arrastran todo lo que se haya
+                // pintado despues de ellos: el trazo se guarda bien, pero el efecto sale
+                // desplazado de donde se pinto. Como el lienzo no cambia, se resuelven
+                // aqui mismo sobre el marco que ya hay. Solo hay uno de cada en la pila:
+                // [EditStack.apply] reemplaza por `toolId`.
+                is Edit.HeadPose ->
+                    if (!GeometryPass.warpsAlFinal(edits)) {
+                        HeadPoseMath.warp(pixels, w, h, e).copyInto(pixels)
+                    }
+
+                is Edit.Perspective ->
+                    if (!GeometryPass.warpsAlFinal(edits) && !e.corners.isIdentity()) {
+                        PerspectiveMath.warp(pixels, w, h, e.corners, e.fill).copyInto(pixels)
+                    }
+
+                // Expand, texto y marco no son del pase de marco: los aplican GeometryPass
+                // y TextCompositor despues.
                 else -> {}
             }
 
