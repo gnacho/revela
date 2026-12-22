@@ -15,12 +15,48 @@ object HeadPoseMath {
 
     /** Devuelve el frame deformado (mismo tamaño). Sin los 3 puntos: copia identica. */
     fun warp(src: IntArray, w: Int, h: Int, edit: Edit.HeadPose): IntArray {
-        val le = edit.leftEye ?: return src.copyOf()
-        val re = edit.rightEye ?: return src.copyOf()
-        val mo = edit.mouth ?: return src.copyOf()
+        val malla = mesh(w, h, edit) ?: return src.copyOf()
+        val out = IntArray(w * h)
+        var p = 0
+        for (y in 0 until h) {
+            val v = (y + 0.5f) / h
+            for (x in 0 until w) {
+                val u = (x + 0.5f) / w
+                val d = meshSample(malla.du, malla.dv, malla.g, u, v)
+                out[p++] = PerspectiveMath.sampleBilinear(src, w, h, u - d[0], v - d[1])
+            }
+        }
+        return out
+    }
+
+    /**
+     * De donde sale el punto ([u], [v]) del lienzo deformado, en fracciones del lienzo de
+     * antes (#288).
+     *
+     * El warp ya esta escrito en ese sentido - `out(p) = src(p - d(p))` -, asi que aqui no
+     * hay nada que invertir: basta con evaluar la malla en UN punto en vez de en todos. Lo
+     * necesita el cuentagotas del balance de blancos, que lee el color de un punto suelto.
+     *
+     * Puede devolver fracciones fuera de 0..1; quien llame decide que hacer, igual que
+     * [PerspectiveMath.sampleBilinear] clava el borde.
+     */
+    fun sourceOf(w: Int, h: Int, edit: Edit.HeadPose, u: Float, v: Float): Pair<Float, Float> {
+        val malla = mesh(w, h, edit) ?: return Pair(u, v)
+        val d = meshSample(malla.du, malla.dv, malla.g, u, v)
+        return Pair(u - d[0], v - d[1])
+    }
+
+    /** La malla de desplazamiento, lo unico que comparten [warp] y [sourceOf]. */
+    private class Mesh(val du: FloatArray, val dv: FloatArray, val g: Int)
+
+    /** Nulo cuando la pose no mueve nada: sin los tres puntos, o con todo a cero. */
+    private fun mesh(w: Int, h: Int, edit: Edit.HeadPose): Mesh? {
+        val le = edit.leftEye ?: return null
+        val re = edit.rightEye ?: return null
+        val mo = edit.mouth ?: return null
         val quieto = edit.yawDeg == 0f && edit.pitchDeg == 0f &&
             edit.pupilSize == 0f && edit.smile == 0f && edit.focalLength == 0f
-        if (quieto) return src.copyOf()
+        if (quieto) return null
 
         // Todo lo que sigue se mide en ANCHOS: la x en fracciones tal cual y la y
         // multiplicada por la proporcion del lienzo. Mezclar fracciones de un eje con las
@@ -111,17 +147,7 @@ object HeadPoseMath {
             }
         }
 
-        val out = IntArray(w * h)
-        var p = 0
-        for (y in 0 until h) {
-            val v = (y + 0.5f) / h
-            for (x in 0 until w) {
-                val u = (x + 0.5f) / w
-                val d = meshSample(du, dv, g, u, v)
-                out[p++] = PerspectiveMath.sampleBilinear(src, w, h, u - d[0], v - d[1])
-            }
-        }
-        return out
+        return Mesh(du, dv, g)
     }
 
     /** Interpolacion bilineal de la malla de desplazamiento en (u,v) normalizadas. */

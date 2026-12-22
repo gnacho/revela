@@ -90,23 +90,9 @@ object PerspectiveMath {
             val vn = (y + 0.5f) / h
             for (x in 0 until w) {
                 val un = (x + 0.5f) / w
-                var u = un
-                var v = vn
-                // Newton 2D (max 4 iteraciones; las deformaciones de UI son suaves)
-                for (it in 0 until 4) {
-                    bilinear(corners, u, v, p)
-                    val f0 = p[0] - un
-                    val f1 = p[1] - vn
-                    if (f0 * f0 + f1 * f1 < 1e-9f) break
-                    val a = (1f - v) * (corners.trX - corners.tlX) + v * (corners.brX - corners.blX)
-                    val b = (1f - u) * (corners.blX - corners.tlX) + u * (corners.brX - corners.trX)
-                    val c = (1f - v) * (corners.trY - corners.tlY) + v * (corners.brY - corners.blY)
-                    val d = (1f - u) * (corners.blY - corners.tlY) + u * (corners.brY - corners.trY)
-                    val det = a * d - b * c
-                    if (abs(det) < 1e-9f) break
-                    u -= (f0 * d - b * f1) / det
-                    v -= (a * f1 - f0 * c) / det
-                }
+                sourceOf(corners, un, vn, p)
+                val u = p[0]
+                val v = p[1]
                 out[i++] = if (flat != null && (u < 0f || u > 1f || v < 0f || v > 1f)) {
                     flat
                 } else {
@@ -114,6 +100,49 @@ object PerspectiveMath {
                 }
             }
         }
+        return out
+    }
+
+    /**
+     * De donde sale el punto ([un], [vn]) del lienzo deformado, en fracciones del lienzo de
+     * antes. Deja el resultado en [out] y lo devuelve (#288).
+     *
+     * Es el Newton 2D que [warp] hacia en cada pixel, sacado del bucle para poder pedirlo
+     * de un punto suelto: lo necesita el cuentagotas del balance de blancos, que lee el
+     * color de donde toca el dedo. Cuatro iteraciones, como siempre, que para una
+     * deformacion de UI sobran.
+     *
+     * [out] sirve de borrador durante el Newton y acaba con la respuesta, asi que [warp]
+     * puede seguir reutilizando un unico array para todo el frame.
+     *
+     * Puede devolver fracciones fuera de 0..1: ahi la foto ya no llega y es [warp] quien
+     * decide entre el relleno plano y clavar el borde.
+     */
+    fun sourceOf(
+        corners: PerspectiveCorners,
+        un: Float,
+        vn: Float,
+        out: FloatArray = FloatArray(2)
+    ): FloatArray {
+        var u = un
+        var v = vn
+        // Newton 2D (max 4 iteraciones; las deformaciones de UI son suaves)
+        for (it in 0 until 4) {
+            bilinear(corners, u, v, out)
+            val f0 = out[0] - un
+            val f1 = out[1] - vn
+            if (f0 * f0 + f1 * f1 < 1e-9f) break
+            val a = (1f - v) * (corners.trX - corners.tlX) + v * (corners.brX - corners.blX)
+            val b = (1f - u) * (corners.blX - corners.tlX) + u * (corners.brX - corners.trX)
+            val c = (1f - v) * (corners.trY - corners.tlY) + v * (corners.brY - corners.blY)
+            val d = (1f - u) * (corners.blY - corners.tlY) + u * (corners.brY - corners.trY)
+            val det = a * d - b * c
+            if (abs(det) < 1e-9f) break
+            u -= (f0 * d - b * f1) / det
+            v -= (a * f1 - f0 * c) / det
+        }
+        out[0] = u
+        out[1] = v
         return out
     }
 
