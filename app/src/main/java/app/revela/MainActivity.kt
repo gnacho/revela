@@ -2850,669 +2850,541 @@ fun EditorScreen(
                 if (base != null) app.revela.core.LooksStrip.BAND_DP.dp else 0.dp
             )
             val toolPanels: @Composable () -> Unit = {
-            if (activeTool != null) {
-                Column(
-                    // Cuelga de la zona entera, no de la caja de la foto: en ancho tiene
-                    // que poder irse a la columna lateral, que esta fuera de esa caja.
-                    modifier = panelSlot
-                        // Donde empieza el panel es donde deja de caber la foto (#46).
-                        // Al lado no le quita alto a nada: NaN apaga ese encaje, que es lo
-                        // que mira toolFitActive.
-                        .onGloballyPositioned {
-                            toolPanelTopWinPx =
-                                if (wide) Float.NaN else it.boundsInWindow().top
-                        }
-                ) {
-                    when (activeTool) {
-                                EditorTool.CURVES -> CurvesPanel(
-                                    current = stack.edits.filterIsInstance<Edit.Curves>().lastOrNull()
-                                        ?: Edit.Curves(EffectiveAdjustments.defaultCurvePoints()),
-                                    onChange = { c ->
-                                        workingAdj = app.revela.core.ColorMath.Adjustments(
-                                            curve = c.points,
-                                            curveR = c.red,
-                                            curveG = c.green,
-                                            curveB = c.blue,
-                                            curveLuma = c.luma
-                                        )
-                                    },
-                                    onCommit = { c ->
-                                        stack.apply(c)
-                                        stackVersion++
-                                        workingAdj = null
-                                        persistSession()
-                                    },
-                                    onReset = {
-                                        stack.removeTool(Tool.CURVES)
-                                        stackVersion++
-                                        workingAdj = null
-                                        persistSession()
-                                    }
-                                )
-
-                                EditorTool.SELECTIVE -> Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Ui.panel)
-                                        .padding(8.dp)
-                                ) {
-                                    // Con scroll y una sola linea: los cuatro chips piden mas
-                                    // ancho del que hay en 1080 px, y sin esto el ultimo se
-                                    // medía contra lo que sobraba y partía "Structure" en dos
-                                    // renglones (#148).
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        SelParam.entries.forEach { p ->
-                                            FilterChip(
-                                                selected = selParam == p,
-                                                onClick = {
-                                                    selParam = p
-                                                    dragValue = Float.NaN
-                                                },
-                                                label = {
-                                                    Text(
-                                                        stringResource(p.labelRes),
-                                                        fontSize = 12.sp,
-                                                        maxLines = 1
-                                                    )
-                                                },
-                                                modifier = Modifier.padding(horizontal = 4.dp)
+                if (activeTool != null) {
+                    Column(
+                        // Cuelga de la zona entera, no de la caja de la foto: en ancho tiene
+                        // que poder irse a la columna lateral, que esta fuera de esa caja.
+                        modifier = panelSlot
+                            // Donde empieza el panel es donde deja de caber la foto (#46).
+                            // Al lado no le quita alto a nada: NaN apaga ese encaje, que es lo
+                            // que mira toolFitActive.
+                            .onGloballyPositioned {
+                                toolPanelTopWinPx =
+                                    if (wide) Float.NaN else it.boundsInWindow().top
+                            }
+                    ) {
+                        when (activeTool) {
+                                    EditorTool.CURVES -> CurvesPanel(
+                                        current = stack.edits.filterIsInstance<Edit.Curves>().lastOrNull()
+                                            ?: Edit.Curves(EffectiveAdjustments.defaultCurvePoints()),
+                                        onChange = { c ->
+                                            workingAdj = app.revela.core.ColorMath.Adjustments(
+                                                curve = c.points,
+                                                curveR = c.red,
+                                                curveG = c.green,
+                                                curveB = c.blue,
+                                                curveLuma = c.luma
                                             )
-                                        }
-                                    }
-                                    Text(
-                                        stringResource(R.string.selective_hint),
-                                        color = Ui.textDim,
-                                        fontSize = 11.sp,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-
-                                EditorTool.VIGNETTE -> Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Ui.panel)
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    val currentV = workingVignette
-                                        ?: stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()
-                                        ?: app.revela.core.OpeningLook.vignette()
-                                    ParamSlider(
-                                        stringResource(R.string.outer_brightness),
-                                        currentV.strength
-                                    ) { workingVignette = currentV.copy(strength = it) }
-                                    ParamSlider(
-                                        stringResource(R.string.inner_brightness),
-                                        currentV.inner,
-                                        range = -1f..1f
-                                    ) { workingVignette = currentV.copy(inner = it) }
-                                    Text(
-                                        stringResource(R.string.vignette_center_hint),
-                                        color = Ui.textDim,
-                                        fontSize = 11.sp
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        OutlinedButton(onClick = {
-                                            stack.removeTool(Tool.VIGNETTE)
-                                            stackVersion++
-                                            // Igual que el resto: vuelve a como abrio (#156).
-                                            workingVignette = app.revela.core.OpeningLook.vignette()
-                                            persistSession()
-                                        }) { Text(stringResource(R.string.remove)) }
-                                        Button(onClick = {
-                                            stack.apply(currentV)
-                                            stackVersion++
-                                            workingVignette = null
-                                            persistSession()
-                                            activeTool = null
-                                        }) { Text(stringResource(R.string.apply)) }
-                                    }
-                                }
-
-                                EditorTool.HEAL -> Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Ui.panel)
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    Text(
-                                        stringResource(R.string.brush_size_percent, (brushSize * 100).toInt()),
-                                        color = Ui.text,
-                                        fontSize = 13.sp
-                                    )
-                                    Slider(
-                                        value = brushSize,
-                                        onValueChange = { brushSize = it },
-                                        valueRange = 0.02f..0.12f
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        Button(
-                                            onClick = {
-                                                if (strokeX.isNotEmpty()) {
-                                                    stack.applyHealStroke(
-                                                        app.revela.core.HealStroke(
-                                                            radiusNorm = brushSize,
-                                                            xs = strokeX.toList(),
-                                                            ys = strokeY.toList()
-                                                        )
-                                                    )
-                                                    stackVersion++
-                                                    strokeX.clear()
-                                                    strokeY.clear()
-                                                    persistSession()
-                                                }
-                                            },
-                                            enabled = strokeX.isNotEmpty()
-                                        ) { Text(stringResource(R.string.heal_area)) }
-                                        OutlinedButton(onClick = {
-                                            strokeX.clear()
-                                            strokeY.clear()
-                                        }) { Text(stringResource(R.string.discard_stroke)) }
-                                    }
-                                }
-
-                                EditorTool.PERSPECTIVE -> Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Ui.panel)
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    Text(
-                                        stringResource(R.string.perspective_hint),
-                                        color = Ui.text,
-                                        fontSize = 13.sp
-                                    )
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState())
-                                            .padding(vertical = 6.dp)
-                                    ) {
-                                        listOf(
-                                            "free" to R.string.free, "scale" to R.string.scale,
-                                            "tilt" to R.string.tilt, "rotate" to R.string.rotate
-                                        ).forEach { (id, label) ->
-                                            FilterChip(
-                                                selected = perspMode == id,
-                                                onClick = {
-                                                    perspMode = id
-                                                    if (id == "rotate") {
-                                                        workingEdit = Edit.Perspective(
-                                                            app.revela.core.PerspectiveMath.rotatedPlane(
-                                                                perspYaw, perspPitch, perspRoll
-                                                            ), id, perspFill
-                                                        )
-                                                    } else {
-                                                        val keep = (workingEdit as? Edit.Perspective)
-                                                            ?.takeIf { it.mode != "rotate" }?.corners
-                                                        perspCorners = keep ?: app.revela.core.PerspectiveCorners.IDENTITY
-                                                        workingEdit = Edit.Perspective(perspCorners, id, perspFill)
-                                                    }
-                                                },
-                                                label = { Text(stringResource(label), maxLines = 1) }
-                                            )
-                                        }
-                                    }
-                                    // Que hay donde la foto ya no llega. Replicar el borde
-                                    // tapa el hueco pero lo embadurna; en plano se ve exacto
-                                    // lo que hay que recortar.
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState())
-                                            .padding(bottom = 6.dp)
-                                    ) {
-                                        listOf(
-                                            "" to R.string.edge_fill,
-                                            app.revela.core.ExpandFill.WHITE to R.string.white_fill,
-                                            app.revela.core.ExpandFill.BLACK to R.string.black_fill
-                                        ).forEach { (id, label) ->
-                                            FilterChip(
-                                                selected = perspFill == id,
-                                                onClick = {
-                                                    perspFill = id
-                                                    workingEdit = (workingEdit as? Edit.Perspective)
-                                                        ?.copy(fill = id)
-                                                        ?: Edit.Perspective(perspCorners, perspMode, id)
-                                                },
-                                                label = { Text(stringResource(label), fontSize = 12.sp, maxLines = 1) }
-                                            )
-                                        }
-                                    }
-                                    if (perspMode == "rotate") {
-                                        Text(
-                                            stringResource(R.string.horizontal_degrees, perspYaw.toInt()),
-                                            color = Ui.text, fontSize = 12.sp
-                                        )
-                                        Slider(
-                                            value = perspYaw,
-                                            onValueChange = {
-                                                perspYaw = it
-                                                workingEdit = Edit.Perspective(
-                                                    app.revela.core.PerspectiveMath.rotatedPlane(
-                                                        perspYaw, perspPitch, perspRoll
-                                                    ), "rotate", perspFill
-                                                )
-                                            },
-                                            valueRange = -30f..30f
-                                        )
-                                        Text(
-                                            stringResource(R.string.vertical_degrees, perspPitch.toInt()),
-                                            color = Ui.text, fontSize = 12.sp
-                                        )
-                                        Slider(
-                                            value = perspPitch,
-                                            onValueChange = {
-                                                perspPitch = it
-                                                workingEdit = Edit.Perspective(
-                                                    app.revela.core.PerspectiveMath.rotatedPlane(
-                                                        perspYaw, perspPitch, perspRoll
-                                                    ), "rotate", perspFill
-                                                )
-                                            },
-                                            valueRange = -30f..30f
-                                        )
-                                        Text(
-                                            stringResource(R.string.rotation_degrees, perspRoll.toInt()),
-                                            color = Ui.text, fontSize = 12.sp
-                                        )
-                                        Slider(
-                                            value = perspRoll,
-                                            onValueChange = {
-                                                perspRoll = it
-                                                workingEdit = Edit.Perspective(
-                                                    app.revela.core.PerspectiveMath.rotatedPlane(
-                                                        perspYaw, perspPitch, perspRoll
-                                                    ), "rotate", perspFill
-                                                )
-                                            },
-                                            valueRange = -20f..20f
-                                        )
-                                    }
-                                    OutlinedButton(onClick = {
-                                        perspCorners = app.revela.core.PerspectiveCorners.IDENTITY
-                                        perspYaw = 0f; perspPitch = 0f; perspRoll = 0f
-                                        workingEdit = Edit.Perspective(perspCorners, perspMode, perspFill)
-                                    }) { Text(stringResource(R.string.reset)) }
-                                }
-
-                                EditorTool.EXPAND -> Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Ui.panel)
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    Text(
-                                        stringResource(R.string.expand_hint),
-                                        color = Ui.text,
-                                        fontSize = 13.sp
-                                    )
-                                    StyleChips(
-                                        ids = app.revela.core.ExpandFill.ids,
-                                        selected = expandFill,
-                                        label = { expandFillLabel(it) },
-                                        onSelect = {
-                                            expandFill = it
-                                            workingEdit = Edit.Expand(expandEdges, fill = it)
-                                        }
-                                    )
-                                    if (expandFill == app.revela.core.ExpandFill.SMART) {
-                                        Text(
-                                            stringResource(R.string.smart_fill_hint),
-                                            color = Ui.textDim,
-                                            fontSize = 12.sp
-                                        )
-                                    }
-                                    OutlinedButton(onClick = {
-                                        expandEdges = app.revela.core.ExpandEdges()
-                                        workingEdit = Edit.Expand(expandEdges, fill = expandFill)
-                                    }) { Text(stringResource(R.string.reset)) }
-                                }
-
-                                EditorTool.MASK -> Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Ui.panel)
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    val layerName = maskTarget
-                                        ?.let { id -> stack.edits.firstOrNull { it.toolId == id } }
-                                        ?.let { layerLabel(it) }
-                                        .orEmpty()
-                                    Text(
-                                        stringResource(R.string.mask_editing, layerName),
-                                        color = Ui.text,
-                                        fontSize = 13.sp
-                                    )
-                                    Text(
-                                        stringResource(
-                                            if (maskInverted) R.string.mask_hint_inverted else R.string.mask_hint
-                                        ),
-                                        color = Ui.textDim,
-                                        fontSize = 12.sp
-                                    )
-                                    Slider(
-                                        value = brushSize,
-                                        onValueChange = { brushSize = it },
-                                        valueRange = 0.02f..0.30f
-                                    )
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState())
-                                    ) {
-                                        FilterChip(
-                                            selected = maskInverted,
-                                            onClick = { maskInverted = !maskInverted },
-                                            label = { Text(stringResource(R.string.mask_invert), maxLines = 1) }
-                                        )
-                                        OutlinedButton(
-                                            onClick = {
-                                                maskStrokes = emptyList()
-                                                strokeX.clear()
-                                                strokeY.clear()
-                                            },
-                                            enabled = maskStrokes.isNotEmpty() || strokeX.isNotEmpty()
-                                        ) { Text(stringResource(R.string.mask_clear)) }
-                                    }
-                                }
-
-                                EditorTool.BRUSH -> Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Ui.panel)
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    Text(
-                                        stringResource(R.string.brush_intensity_combo, (brushSize * 100).toInt(), (brushAmount * 100).toInt()),
-                                        color = Ui.text,
-                                        fontSize = 13.sp
-                                    )
-                                    Slider(
-                                        value = brushSize,
-                                        onValueChange = { brushSize = it },
-                                        valueRange = 0.02f..0.12f
-                                    )
-                                    Slider(
-                                        value = brushAmount,
-                                        onValueChange = { brushAmount = it },
-                                        valueRange = -1f..1f
-                                    )
-                                    // Cuatro parametros no caben en 1080 px: "Dodge & burn"
-                                    // quedaba cortado contra el borde y era inalcanzable (#153).
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState())
-                                            .padding(vertical = 4.dp)
-                                    ) {
-                                        app.revela.core.BrushMath.PARAMS.forEach { (id, label) ->
-                                            FilterChip(
-                                                selected = brushParam == id,
-                                                onClick = { brushParam = id },
-                                                label = { Text(stringResource(label), maxLines = 1) }
-                                            )
-                                        }
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        Button(
-                                            onClick = {
-                                                if (strokeX.isNotEmpty()) {
-                                                    stack.apply(
-                                                        Edit.Brush(
-                                                            param = brushParam,
-                                                            amount = brushAmount,
-                                                            strokes = listOf(
-                                                                app.revela.core.HealStroke(
-                                                                    radiusNorm = brushSize,
-                                                                    xs = strokeX.toList(),
-                                                                    ys = strokeY.toList()
-                                                                )
-                                                            )
-                                                        )
-                                                    )
-                                                    stackVersion++
-                                                    strokeX.clear()
-                                                    strokeY.clear()
-                                                    persistSession()
-                                                }
-                                            },
-                                            enabled = strokeX.isNotEmpty()
-                                        ) { Text(stringResource(R.string.apply_stroke)) }
-                                        OutlinedButton(onClick = {
-                                            strokeX.clear()
-                                            strokeY.clear()
-                                        }) { Text(stringResource(R.string.discard)) }
-                                    }
-                                }
-
-                                EditorTool.HEAD_POSE -> Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Ui.panel)
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    Text(
-                                        when (hpStep) {
-                                            0 -> stringResource(R.string.head_pose_step1)
-                                            1 -> stringResource(R.string.head_pose_step2)
-                                            2 -> stringResource(R.string.head_pose_step3)
-                                            else -> stringResource(R.string.head_pose_adjust)
                                         },
-                                        color = Ui.text,
-                                        fontSize = 13.sp
-                                    )
-                                    Text(
-                                        stringResource(R.string.horizontal_rotation_degrees, hpYawDeg.toInt()),
-                                        color = Ui.text, fontSize = 12.sp
-                                    )
-                                    Slider(
-                                        value = hpYawDeg,
-                                        onValueChange = { hpYawDeg = it; pushHeadPose() },
-                                        valueRange = -30f..30f
-                                    )
-                                    Text(
-                                        stringResource(R.string.vertical_rotation_degrees, hpPitchDeg.toInt()),
-                                        color = Ui.text, fontSize = 12.sp
-                                    )
-                                    Slider(
-                                        value = hpPitchDeg,
-                                        onValueChange = { hpPitchDeg = it; pushHeadPose() },
-                                        valueRange = -30f..30f
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        OutlinedButton(onClick = {
-                                            hpLeft = null; hpRight = null; hpMouth = null
-                                            hpStep = 0
-                                            workingEdit = null
-                                        }) { Text(stringResource(R.string.reset_points)) }
-                                    }
-                                }
-
-                                EditorTool.CROP -> {
-                                    val g0 = cropWorking ?: geometry
-                                    // El mismo lienzo que dibuja el visor: con un Expand
-                                    // aplicado, la foto base ya no tiene la forma del
-                                    // lienzo, y las proporciones fijas (1:1, 4:3) salian
-                                    // cortadas contra una caja equivocada (#143).
-                                    val frameAspect0 = preview?.let {
-                                        app.revela.core.ViewportMath.canvasAspect(
-                                            it.width, it.height,
-                                            app.revela.core.ViewportMath.pendingTurns(
-                                                g0.quarterTurns, previewBakedTurns
-                                            )
-                                        )
-                                    } ?: base?.let {
-                                        app.revela.core.ViewportMath.canvasAspect(
-                                            it.width, it.height, g0.quarterTurns
-                                        )
-                                    } ?: 1f
-                                    LaunchedEffect(sourceUri, activeTool) {
-                                        if (activeTool == EditorTool.CROP && workingGeometry == null &&
-                                            g0.cropLeft <= 0f && g0.cropTop <= 0f &&
-                                            g0.cropRight >= 1f && g0.cropBottom >= 1f
-                                        ) {
-                                            workingGeometry = g0.copy(
-                                                cropLeft = 0.1f, cropTop = 0.1f, cropRight = 0.9f, cropBottom = 0.9f
-                                            )
-                                        }
-                                    }
-                                    CropPanel(
-                                        geometry = cropWorking ?: geometry,
-                                        frameAspect = frameAspect0,
-                                        drawMode = cropDrawMode,
-                                        onDrawModeChange = { cropDrawMode = it },
-                                        onChange = { workingGeometry = it },
-                                        onCommit = {
-                                            workingGeometry?.let { commitGeometry(it) }
-                                            workingGeometry = null
-                                            activeTool = null
+                                        onCommit = { c ->
+                                            stack.apply(c)
+                                            stackVersion++
+                                            workingAdj = null
+                                            persistSession()
                                         },
-                                        onCancel = {
-                                            workingGeometry = null
-                                            activeTool = null
+                                        onReset = {
+                                            stack.removeTool(Tool.CURVES)
+                                            stackVersion++
+                                            workingAdj = null
+                                            persistSession()
                                         }
                                     )
-                                }
 
-                                EditorTool.TUNE -> Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Ui.panel)
-                                        .padding(vertical = 8.dp)
-                                ) {
-                                    Row(
+                                    EditorTool.SELECTIVE -> Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                            .background(Ui.panel)
+                                            .padding(8.dp)
                                     ) {
-                                        IconButton(onClick = { runAuto() }, modifier = Modifier.size(44.dp)) {
-                                            Icon(
-                                                Icons.Filled.AutoFixHigh,
-                                                contentDescription = stringResource(R.string.auto),
-                                                tint = Ui.icon
-                                            )
-                                        }
-                                        Spacer(Modifier.width(10.dp))
-                                        HistogramView(
-                                            bins = histBins,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(40.dp)
-                                        )
-                                    }
-                                    AnimatedVisibility(showAutoSnack) {
+                                        // Con scroll y una sola linea: los cuatro chips piden mas
+                                        // ancho del que hay en 1080 px, y sin esto el ultimo se
+                                        // medía contra lo que sobraba y partía "Structure" en dos
+                                        // renglones (#148).
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 2.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                                .horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.Center
                                         ) {
-                                            Text(stringResource(R.string.auto_adjusted), color = Ui.text, fontSize = 13.sp)
-                                            Spacer(Modifier.weight(1f))
-                                            TextButton(onClick = { undoAuto() }) { Text(stringResource(R.string.undo)) }
+                                            SelParam.entries.forEach { p ->
+                                                FilterChip(
+                                                    selected = selParam == p,
+                                                    onClick = {
+                                                        selParam = p
+                                                        dragValue = Float.NaN
+                                                    },
+                                                    label = {
+                                                        Text(
+                                                            stringResource(p.labelRes),
+                                                            fontSize = 12.sp,
+                                                            maxLines = 1
+                                                        )
+                                                    },
+                                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                                )
+                                            }
                                         }
-                                    }
-                                    // Los cinco parametros no caben de una vez: la fila se
-                                    // desplaza sola hasta el elegido, que ademas se puede
-                                    // cambiar con el gesto vertical sobre la foto.
-                                    val tuneRowState = rememberLazyListState()
-                                    LaunchedEffect(tuneParam) {
-                                        tuneRowState.animateScrollToItem(
-                                            TuneParam.entries.indexOf(tuneParam).coerceAtLeast(0)
+                                        Text(
+                                            stringResource(R.string.selective_hint),
+                                            color = Ui.textDim,
+                                            fontSize = 11.sp,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.fillMaxWidth()
                                         )
                                     }
-                                    LazyRow(
-                                        state = tuneRowState,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        contentPadding = PaddingValues(horizontal = 12.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        items(TuneParam.entries.toList()) { p ->
-                                            FilterChip(
-                                                selected = tuneParam == p,
-                                                onClick = {
-                                                    tuneParam = p
-                                                    dragValue = Float.NaN
-                                                },
-                                                label = { Text(stringResource(p.labelRes), fontSize = 12.sp) }
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        stringResource(R.string.tune_gesture_hint),
-                                        color = Ui.textDim,
-                                        fontSize = 11.sp,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
 
-                                EditorTool.ROTATE -> Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Ui.panel)
-                                        .padding(vertical = 10.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        // Los iconos de estos dos botones van sin descripcion a
-                                        // proposito: el texto de al lado ya dice que hacen, y
-                                        // describirlos haria que TalkBack lo leyera dos veces.
-                                        OutlinedButton(onClick = { rotateBy(-1) }) {
-                                            Icon(Icons.Filled.RotateLeft, contentDescription = null, tint = Ui.icon)
-                                            Spacer(Modifier.width(6.dp))
-                                            Text(stringResource(R.string.rotate_90_left), color = Ui.text)
-                                        }
-                                        Spacer(Modifier.width(16.dp))
-                                        OutlinedButton(onClick = { rotateBy(1) }) {
-                                            Icon(Icons.Filled.RotateRight, contentDescription = null, tint = Ui.icon)
-                                            Spacer(Modifier.width(6.dp))
-                                            Text(stringResource(R.string.rotate_90_right), color = Ui.text)
-                                        }
-                                    }
-                                    Text(
-                                        stringResource(R.string.rotate_hint),
-                                        color = Ui.textDim,
-                                        fontSize = 11.sp,
-                                        textAlign = TextAlign.Center,
+                                    EditorTool.VIGNETTE -> Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(top = 6.dp)
-                                    )
-                                }
-
-                                EditorTool.BNW -> {
-                                    val current = currentBnwFilter()
-                                    // El edit en curso manda sobre el de la pila: los tres
-                                    // deslizadores se previsualizan antes de confirmarse.
-                                    val curB = (workingEdit as? Edit.Bnw)
-                                        ?: stack.edits.filterIsInstance<Edit.Bnw>().lastOrNull()
-                                        ?: Edit.Bnw()
-                                    // Filtro que se ve AHORA en pantalla, que es el que
-                                    // tiene que salir marcado: el del edit en curso si lo
-                                    // hay, ninguno si se esta quitando la conversion, y el
-                                    // de la pila en reposo.
-                                    val shownFilter = when {
-                                        workingRemoval == Tool.BNW -> null
-                                        workingEdit is Edit.Bnw -> curB.filter
-                                        else -> current
+                                            .background(Ui.panel)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        val currentV = workingVignette
+                                            ?: stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.vignette()
+                                        ParamSlider(
+                                            stringResource(R.string.outer_brightness),
+                                            currentV.strength
+                                        ) { workingVignette = currentV.copy(strength = it) }
+                                        ParamSlider(
+                                            stringResource(R.string.inner_brightness),
+                                            currentV.inner,
+                                            range = -1f..1f
+                                        ) { workingVignette = currentV.copy(inner = it) }
+                                        Text(
+                                            stringResource(R.string.vignette_center_hint),
+                                            color = Ui.textDim,
+                                            fontSize = 11.sp
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            OutlinedButton(onClick = {
+                                                stack.removeTool(Tool.VIGNETTE)
+                                                stackVersion++
+                                                // Igual que el resto: vuelve a como abrio (#156).
+                                                workingVignette = app.revela.core.OpeningLook.vignette()
+                                                persistSession()
+                                            }) { Text(stringResource(R.string.remove)) }
+                                            Button(onClick = {
+                                                stack.apply(currentV)
+                                                stackVersion++
+                                                workingVignette = null
+                                                persistSession()
+                                                activeTool = null
+                                            }) { Text(stringResource(R.string.apply)) }
+                                        }
                                     }
-                                    val bnwPending =
-                                        workingEdit is Edit.Bnw || workingRemoval == Tool.BNW
-                                    Column(
+
+                                    EditorTool.HEAL -> Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Ui.panel)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.brush_size_percent, (brushSize * 100).toInt()),
+                                            color = Ui.text,
+                                            fontSize = 13.sp
+                                        )
+                                        Slider(
+                                            value = brushSize,
+                                            onValueChange = { brushSize = it },
+                                            valueRange = 0.02f..0.12f
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Button(
+                                                onClick = {
+                                                    if (strokeX.isNotEmpty()) {
+                                                        stack.applyHealStroke(
+                                                            app.revela.core.HealStroke(
+                                                                radiusNorm = brushSize,
+                                                                xs = strokeX.toList(),
+                                                                ys = strokeY.toList()
+                                                            )
+                                                        )
+                                                        stackVersion++
+                                                        strokeX.clear()
+                                                        strokeY.clear()
+                                                        persistSession()
+                                                    }
+                                                },
+                                                enabled = strokeX.isNotEmpty()
+                                            ) { Text(stringResource(R.string.heal_area)) }
+                                            OutlinedButton(onClick = {
+                                                strokeX.clear()
+                                                strokeY.clear()
+                                            }) { Text(stringResource(R.string.discard_stroke)) }
+                                        }
+                                    }
+
+                                    EditorTool.PERSPECTIVE -> Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Ui.panel)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.perspective_hint),
+                                            color = Ui.text,
+                                            fontSize = 13.sp
+                                        )
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState())
+                                                .padding(vertical = 6.dp)
+                                        ) {
+                                            listOf(
+                                                "free" to R.string.free, "scale" to R.string.scale,
+                                                "tilt" to R.string.tilt, "rotate" to R.string.rotate
+                                            ).forEach { (id, label) ->
+                                                FilterChip(
+                                                    selected = perspMode == id,
+                                                    onClick = {
+                                                        perspMode = id
+                                                        if (id == "rotate") {
+                                                            workingEdit = Edit.Perspective(
+                                                                app.revela.core.PerspectiveMath.rotatedPlane(
+                                                                    perspYaw, perspPitch, perspRoll
+                                                                ), id, perspFill
+                                                            )
+                                                        } else {
+                                                            val keep = (workingEdit as? Edit.Perspective)
+                                                                ?.takeIf { it.mode != "rotate" }?.corners
+                                                            perspCorners = keep ?: app.revela.core.PerspectiveCorners.IDENTITY
+                                                            workingEdit = Edit.Perspective(perspCorners, id, perspFill)
+                                                        }
+                                                    },
+                                                    label = { Text(stringResource(label), maxLines = 1) }
+                                                )
+                                            }
+                                        }
+                                        // Que hay donde la foto ya no llega. Replicar el borde
+                                        // tapa el hueco pero lo embadurna; en plano se ve exacto
+                                        // lo que hay que recortar.
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState())
+                                                .padding(bottom = 6.dp)
+                                        ) {
+                                            listOf(
+                                                "" to R.string.edge_fill,
+                                                app.revela.core.ExpandFill.WHITE to R.string.white_fill,
+                                                app.revela.core.ExpandFill.BLACK to R.string.black_fill
+                                            ).forEach { (id, label) ->
+                                                FilterChip(
+                                                    selected = perspFill == id,
+                                                    onClick = {
+                                                        perspFill = id
+                                                        workingEdit = (workingEdit as? Edit.Perspective)
+                                                            ?.copy(fill = id)
+                                                            ?: Edit.Perspective(perspCorners, perspMode, id)
+                                                    },
+                                                    label = { Text(stringResource(label), fontSize = 12.sp, maxLines = 1) }
+                                                )
+                                            }
+                                        }
+                                        if (perspMode == "rotate") {
+                                            Text(
+                                                stringResource(R.string.horizontal_degrees, perspYaw.toInt()),
+                                                color = Ui.text, fontSize = 12.sp
+                                            )
+                                            Slider(
+                                                value = perspYaw,
+                                                onValueChange = {
+                                                    perspYaw = it
+                                                    workingEdit = Edit.Perspective(
+                                                        app.revela.core.PerspectiveMath.rotatedPlane(
+                                                            perspYaw, perspPitch, perspRoll
+                                                        ), "rotate", perspFill
+                                                    )
+                                                },
+                                                valueRange = -30f..30f
+                                            )
+                                            Text(
+                                                stringResource(R.string.vertical_degrees, perspPitch.toInt()),
+                                                color = Ui.text, fontSize = 12.sp
+                                            )
+                                            Slider(
+                                                value = perspPitch,
+                                                onValueChange = {
+                                                    perspPitch = it
+                                                    workingEdit = Edit.Perspective(
+                                                        app.revela.core.PerspectiveMath.rotatedPlane(
+                                                            perspYaw, perspPitch, perspRoll
+                                                        ), "rotate", perspFill
+                                                    )
+                                                },
+                                                valueRange = -30f..30f
+                                            )
+                                            Text(
+                                                stringResource(R.string.rotation_degrees, perspRoll.toInt()),
+                                                color = Ui.text, fontSize = 12.sp
+                                            )
+                                            Slider(
+                                                value = perspRoll,
+                                                onValueChange = {
+                                                    perspRoll = it
+                                                    workingEdit = Edit.Perspective(
+                                                        app.revela.core.PerspectiveMath.rotatedPlane(
+                                                            perspYaw, perspPitch, perspRoll
+                                                        ), "rotate", perspFill
+                                                    )
+                                                },
+                                                valueRange = -20f..20f
+                                            )
+                                        }
+                                        OutlinedButton(onClick = {
+                                            perspCorners = app.revela.core.PerspectiveCorners.IDENTITY
+                                            perspYaw = 0f; perspPitch = 0f; perspRoll = 0f
+                                            workingEdit = Edit.Perspective(perspCorners, perspMode, perspFill)
+                                        }) { Text(stringResource(R.string.reset)) }
+                                    }
+
+                                    EditorTool.EXPAND -> Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Ui.panel)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.expand_hint),
+                                            color = Ui.text,
+                                            fontSize = 13.sp
+                                        )
+                                        StyleChips(
+                                            ids = app.revela.core.ExpandFill.ids,
+                                            selected = expandFill,
+                                            label = { expandFillLabel(it) },
+                                            onSelect = {
+                                                expandFill = it
+                                                workingEdit = Edit.Expand(expandEdges, fill = it)
+                                            }
+                                        )
+                                        if (expandFill == app.revela.core.ExpandFill.SMART) {
+                                            Text(
+                                                stringResource(R.string.smart_fill_hint),
+                                                color = Ui.textDim,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                        OutlinedButton(onClick = {
+                                            expandEdges = app.revela.core.ExpandEdges()
+                                            workingEdit = Edit.Expand(expandEdges, fill = expandFill)
+                                        }) { Text(stringResource(R.string.reset)) }
+                                    }
+
+                                    EditorTool.MASK -> Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Ui.panel)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        val layerName = maskTarget
+                                            ?.let { id -> stack.edits.firstOrNull { it.toolId == id } }
+                                            ?.let { layerLabel(it) }
+                                            .orEmpty()
+                                        Text(
+                                            stringResource(R.string.mask_editing, layerName),
+                                            color = Ui.text,
+                                            fontSize = 13.sp
+                                        )
+                                        Text(
+                                            stringResource(
+                                                if (maskInverted) R.string.mask_hint_inverted else R.string.mask_hint
+                                            ),
+                                            color = Ui.textDim,
+                                            fontSize = 12.sp
+                                        )
+                                        Slider(
+                                            value = brushSize,
+                                            onValueChange = { brushSize = it },
+                                            valueRange = 0.02f..0.30f
+                                        )
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState())
+                                        ) {
+                                            FilterChip(
+                                                selected = maskInverted,
+                                                onClick = { maskInverted = !maskInverted },
+                                                label = { Text(stringResource(R.string.mask_invert), maxLines = 1) }
+                                            )
+                                            OutlinedButton(
+                                                onClick = {
+                                                    maskStrokes = emptyList()
+                                                    strokeX.clear()
+                                                    strokeY.clear()
+                                                },
+                                                enabled = maskStrokes.isNotEmpty() || strokeX.isNotEmpty()
+                                            ) { Text(stringResource(R.string.mask_clear)) }
+                                        }
+                                    }
+
+                                    EditorTool.BRUSH -> Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Ui.panel)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.brush_intensity_combo, (brushSize * 100).toInt(), (brushAmount * 100).toInt()),
+                                            color = Ui.text,
+                                            fontSize = 13.sp
+                                        )
+                                        Slider(
+                                            value = brushSize,
+                                            onValueChange = { brushSize = it },
+                                            valueRange = 0.02f..0.12f
+                                        )
+                                        Slider(
+                                            value = brushAmount,
+                                            onValueChange = { brushAmount = it },
+                                            valueRange = -1f..1f
+                                        )
+                                        // Cuatro parametros no caben en 1080 px: "Dodge & burn"
+                                        // quedaba cortado contra el borde y era inalcanzable (#153).
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState())
+                                                .padding(vertical = 4.dp)
+                                        ) {
+                                            app.revela.core.BrushMath.PARAMS.forEach { (id, label) ->
+                                                FilterChip(
+                                                    selected = brushParam == id,
+                                                    onClick = { brushParam = id },
+                                                    label = { Text(stringResource(label), maxLines = 1) }
+                                                )
+                                            }
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Button(
+                                                onClick = {
+                                                    if (strokeX.isNotEmpty()) {
+                                                        stack.apply(
+                                                            Edit.Brush(
+                                                                param = brushParam,
+                                                                amount = brushAmount,
+                                                                strokes = listOf(
+                                                                    app.revela.core.HealStroke(
+                                                                        radiusNorm = brushSize,
+                                                                        xs = strokeX.toList(),
+                                                                        ys = strokeY.toList()
+                                                                    )
+                                                                )
+                                                            )
+                                                        )
+                                                        stackVersion++
+                                                        strokeX.clear()
+                                                        strokeY.clear()
+                                                        persistSession()
+                                                    }
+                                                },
+                                                enabled = strokeX.isNotEmpty()
+                                            ) { Text(stringResource(R.string.apply_stroke)) }
+                                            OutlinedButton(onClick = {
+                                                strokeX.clear()
+                                                strokeY.clear()
+                                            }) { Text(stringResource(R.string.discard)) }
+                                        }
+                                    }
+
+                                    EditorTool.HEAD_POSE -> Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Ui.panel)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            when (hpStep) {
+                                                0 -> stringResource(R.string.head_pose_step1)
+                                                1 -> stringResource(R.string.head_pose_step2)
+                                                2 -> stringResource(R.string.head_pose_step3)
+                                                else -> stringResource(R.string.head_pose_adjust)
+                                            },
+                                            color = Ui.text,
+                                            fontSize = 13.sp
+                                        )
+                                        Text(
+                                            stringResource(R.string.horizontal_rotation_degrees, hpYawDeg.toInt()),
+                                            color = Ui.text, fontSize = 12.sp
+                                        )
+                                        Slider(
+                                            value = hpYawDeg,
+                                            onValueChange = { hpYawDeg = it; pushHeadPose() },
+                                            valueRange = -30f..30f
+                                        )
+                                        Text(
+                                            stringResource(R.string.vertical_rotation_degrees, hpPitchDeg.toInt()),
+                                            color = Ui.text, fontSize = 12.sp
+                                        )
+                                        Slider(
+                                            value = hpPitchDeg,
+                                            onValueChange = { hpPitchDeg = it; pushHeadPose() },
+                                            valueRange = -30f..30f
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            OutlinedButton(onClick = {
+                                                hpLeft = null; hpRight = null; hpMouth = null
+                                                hpStep = 0
+                                                workingEdit = null
+                                            }) { Text(stringResource(R.string.reset_points)) }
+                                        }
+                                    }
+
+                                    EditorTool.CROP -> {
+                                        val g0 = cropWorking ?: geometry
+                                        // El mismo lienzo que dibuja el visor: con un Expand
+                                        // aplicado, la foto base ya no tiene la forma del
+                                        // lienzo, y las proporciones fijas (1:1, 4:3) salian
+                                        // cortadas contra una caja equivocada (#143).
+                                        val frameAspect0 = preview?.let {
+                                            app.revela.core.ViewportMath.canvasAspect(
+                                                it.width, it.height,
+                                                app.revela.core.ViewportMath.pendingTurns(
+                                                    g0.quarterTurns, previewBakedTurns
+                                                )
+                                            )
+                                        } ?: base?.let {
+                                            app.revela.core.ViewportMath.canvasAspect(
+                                                it.width, it.height, g0.quarterTurns
+                                            )
+                                        } ?: 1f
+                                        LaunchedEffect(sourceUri, activeTool) {
+                                            if (activeTool == EditorTool.CROP && workingGeometry == null &&
+                                                g0.cropLeft <= 0f && g0.cropTop <= 0f &&
+                                                g0.cropRight >= 1f && g0.cropBottom >= 1f
+                                            ) {
+                                                workingGeometry = g0.copy(
+                                                    cropLeft = 0.1f, cropTop = 0.1f, cropRight = 0.9f, cropBottom = 0.9f
+                                                )
+                                            }
+                                        }
+                                        CropPanel(
+                                            geometry = cropWorking ?: geometry,
+                                            frameAspect = frameAspect0,
+                                            drawMode = cropDrawMode,
+                                            onDrawModeChange = { cropDrawMode = it },
+                                            onChange = { workingGeometry = it },
+                                            onCommit = {
+                                                workingGeometry?.let { commitGeometry(it) }
+                                                workingGeometry = null
+                                                activeTool = null
+                                            },
+                                            onCancel = {
+                                                workingGeometry = null
+                                                activeTool = null
+                                            }
+                                        )
+                                    }
+
+                                    EditorTool.TUNE -> Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(Ui.panel)
@@ -3521,810 +3393,938 @@ fun EditorScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.Center
+                                                .padding(horizontal = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            listOf(
-                                                "neutral" to R.string.neutral,
-                                                "red" to R.string.red,
-                                                "orange" to R.string.orange,
-                                                "yellow" to R.string.yellow,
-                                                "green" to R.string.green,
-                                                "blue" to R.string.blue
-                                            ).forEach { (id, label) ->
-                                                FilterChip(
-                                                    selected = shownFilter == id,
-                                                    onClick = {
-                                                        // El filtro se PREVISUALIZA, como los tres
-                                                        // deslizadores de abajo: confirmarlo al
-                                                        // tocarlo dejaba la foto en blanco y negro
-                                                        // aunque luego cerraras la herramienta
-                                                        // (#81). Arrastra lo que ya hubiera en los
-                                                        // deslizadores en vez de descartarlo.
-                                                        workingEdit = curB.copy(filter = id)
-                                                        workingRemoval = null
-                                                    },
-                                                    label = { Text(stringResource(label), fontSize = 12.sp) },
-                                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                            IconButton(onClick = { runAuto() }, modifier = Modifier.size(44.dp)) {
+                                                Icon(
+                                                    Icons.Filled.AutoFixHigh,
+                                                    contentDescription = stringResource(R.string.auto),
+                                                    tint = Ui.icon
                                                 )
                                             }
-                                            FilterChip(
-                                                selected = shownFilter == null,
-                                                onClick = {
-                                                    // Volver a color es un borrado, y tambien
-                                                    // espera a Aplicar: si no, cerrar la
-                                                    // herramienta se tragaba el blanco y negro
-                                                    // que ya estuviera guardado (#81).
-                                                    workingEdit = null
-                                                    // Sin nada guardado no hay nada que quitar:
-                                                    // marcarlo sacaria un Aplicar que no aplica.
-                                                    workingRemoval =
-                                                        if (current != null) Tool.BNW else null
-                                                },
-                                                label = { Text(stringResource(R.string.color), fontSize = 12.sp) },
-                                                modifier = Modifier.padding(horizontal = 4.dp)
+                                            Spacer(Modifier.width(10.dp))
+                                            HistogramView(
+                                                bins = histBins,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(40.dp)
                                             )
                                         }
-                                        // El revelado va en su propia fila: el cristal con
-                                        // el que se tomo y como se revelo son dos preguntas,
-                                        // y se elige una de cada. No se guarda cual se pulso
-                                        // porque los tres deslizadores ya lo dicen todo.
-                                        StyleChips(
-                                            ids = app.revela.core.BnwStyle.ids,
-                                            selected = "",
-                                            label = { bnwStyleLabel(it) },
-                                            onSelect = {
-                                                workingEdit = app.revela.core.BnwStyle.applyTo(curB, it)
+                                        AnimatedVisibility(showAutoSnack) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(stringResource(R.string.auto_adjusted), color = Ui.text, fontSize = 13.sp)
+                                                Spacer(Modifier.weight(1f))
+                                                TextButton(onClick = { undoAuto() }) { Text(stringResource(R.string.undo)) }
                                             }
-                                        )
-                                        Column(Modifier.padding(horizontal = 16.dp)) {
-                                            ParamSlider(
-                                                stringResource(R.string.brightness),
-                                                curB.brightness,
-                                                range = -1f..1f
-                                            ) { workingEdit = curB.copy(brightness = it) }
-                                            ParamSlider(
-                                                stringResource(R.string.contrast),
-                                                curB.contrast,
-                                                range = -1f..1f
-                                            ) { workingEdit = curB.copy(contrast = it) }
-                                            ParamSlider(stringResource(R.string.grain), curB.grain) {
-                                                workingEdit = curB.copy(grain = it)
-                                            }
-                                            if (bnwPending) {
-                                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                                    OutlinedButton(onClick = {
-                                                        workingEdit = null
-                                                        workingRemoval = null
-                                                    }) {
-                                                        Text(stringResource(R.string.reset))
-                                                    }
-                                                    Button(onClick = {
-                                                        if (workingRemoval == Tool.BNW) {
-                                                            commitWorkingRemoval(Tool.BNW)
-                                                        } else {
-                                                            commitWorkingEdit(curB)
-                                                        }
-                                                    }) { Text(stringResource(R.string.apply)) }
-                                                }
+                                        }
+                                        // Los cinco parametros no caben de una vez: la fila se
+                                        // desplaza sola hasta el elegido, que ademas se puede
+                                        // cambiar con el gesto vertical sobre la foto.
+                                        val tuneRowState = rememberLazyListState()
+                                        LaunchedEffect(tuneParam) {
+                                            tuneRowState.animateScrollToItem(
+                                                TuneParam.entries.indexOf(tuneParam).coerceAtLeast(0)
+                                            )
+                                        }
+                                        LazyRow(
+                                            state = tuneRowState,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            contentPadding = PaddingValues(horizontal = 12.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            items(TuneParam.entries.toList()) { p ->
+                                                FilterChip(
+                                                    selected = tuneParam == p,
+                                                    onClick = {
+                                                        tuneParam = p
+                                                        dragValue = Float.NaN
+                                                    },
+                                                    label = { Text(stringResource(p.labelRes), fontSize = 12.sp) }
+                                                )
                                             }
                                         }
                                         Text(
-                                            stringResource(R.string.bnw_hint),
+                                            stringResource(R.string.tune_gesture_hint),
                                             color = Ui.textDim,
                                             fontSize = 11.sp,
                                             textAlign = TextAlign.Center,
                                             modifier = Modifier.fillMaxWidth()
                                         )
                                     }
-                                }
 
-                                EditorTool.TONE -> Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Ui.panel)
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    TonalSlider(stringResource(R.string.shadows), effective().tonalShadows) { v ->
-                                        workingAdj = effective().copy(tonalShadows = v)
-                                    }
-                                    TonalSlider(stringResource(R.string.midtones), effective().tonalMidtones) { v ->
-                                        workingAdj = effective().copy(tonalMidtones = v)
-                                    }
-                                    TonalSlider(stringResource(R.string.highlights), effective().tonalHighlights) { v ->
-                                        workingAdj = effective().copy(tonalHighlights = v)
-                                    }
-                                    ParamSlider(
-                                        stringResource(R.string.shadow_protect),
-                                        effective().tonalShadowProtect
-                                    ) { v -> workingAdj = effective().copy(tonalShadowProtect = v) }
-                                    ParamSlider(
-                                        stringResource(R.string.highlight_protect),
-                                        effective().tonalHighlightProtect
-                                    ) { v -> workingAdj = effective().copy(tonalHighlightProtect = v) }
-                                    Text(
-                                        stringResource(R.string.tonal_protect_hint),
-                                        color = Ui.textDim,
-                                        fontSize = 11.sp
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        TextButton(onClick = {
-                                            stack.removeTool(Tool.TONAL)
-                                            stackVersion++
-                                            workingAdj = null
-                                            persistSession()
-                                        }) { Text(stringResource(R.string.reset), color = Ui.textDim) }
-                                        Spacer(Modifier.width(16.dp))
-                                        Button(onClick = {
-                                            commitTonal()
-                                            activeTool = null
-                                        }) { Text(stringResource(R.string.apply)) }
-                                    }
-                                }
-
-                                EditorTool.WB -> Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Ui.panel)
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    TonalSlider(stringResource(R.string.temperature), effective().temperature) { v ->
-                                        workingAdj = effective().copy(temperature = v)
-                                    }
-                                    TonalSlider(stringResource(R.string.tint), effective().tint) { v ->
-                                        workingAdj = effective().copy(tint = v)
-                                    }
-                                    // Automatico y cuentagotas dejan PUESTOS la temperatura y
-                                    // el tinte, no una correccion aparte: siguen siendo los
-                                    // mismos deslizadores de arriba y se pueden retocar.
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                base?.let { b ->
-                                                    val n = app.revela.core.WhiteBalanceMath.auto(b)
-                                                    workingAdj = effective().copy(
-                                                        temperature = n.temperature,
-                                                        tint = n.tint
-                                                    )
-                                                    wbProblem = null
-                                                    wbPicking = false
-                                                }
-                                            },
-                                            enabled = base != null
-                                        ) { Text(stringResource(R.string.auto)) }
-                                        Spacer(Modifier.width(12.dp))
-                                        FilterChip(
-                                            selected = wbPicking,
-                                            onClick = {
-                                                wbPicking = !wbPicking
-                                                wbProblem = null
-                                            },
-                                            label = { Text(stringResource(R.string.wb_pick), fontSize = 12.sp) }
-                                        )
-                                    }
-                                    Text(
-                                        when {
-                                            wbProblem == app.revela.core.WhiteBalanceMath.Problem.CLIPPED ->
-                                                stringResource(R.string.wb_clipped)
-
-                                            wbProblem == app.revela.core.WhiteBalanceMath.Problem.TOO_DARK ->
-                                                stringResource(R.string.wb_too_dark)
-
-                                            wbPicking -> stringResource(R.string.wb_pick_hint)
-                                            else -> stringResource(R.string.wb_hint)
-                                        },
-                                        color = Ui.textDim,
-                                        fontSize = 11.sp,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 4.dp)
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        TextButton(onClick = {
-                                            stack.removeTool(Tool.WHITE_BALANCE)
-                                            stackVersion++
-                                            workingAdj = null
-                                            persistSession()
-                                        }) { Text(stringResource(R.string.reset), color = Ui.textDim) }
-                                        Spacer(Modifier.width(16.dp))
-                                        Button(onClick = {
-                                            val cur = effective()
-                                            stack.apply(
-                                                Edit.WhiteBalance(temperature = cur.temperature, tint = cur.tint)
-                                            )
-                                            stackVersion++
-                                            workingAdj = null
-                                            persistSession()
-                                        }) { Text(stringResource(R.string.apply)) }
-                                    }
-                                }
-
-                                EditorTool.DETAILS -> {
-                                    val cur = (workingEdit as? Edit.Details)
-                                        ?: stack.edits.filterIsInstance<Edit.Details>().firstOrNull()
-                                        ?: Edit.Details()
-                                    Column(
+                                    EditorTool.ROTATE -> Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(Ui.panel)
-                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                            .padding(vertical = 10.dp)
                                     ) {
-                                        TonalSlider(stringResource(R.string.structure), cur.structure) { v ->
-                                            workingEdit = cur.copy(structure = v)
-                                        }
-                                        TonalSlider(stringResource(R.string.sharpening), cur.sharpening) { v ->
-                                            workingEdit = cur.copy(sharpening = v)
-                                        }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            OutlinedButton(onClick = { resetTool(Tool.DETAILS) }) { Text(stringResource(R.string.reset)) }
-                                            Button(onClick = {
-                                                commitWorkingEdit(workingEdit as? Edit.Details ?: cur)
-                                                activeTool = null
-                                            }) { Text(stringResource(R.string.apply)) }
-                                        }
-                                    }
-                                }
-
-                                EditorTool.HDR -> {
-                                    val cur = (workingEdit as? Edit.Hdr)
-                                        ?: stack.edits.filterIsInstance<Edit.Hdr>().firstOrNull()
-                                        ?: app.revela.core.OpeningLook.hdr()
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(Ui.panel)
-                                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    ) {
-                                        StyleChips(
-                                            ids = app.revela.core.HdrStyle.ids,
-                                            selected = cur.style,
-                                            label = { hdrStyleLabel(it) }
-                                        ) { workingEdit = cur.copy(style = it) }
-                                        ParamSlider(stringResource(R.string.intensity), cur.strength) {
-                                            workingEdit = cur.copy(strength = it)
-                                        }
-                                        ParamSlider(
-                                            stringResource(R.string.brightness),
-                                            cur.brightness,
-                                            range = -1f..1f
-                                        ) { workingEdit = cur.copy(brightness = it) }
-                                        ParamSlider(
-                                            stringResource(R.string.saturation),
-                                            cur.saturation,
-                                            range = -1f..1f
-                                        ) { workingEdit = cur.copy(saturation = it) }
-                                        ParamSlider(stringResource(R.string.smoothing), cur.smoothing) {
-                                            workingEdit = cur.copy(smoothing = it)
-                                        }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            OutlinedButton(onClick = { resetTool(Tool.HDR) }) {
-                                                Text(stringResource(R.string.reset))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            // Los iconos de estos dos botones van sin descripcion a
+                                            // proposito: el texto de al lado ya dice que hacen, y
+                                            // describirlos haria que TalkBack lo leyera dos veces.
+                                            OutlinedButton(onClick = { rotateBy(-1) }) {
+                                                Icon(Icons.Filled.RotateLeft, contentDescription = null, tint = Ui.icon)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(stringResource(R.string.rotate_90_left), color = Ui.text)
                                             }
-                                            Button(onClick = {
-                                                commitWorkingEdit(cur)
-                                                activeTool = null
-                                            }) { Text(stringResource(R.string.apply)) }
-                                        }
-                                    }
-                                }
-
-                                EditorTool.GRAIN -> {
-                                    val cur = (workingEdit as? Edit.Grain)
-                                        ?: stack.edits.filterIsInstance<Edit.Grain>().firstOrNull()
-                                        ?: app.revela.core.OpeningLook.grain()
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(Ui.panel)
-                                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    ) {
-                                        ParamSlider(stringResource(R.string.intensity), cur.strength) {
-                                            workingEdit = cur.copy(strength = it)
-                                        }
-                                        ParamSlider(stringResource(R.string.grain_size), cur.size) {
-                                            workingEdit = cur.copy(size = it)
-                                        }
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                stringResource(R.string.coloured_grain),
-                                                color = Ui.text,
-                                                fontSize = 12.sp
-                                            )
-                                            Spacer(Modifier.weight(1f))
-                                            Switch(
-                                                checked = cur.colour,
-                                                onCheckedChange = { workingEdit = cur.copy(colour = it) }
-                                            )
-                                        }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            OutlinedButton(onClick = { resetTool(Tool.GRAIN) }) {
-                                                Text(stringResource(R.string.reset))
+                                            Spacer(Modifier.width(16.dp))
+                                            OutlinedButton(onClick = { rotateBy(1) }) {
+                                                Icon(Icons.Filled.RotateRight, contentDescription = null, tint = Ui.icon)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(stringResource(R.string.rotate_90_right), color = Ui.text)
                                             }
-                                            Button(onClick = {
-                                                commitWorkingEdit(cur)
-                                                activeTool = null
-                                            }) { Text(stringResource(R.string.apply)) }
-                                        }
-                                    }
-                                }
-
-                                EditorTool.GLOW -> {
-                                    val cur = (workingEdit as? Edit.Glow)
-                                        ?: stack.edits.filterIsInstance<Edit.Glow>().firstOrNull()
-                                        ?: app.revela.core.OpeningLook.glow()
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(Ui.panel)
-                                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    ) {
-                                        StyleChips(
-                                            ids = app.revela.core.GlowStyle.ids,
-                                            selected = cur.style,
-                                            label = { glowStyleLabel(it) }
-                                        ) { workingEdit = cur.copy(style = it) }
-                                        ParamSlider(stringResource(R.string.intensity), cur.strength) {
-                                            workingEdit = cur.copy(strength = it)
-                                        }
-                                        ParamSlider(
-                                            stringResource(R.string.saturation),
-                                            cur.saturation,
-                                            range = -1f..1f
-                                        ) { workingEdit = cur.copy(saturation = it) }
-                                        ParamSlider(
-                                            stringResource(R.string.warmth),
-                                            cur.warmth,
-                                            range = -1f..1f
-                                        ) { workingEdit = cur.copy(warmth = it) }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            OutlinedButton(onClick = { resetTool(Tool.GLOW) }) {
-                                                Text(stringResource(R.string.reset))
-                                            }
-                                            Button(onClick = {
-                                                commitWorkingEdit(cur)
-                                                activeTool = null
-                                            }) { Text(stringResource(R.string.apply)) }
-                                        }
-                                    }
-                                }
-
-                                EditorTool.LENS_BLUR -> {
-                                    val cur = (workingEdit as? Edit.LensBlur)
-                                        ?: stack.edits.filterIsInstance<Edit.LensBlur>().firstOrNull()
-                                        ?: app.revela.core.OpeningLook.lensBlur()
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(Ui.panel)
-                                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    ) {
-                                        StyleChips(
-                                            ids = app.revela.core.BlurShape.ids,
-                                            selected = cur.shape,
-                                            label = { blurShapeLabel(it) }
-                                        ) { workingEdit = cur.copy(shape = it) }
-                                        ParamSlider(stringResource(R.string.intensity), cur.strength) {
-                                            workingEdit = cur.copy(strength = it)
-                                        }
-                                        ParamSlider(stringResource(R.string.blur_radius), cur.radius) {
-                                            workingEdit = cur.copy(radius = it)
-                                        }
-                                        ParamSlider(stringResource(R.string.blur_transition), cur.transition) {
-                                            workingEdit = cur.copy(transition = it)
-                                        }
-                                        // El angulo solo manda si la forma tiene orientacion: en un
-                                        // circulo girar no hace absolutamente nada.
-                                        if (cur.shape != app.revela.core.BlurShape.CIRCULAR) {
-                                            ParamSlider(
-                                                stringResource(R.string.blur_angle),
-                                                cur.angleDeg / 180f
-                                            ) { workingEdit = cur.copy(angleDeg = it * 180f) }
-                                        }
-                                        ParamSlider(stringResource(R.string.blur_vignette), cur.vignette) {
-                                            workingEdit = cur.copy(vignette = it)
                                         }
                                         Text(
-                                            stringResource(R.string.blur_center_hint),
+                                            stringResource(R.string.rotate_hint),
                                             color = Ui.textDim,
-                                            fontSize = 11.sp
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            OutlinedButton(onClick = { resetTool(Tool.LENS_BLUR) }) {
-                                                Text(stringResource(R.string.reset))
-                                            }
-                                            Button(onClick = {
-                                                commitWorkingEdit(cur)
-                                                activeTool = null
-                                            }) { Text(stringResource(R.string.apply)) }
-                                        }
-                                    }
-                                }
-
-                                EditorTool.DRAMA -> DramaPanel(
-                                    cur = (workingEdit as? Edit.Drama)
-                                        ?: stack.edits.filterIsInstance<Edit.Drama>().firstOrNull()
-                                        ?: app.revela.core.OpeningLook.drama(),
-                                    onEdit = { workingEdit = it },
-                                    onReset = { resetTool(Tool.DRAMA) },
-                                    onApply = {
-                                        commitWorkingEdit(
-                                            (workingEdit as? Edit.Drama)
-                                                ?: stack.edits.filterIsInstance<Edit.Drama>().firstOrNull()
-                                                ?: app.revela.core.OpeningLook.drama()
-                                        )
-                                        activeTool = null
-                                    }
-                                )
-
-                                EditorTool.VINTAGE -> VintagePanel(
-                                    cur = (workingEdit as? Edit.Vintage)
-                                        ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
-                                        ?: app.revela.core.OpeningLook.vintage(),
-                                    onEdit = { workingEdit = it },
-                                    onReset = { resetTool(Tool.VINTAGE) },
-                                    onApply = {
-                                        commitWorkingEdit(
-                                            (workingEdit as? Edit.Vintage)
-                                                ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
-                                                ?: app.revela.core.OpeningLook.vintage()
-                                        )
-                                        activeTool = null
-                                    }
-                                )
-
-                                EditorTool.GRAINY_FILM -> GrainyFilmPanel(
-                                    cur = (workingEdit as? Edit.GrainyFilm)
-                                        ?: stack.edits.filterIsInstance<Edit.GrainyFilm>().firstOrNull()
-                                        ?: app.revela.core.OpeningLook.grainyFilm(),
-                                    onEdit = { workingEdit = it },
-                                    onReset = { resetTool(Tool.GRAINY_FILM) },
-                                    onApply = {
-                                        commitWorkingEdit(
-                                            (workingEdit as? Edit.GrainyFilm)
-                                                ?: stack.edits.filterIsInstance<Edit.GrainyFilm>().firstOrNull()
-                                                ?: app.revela.core.OpeningLook.grainyFilm()
-                                        )
-                                        activeTool = null
-                                    }
-                                )
-
-                                EditorTool.RETROLUX -> RetroluxPanel(
-                                    cur = (workingEdit as? Edit.Retrolux)
-                                        ?: stack.edits.filterIsInstance<Edit.Retrolux>().firstOrNull()
-                                        ?: app.revela.core.OpeningLook.retrolux(),
-                                    onEdit = { workingEdit = it },
-                                    onReset = { resetTool(Tool.RETROLUX) },
-                                    onApply = {
-                                        commitWorkingEdit(
-                                            (workingEdit as? Edit.Retrolux)
-                                                ?: stack.edits.filterIsInstance<Edit.Retrolux>().firstOrNull()
-                                                ?: app.revela.core.OpeningLook.retrolux()
-                                        )
-                                        activeTool = null
-                                    }
-                                )
-
-                                EditorTool.GRUNGE -> GrungePanel(
-                                    cur = (workingEdit as? Edit.Grunge)
-                                        ?: stack.edits.filterIsInstance<Edit.Grunge>().firstOrNull()
-                                        ?: app.revela.core.OpeningLook.grunge(),
-                                    onEdit = { workingEdit = it },
-                                    onReset = { resetTool(Tool.GRUNGE) },
-                                    onApply = {
-                                        commitWorkingEdit(
-                                            (workingEdit as? Edit.Grunge)
-                                                ?: stack.edits.filterIsInstance<Edit.Grunge>().firstOrNull()
-                                                ?: app.revela.core.OpeningLook.grunge()
-                                        )
-                                        activeTool = null
-                                    }
-                                )
-
-                                EditorTool.NOIR -> NoirPanel(
-                                    cur = (workingEdit as? Edit.Noir)
-                                        ?: stack.edits.filterIsInstance<Edit.Noir>().firstOrNull()
-                                        ?: app.revela.core.OpeningLook.noir(),
-                                    onEdit = { workingEdit = it },
-                                    onReset = { resetTool(Tool.NOIR) },
-                                    onApply = {
-                                        commitWorkingEdit(
-                                            (workingEdit as? Edit.Noir)
-                                                ?: stack.edits.filterIsInstance<Edit.Noir>().firstOrNull()
-                                                ?: app.revela.core.OpeningLook.noir()
-                                        )
-                                        activeTool = null
-                                    }
-                                )
-
-                                EditorTool.PORTRAIT -> {
-                                    val cur = (workingEdit as? Edit.Portrait)
-                                        ?: stack.edits.filterIsInstance<Edit.Portrait>().firstOrNull()
-                                        ?: app.revela.core.OpeningLook.portrait().withFace(detectedFace)
-                                    PortraitPanel(
-                                        cur = cur,
-                                        onEdit = { workingEdit = it },
-                                        onReset = { resetTool(Tool.PORTRAIT) },
-                                        onApply = {
-                                            commitWorkingEdit(cur)
-                                            activeTool = null
-                                        }
-                                    )
-                                }
-
-                                EditorTool.DOUBLE_EXPO -> {
-                                    val cur = currentDoubleExpo()
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(Ui.panel)
-                                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    ) {
-                                        Row(
+                                            fontSize = 11.sp,
+                                            textAlign = TextAlign.Center,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.Center
-                                        ) {
-                                            listOf(
-                                                "normal" to R.string.blend_normal,
-                                                "add" to R.string.blend_add,
-                                                "overlay" to R.string.blend_overlay,
-                                                "subtract" to R.string.blend_subtract,
-                                                "screen" to R.string.blend_screen,
-                                                "multiply" to R.string.blend_multiply,
-                                                "lighten" to R.string.blend_lighten,
-                                                "darken" to R.string.blend_darken
-                                            ).forEach { (id, label) ->
-                                                FilterChip(
-                                                    selected = cur.blend == id,
-                                                    onClick = { workingEdit = cur.copy(blend = id) },
-                                                    label = { Text(stringResource(label), fontSize = 12.sp) },
-                                                    modifier = Modifier.padding(horizontal = 4.dp)
-                                                )
-                                            }
-                                        }
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            OutlinedButton(onClick = {
-                                                overlayPickerLauncher.launch(
-                                                    PickVisualMediaRequest(
-                                                        ActivityResultContracts.PickVisualMedia.ImageOnly
-                                                    )
-                                                )
-                                            }) { Text(stringResource(R.string.second_photo)) }
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(
-                                                if (overlayImage != null) stringResource(R.string.loaded) else stringResource(R.string.no_image),
-                                                color = Ui.textDim,
-                                                fontSize = 12.sp
-                                            )
-                                        }
-                                        Text(stringResource(R.string.opacity_percent, (cur.opacity * 100).toInt()), color = Ui.text, fontSize = 13.sp)
-                                        Slider(
-                                            value = cur.opacity,
-                                            onValueChange = { workingEdit = cur.copy(opacity = it) },
-                                            valueRange = 0f..1f
+                                                .padding(top = 6.dp)
                                         )
-                                        Text(
-                                            stringResource(R.string.scale_rotation_combo, (cur.scale * 100).toInt(), cur.rotationDeg.toInt()),
-                                            color = Ui.text, fontSize = 13.sp
-                                        )
-                                        Slider(
-                                            value = cur.scale,
-                                            onValueChange = { workingEdit = cur.copy(scale = it) },
-                                            valueRange = 0.5f..2f
-                                        )
-                                        Slider(
-                                            value = cur.rotationDeg,
-                                            onValueChange = { workingEdit = cur.copy(rotationDeg = it) },
-                                            valueRange = -45f..45f
-                                        )
-                                        Text(
-                                            stringResource(R.string.double_expo_hint),
-                                            color = Ui.textDim, fontSize = 12.sp
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            OutlinedButton(onClick = {
-                                                resetTool(Tool.DOUBLE_EXPO)
-                                                // La foto se va con la capa: la carga de
-                                                // abajo ve que ya no hay URI y la suelta.
-                                            }) { Text(stringResource(R.string.reset)) }
-                                            Button(
-                                                // Sin 2a foto no hay doble exposicion que
-                                                // aplicar: antes dejaba una capa en la pila
-                                                // que no pintaba nada (#126).
-                                                enabled = cur.uri != null,
-                                                onClick = {
-                                                    commitWorkingEdit(cur)
-                                                    activeTool = null
-                                                }
-                                            ) { Text(stringResource(R.string.apply)) }
-                                        }
                                     }
-                                }
 
-                                EditorTool.TEXT -> {
-                                    val cur = (workingEdit as? Edit.TextOverlay)
-                                        ?: stack.edits.filterIsInstance<Edit.TextOverlay>().firstOrNull()
-                                        ?: Edit.TextOverlay()
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(Ui.panel)
-                                            // El panel de texto es el que mas controles
-                                            // tiene; con tope y scroll propio la foto no
-                                            // se queda sin sitio (#46).
-                                            .heightIn(max = 470.dp)
-                                            .verticalScroll(rememberScrollState())
-                                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    ) {
-                                        OutlinedTextField(
-                                            value = cur.content,
-                                            onValueChange = { workingEdit = cur.copy(content = it) },
-                                            label = { Text(stringResource(R.string.tool_text)) },
-                                            singleLine = true,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                        StyleChips(
-                                            ids = app.revela.core.TextPreset.ids,
-                                            selected = "",
-                                            label = { textPresetLabel(it) },
-                                            onSelect = {
-                                                workingEdit = app.revela.core.TextPreset.applyTo(cur, it)
-                                            }
-                                        )
-                                        StyleChips(
-                                            ids = app.revela.core.TextFont.ids,
-                                            selected = cur.font,
-                                            label = { textFontLabel(it) },
-                                            onSelect = { workingEdit = cur.copy(font = it) }
-                                        )
-                                        ColorSwatches(
-                                            elegido = cur.colorInt,
-                                            onSelect = { workingEdit = cur.copy(colorInt = it) }
-                                        )
-                                        Text(stringResource(R.string.size_percent, (cur.sizePct * 100).toInt()), color = Ui.text, fontSize = 13.sp)
-                                        Slider(
-                                            value = cur.sizePct,
-                                            onValueChange = { workingEdit = cur.copy(sizePct = it) },
-                                            valueRange = 0.02f..0.5f
-                                        )
-                                        Text(
-                                            stringResource(
-                                                R.string.text_opacity_percent,
-                                                (cur.opacity * 100).toInt()
-                                            ),
-                                            color = Ui.text, fontSize = 13.sp
-                                        )
-                                        Slider(
-                                            value = cur.opacity,
-                                            onValueChange = { workingEdit = cur.copy(opacity = it) },
-                                            valueRange = 0f..1f
-                                        )
-                                        Text(
-                                            stringResource(R.string.text_rotation_deg, cur.rotationDeg.toInt()),
-                                            color = Ui.text, fontSize = 13.sp
-                                        )
-                                        Slider(
-                                            value = cur.rotationDeg,
-                                            onValueChange = { workingEdit = cur.copy(rotationDeg = it) },
-                                            valueRange = -180f..180f
-                                        )
-                                        Text(
-                                            stringResource(
-                                                R.string.text_outline_percent,
-                                                (cur.outlinePct * 100).toInt()
-                                            ),
-                                            color = Ui.text, fontSize = 13.sp
-                                        )
-                                        Slider(
-                                            value = cur.outlinePct,
-                                            onValueChange = { workingEdit = cur.copy(outlinePct = it) },
-                                            valueRange = 0f..0.15f
-                                        )
-                                        Row(
+                                    EditorTool.BNW -> {
+                                        val current = currentBnwFilter()
+                                        // El edit en curso manda sobre el de la pila: los tres
+                                        // deslizadores se previsualizan antes de confirmarse.
+                                        val curB = (workingEdit as? Edit.Bnw)
+                                            ?: stack.edits.filterIsInstance<Edit.Bnw>().lastOrNull()
+                                            ?: Edit.Bnw()
+                                        // Filtro que se ve AHORA en pantalla, que es el que
+                                        // tiene que salir marcado: el del edit en curso si lo
+                                        // hay, ninguno si se esta quitando la conversion, y el
+                                        // de la pila en reposo.
+                                        val shownFilter = when {
+                                            workingRemoval == Tool.BNW -> null
+                                            workingEdit is Edit.Bnw -> curB.filter
+                                            else -> current
+                                        }
+                                        val bnwPending =
+                                            workingEdit is Edit.Bnw || workingRemoval == Tool.BNW
+                                        Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.Center
+                                                .background(Ui.panel)
+                                                .padding(vertical = 8.dp)
                                         ) {
-                                            listOf("top" to R.string.top, "center" to R.string.center, "bottom" to R.string.bottom)
-                                                .forEach { (id, label) ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(rememberScrollState()),
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                listOf(
+                                                    "neutral" to R.string.neutral,
+                                                    "red" to R.string.red,
+                                                    "orange" to R.string.orange,
+                                                    "yellow" to R.string.yellow,
+                                                    "green" to R.string.green,
+                                                    "blue" to R.string.blue
+                                                ).forEach { (id, label) ->
                                                     FilterChip(
-                                                        // Elegir gravedad DEVUELVE el texto a su
-                                                        // sitio: es la unica forma de deshacer un
-                                                        // arrastre sin borrar el texto.
-                                                        selected = cur.gravity == id && !cur.placed,
+                                                        selected = shownFilter == id,
                                                         onClick = {
-                                                            workingEdit = cur.copy(
-                                                                gravity = id, posX = -1f, posY = -1f
-                                                            )
+                                                            // El filtro se PREVISUALIZA, como los tres
+                                                            // deslizadores de abajo: confirmarlo al
+                                                            // tocarlo dejaba la foto en blanco y negro
+                                                            // aunque luego cerraras la herramienta
+                                                            // (#81). Arrastra lo que ya hubiera en los
+                                                            // deslizadores en vez de descartarlo.
+                                                            workingEdit = curB.copy(filter = id)
+                                                            workingRemoval = null
                                                         },
                                                         label = { Text(stringResource(label), fontSize = 12.sp) },
                                                         modifier = Modifier.padding(horizontal = 4.dp)
                                                     )
                                                 }
-                                            FilterChip(
-                                                selected = cur.inverted,
-                                                onClick = { workingEdit = cur.copy(inverted = !cur.inverted) },
-                                                label = {
-                                                    Text(stringResource(R.string.text_invert), fontSize = 12.sp)
-                                                },
-                                                modifier = Modifier.padding(horizontal = 4.dp)
+                                                FilterChip(
+                                                    selected = shownFilter == null,
+                                                    onClick = {
+                                                        // Volver a color es un borrado, y tambien
+                                                        // espera a Aplicar: si no, cerrar la
+                                                        // herramienta se tragaba el blanco y negro
+                                                        // que ya estuviera guardado (#81).
+                                                        workingEdit = null
+                                                        // Sin nada guardado no hay nada que quitar:
+                                                        // marcarlo sacaria un Aplicar que no aplica.
+                                                        workingRemoval =
+                                                            if (current != null) Tool.BNW else null
+                                                    },
+                                                    label = { Text(stringResource(R.string.color), fontSize = 12.sp) },
+                                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                                )
+                                            }
+                                            // El revelado va en su propia fila: el cristal con
+                                            // el que se tomo y como se revelo son dos preguntas,
+                                            // y se elige una de cada. No se guarda cual se pulso
+                                            // porque los tres deslizadores ya lo dicen todo.
+                                            StyleChips(
+                                                ids = app.revela.core.BnwStyle.ids,
+                                                selected = "",
+                                                label = { bnwStyleLabel(it) },
+                                                onSelect = {
+                                                    workingEdit = app.revela.core.BnwStyle.applyTo(curB, it)
+                                                }
+                                            )
+                                            Column(Modifier.padding(horizontal = 16.dp)) {
+                                                ParamSlider(
+                                                    stringResource(R.string.brightness),
+                                                    curB.brightness,
+                                                    range = -1f..1f
+                                                ) { workingEdit = curB.copy(brightness = it) }
+                                                ParamSlider(
+                                                    stringResource(R.string.contrast),
+                                                    curB.contrast,
+                                                    range = -1f..1f
+                                                ) { workingEdit = curB.copy(contrast = it) }
+                                                ParamSlider(stringResource(R.string.grain), curB.grain) {
+                                                    workingEdit = curB.copy(grain = it)
+                                                }
+                                                if (bnwPending) {
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                        OutlinedButton(onClick = {
+                                                            workingEdit = null
+                                                            workingRemoval = null
+                                                        }) {
+                                                            Text(stringResource(R.string.reset))
+                                                        }
+                                                        Button(onClick = {
+                                                            if (workingRemoval == Tool.BNW) {
+                                                                commitWorkingRemoval(Tool.BNW)
+                                                            } else {
+                                                                commitWorkingEdit(curB)
+                                                            }
+                                                        }) { Text(stringResource(R.string.apply)) }
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                stringResource(R.string.bnw_hint),
+                                                color = Ui.textDim,
+                                                fontSize = 11.sp,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth()
                                             )
                                         }
-                                        Text(
-                                            stringResource(R.string.text_invert_hint),
-                                            color = Ui.textDim, fontSize = 12.sp
-                                        )
-                                        Text(
-                                            stringResource(
-                                                if (cur.placed) R.string.text_placed_hint
-                                                else R.string.text_drag_hint
-                                            ),
-                                            color = Ui.textDim, fontSize = 12.sp
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            OutlinedButton(onClick = { resetTool(Tool.TEXT) }) { Text(stringResource(R.string.reset)) }
-                                            Button(onClick = {
-                                                commitWorkingEdit(workingEdit as? Edit.TextOverlay ?: cur)
-                                                activeTool = null
-                                            }) { Text(stringResource(R.string.apply)) }
-                                        }
                                     }
-                                }
 
-                                EditorTool.FRAME -> {
-                                    val cur = (workingEdit as? Edit.Frame)
-                                        ?: stack.edits.filterIsInstance<Edit.Frame>().firstOrNull()
-                                        ?: Edit.Frame()
-                                    Column(
+                                    EditorTool.TONE -> Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(Ui.panel)
                                             .padding(horizontal = 16.dp, vertical = 8.dp)
                                     ) {
-                                        ColorSwatches(
-                                            elegido = cur.colorInt,
-                                            onSelect = { workingEdit = cur.copy(colorInt = it) }
+                                        TonalSlider(stringResource(R.string.shadows), effective().tonalShadows) { v ->
+                                            workingAdj = effective().copy(tonalShadows = v)
+                                        }
+                                        TonalSlider(stringResource(R.string.midtones), effective().tonalMidtones) { v ->
+                                            workingAdj = effective().copy(tonalMidtones = v)
+                                        }
+                                        TonalSlider(stringResource(R.string.highlights), effective().tonalHighlights) { v ->
+                                            workingAdj = effective().copy(tonalHighlights = v)
+                                        }
+                                        ParamSlider(
+                                            stringResource(R.string.shadow_protect),
+                                            effective().tonalShadowProtect
+                                        ) { v -> workingAdj = effective().copy(tonalShadowProtect = v) }
+                                        ParamSlider(
+                                            stringResource(R.string.highlight_protect),
+                                            effective().tonalHighlightProtect
+                                        ) { v -> workingAdj = effective().copy(tonalHighlightProtect = v) }
+                                        Text(
+                                            stringResource(R.string.tonal_protect_hint),
+                                            color = Ui.textDim,
+                                            fontSize = 11.sp
                                         )
-                                        StyleChips(
-                                            ids = app.revela.core.FrameStyle.ids,
-                                            selected = cur.style,
-                                            label = { frameStyleLabel(it) },
-                                            onSelect = { workingEdit = cur.copy(style = it) }
-                                        )
-                                        Text(stringResource(R.string.thickness_percent, (cur.widthPct * 100).toInt()), color = Ui.text, fontSize = 13.sp)
-                                        Slider(
-                                            value = cur.widthPct,
-                                            onValueChange = { workingEdit = cur.copy(widthPct = it) },
-                                            valueRange = 0.01f..0.25f
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            OutlinedButton(onClick = { resetTool(Tool.FRAME) }) { Text(stringResource(R.string.reset)) }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            TextButton(onClick = {
+                                                stack.removeTool(Tool.TONAL)
+                                                stackVersion++
+                                                workingAdj = null
+                                                persistSession()
+                                            }) { Text(stringResource(R.string.reset), color = Ui.textDim) }
+                                            Spacer(Modifier.width(16.dp))
                                             Button(onClick = {
-                                                commitWorkingEdit(workingEdit as? Edit.Frame ?: cur)
+                                                commitTonal()
                                                 activeTool = null
                                             }) { Text(stringResource(R.string.apply)) }
                                         }
                                     }
+
+                                    EditorTool.WB -> Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Ui.panel)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    ) {
+                                        TonalSlider(stringResource(R.string.temperature), effective().temperature) { v ->
+                                            workingAdj = effective().copy(temperature = v)
+                                        }
+                                        TonalSlider(stringResource(R.string.tint), effective().tint) { v ->
+                                            workingAdj = effective().copy(tint = v)
+                                        }
+                                        // Automatico y cuentagotas dejan PUESTOS la temperatura y
+                                        // el tinte, no una correccion aparte: siguen siendo los
+                                        // mismos deslizadores de arriba y se pueden retocar.
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    base?.let { b ->
+                                                        val n = app.revela.core.WhiteBalanceMath.auto(b)
+                                                        workingAdj = effective().copy(
+                                                            temperature = n.temperature,
+                                                            tint = n.tint
+                                                        )
+                                                        wbProblem = null
+                                                        wbPicking = false
+                                                    }
+                                                },
+                                                enabled = base != null
+                                            ) { Text(stringResource(R.string.auto)) }
+                                            Spacer(Modifier.width(12.dp))
+                                            FilterChip(
+                                                selected = wbPicking,
+                                                onClick = {
+                                                    wbPicking = !wbPicking
+                                                    wbProblem = null
+                                                },
+                                                label = { Text(stringResource(R.string.wb_pick), fontSize = 12.sp) }
+                                            )
+                                        }
+                                        Text(
+                                            when {
+                                                wbProblem == app.revela.core.WhiteBalanceMath.Problem.CLIPPED ->
+                                                    stringResource(R.string.wb_clipped)
+
+                                                wbProblem == app.revela.core.WhiteBalanceMath.Problem.TOO_DARK ->
+                                                    stringResource(R.string.wb_too_dark)
+
+                                                wbPicking -> stringResource(R.string.wb_pick_hint)
+                                                else -> stringResource(R.string.wb_hint)
+                                            },
+                                            color = Ui.textDim,
+                                            fontSize = 11.sp,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 4.dp)
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            TextButton(onClick = {
+                                                stack.removeTool(Tool.WHITE_BALANCE)
+                                                stackVersion++
+                                                workingAdj = null
+                                                persistSession()
+                                            }) { Text(stringResource(R.string.reset), color = Ui.textDim) }
+                                            Spacer(Modifier.width(16.dp))
+                                            Button(onClick = {
+                                                val cur = effective()
+                                                stack.apply(
+                                                    Edit.WhiteBalance(temperature = cur.temperature, tint = cur.tint)
+                                                )
+                                                stackVersion++
+                                                workingAdj = null
+                                                persistSession()
+                                            }) { Text(stringResource(R.string.apply)) }
+                                        }
+                                    }
+
+                                    EditorTool.DETAILS -> {
+                                        val cur = (workingEdit as? Edit.Details)
+                                            ?: stack.edits.filterIsInstance<Edit.Details>().firstOrNull()
+                                            ?: Edit.Details()
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Ui.panel)
+                                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        ) {
+                                            TonalSlider(stringResource(R.string.structure), cur.structure) { v ->
+                                                workingEdit = cur.copy(structure = v)
+                                            }
+                                            TonalSlider(stringResource(R.string.sharpening), cur.sharpening) { v ->
+                                                workingEdit = cur.copy(sharpening = v)
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                OutlinedButton(onClick = { resetTool(Tool.DETAILS) }) { Text(stringResource(R.string.reset)) }
+                                                Button(onClick = {
+                                                    commitWorkingEdit(workingEdit as? Edit.Details ?: cur)
+                                                    activeTool = null
+                                                }) { Text(stringResource(R.string.apply)) }
+                                            }
+                                        }
+                                    }
+
+                                    EditorTool.HDR -> {
+                                        val cur = (workingEdit as? Edit.Hdr)
+                                            ?: stack.edits.filterIsInstance<Edit.Hdr>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.hdr()
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Ui.panel)
+                                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        ) {
+                                            StyleChips(
+                                                ids = app.revela.core.HdrStyle.ids,
+                                                selected = cur.style,
+                                                label = { hdrStyleLabel(it) }
+                                            ) { workingEdit = cur.copy(style = it) }
+                                            ParamSlider(stringResource(R.string.intensity), cur.strength) {
+                                                workingEdit = cur.copy(strength = it)
+                                            }
+                                            ParamSlider(
+                                                stringResource(R.string.brightness),
+                                                cur.brightness,
+                                                range = -1f..1f
+                                            ) { workingEdit = cur.copy(brightness = it) }
+                                            ParamSlider(
+                                                stringResource(R.string.saturation),
+                                                cur.saturation,
+                                                range = -1f..1f
+                                            ) { workingEdit = cur.copy(saturation = it) }
+                                            ParamSlider(stringResource(R.string.smoothing), cur.smoothing) {
+                                                workingEdit = cur.copy(smoothing = it)
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                OutlinedButton(onClick = { resetTool(Tool.HDR) }) {
+                                                    Text(stringResource(R.string.reset))
+                                                }
+                                                Button(onClick = {
+                                                    commitWorkingEdit(cur)
+                                                    activeTool = null
+                                                }) { Text(stringResource(R.string.apply)) }
+                                            }
+                                        }
+                                    }
+
+                                    EditorTool.GRAIN -> {
+                                        val cur = (workingEdit as? Edit.Grain)
+                                            ?: stack.edits.filterIsInstance<Edit.Grain>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.grain()
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Ui.panel)
+                                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        ) {
+                                            ParamSlider(stringResource(R.string.intensity), cur.strength) {
+                                                workingEdit = cur.copy(strength = it)
+                                            }
+                                            ParamSlider(stringResource(R.string.grain_size), cur.size) {
+                                                workingEdit = cur.copy(size = it)
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    stringResource(R.string.coloured_grain),
+                                                    color = Ui.text,
+                                                    fontSize = 12.sp
+                                                )
+                                                Spacer(Modifier.weight(1f))
+                                                Switch(
+                                                    checked = cur.colour,
+                                                    onCheckedChange = { workingEdit = cur.copy(colour = it) }
+                                                )
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                OutlinedButton(onClick = { resetTool(Tool.GRAIN) }) {
+                                                    Text(stringResource(R.string.reset))
+                                                }
+                                                Button(onClick = {
+                                                    commitWorkingEdit(cur)
+                                                    activeTool = null
+                                                }) { Text(stringResource(R.string.apply)) }
+                                            }
+                                        }
+                                    }
+
+                                    EditorTool.GLOW -> {
+                                        val cur = (workingEdit as? Edit.Glow)
+                                            ?: stack.edits.filterIsInstance<Edit.Glow>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.glow()
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Ui.panel)
+                                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        ) {
+                                            StyleChips(
+                                                ids = app.revela.core.GlowStyle.ids,
+                                                selected = cur.style,
+                                                label = { glowStyleLabel(it) }
+                                            ) { workingEdit = cur.copy(style = it) }
+                                            ParamSlider(stringResource(R.string.intensity), cur.strength) {
+                                                workingEdit = cur.copy(strength = it)
+                                            }
+                                            ParamSlider(
+                                                stringResource(R.string.saturation),
+                                                cur.saturation,
+                                                range = -1f..1f
+                                            ) { workingEdit = cur.copy(saturation = it) }
+                                            ParamSlider(
+                                                stringResource(R.string.warmth),
+                                                cur.warmth,
+                                                range = -1f..1f
+                                            ) { workingEdit = cur.copy(warmth = it) }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                OutlinedButton(onClick = { resetTool(Tool.GLOW) }) {
+                                                    Text(stringResource(R.string.reset))
+                                                }
+                                                Button(onClick = {
+                                                    commitWorkingEdit(cur)
+                                                    activeTool = null
+                                                }) { Text(stringResource(R.string.apply)) }
+                                            }
+                                        }
+                                    }
+
+                                    EditorTool.LENS_BLUR -> {
+                                        val cur = (workingEdit as? Edit.LensBlur)
+                                            ?: stack.edits.filterIsInstance<Edit.LensBlur>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.lensBlur()
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Ui.panel)
+                                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        ) {
+                                            StyleChips(
+                                                ids = app.revela.core.BlurShape.ids,
+                                                selected = cur.shape,
+                                                label = { blurShapeLabel(it) }
+                                            ) { workingEdit = cur.copy(shape = it) }
+                                            ParamSlider(stringResource(R.string.intensity), cur.strength) {
+                                                workingEdit = cur.copy(strength = it)
+                                            }
+                                            ParamSlider(stringResource(R.string.blur_radius), cur.radius) {
+                                                workingEdit = cur.copy(radius = it)
+                                            }
+                                            ParamSlider(stringResource(R.string.blur_transition), cur.transition) {
+                                                workingEdit = cur.copy(transition = it)
+                                            }
+                                            // El angulo solo manda si la forma tiene orientacion: en un
+                                            // circulo girar no hace absolutamente nada.
+                                            if (cur.shape != app.revela.core.BlurShape.CIRCULAR) {
+                                                ParamSlider(
+                                                    stringResource(R.string.blur_angle),
+                                                    cur.angleDeg / 180f
+                                                ) { workingEdit = cur.copy(angleDeg = it * 180f) }
+                                            }
+                                            ParamSlider(stringResource(R.string.blur_vignette), cur.vignette) {
+                                                workingEdit = cur.copy(vignette = it)
+                                            }
+                                            Text(
+                                                stringResource(R.string.blur_center_hint),
+                                                color = Ui.textDim,
+                                                fontSize = 11.sp
+                                            )
+                                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                OutlinedButton(onClick = { resetTool(Tool.LENS_BLUR) }) {
+                                                    Text(stringResource(R.string.reset))
+                                                }
+                                                Button(onClick = {
+                                                    commitWorkingEdit(cur)
+                                                    activeTool = null
+                                                }) { Text(stringResource(R.string.apply)) }
+                                            }
+                                        }
+                                    }
+
+                                    EditorTool.DRAMA -> DramaPanel(
+                                        cur = (workingEdit as? Edit.Drama)
+                                            ?: stack.edits.filterIsInstance<Edit.Drama>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.drama(),
+                                        onEdit = { workingEdit = it },
+                                        onReset = { resetTool(Tool.DRAMA) },
+                                        onApply = {
+                                            commitWorkingEdit(
+                                                (workingEdit as? Edit.Drama)
+                                                    ?: stack.edits.filterIsInstance<Edit.Drama>().firstOrNull()
+                                                    ?: app.revela.core.OpeningLook.drama()
+                                            )
+                                            activeTool = null
+                                        }
+                                    )
+
+                                    EditorTool.VINTAGE -> VintagePanel(
+                                        cur = (workingEdit as? Edit.Vintage)
+                                            ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.vintage(),
+                                        onEdit = { workingEdit = it },
+                                        onReset = { resetTool(Tool.VINTAGE) },
+                                        onApply = {
+                                            commitWorkingEdit(
+                                                (workingEdit as? Edit.Vintage)
+                                                    ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
+                                                    ?: app.revela.core.OpeningLook.vintage()
+                                            )
+                                            activeTool = null
+                                        }
+                                    )
+
+                                    EditorTool.GRAINY_FILM -> GrainyFilmPanel(
+                                        cur = (workingEdit as? Edit.GrainyFilm)
+                                            ?: stack.edits.filterIsInstance<Edit.GrainyFilm>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.grainyFilm(),
+                                        onEdit = { workingEdit = it },
+                                        onReset = { resetTool(Tool.GRAINY_FILM) },
+                                        onApply = {
+                                            commitWorkingEdit(
+                                                (workingEdit as? Edit.GrainyFilm)
+                                                    ?: stack.edits.filterIsInstance<Edit.GrainyFilm>().firstOrNull()
+                                                    ?: app.revela.core.OpeningLook.grainyFilm()
+                                            )
+                                            activeTool = null
+                                        }
+                                    )
+
+                                    EditorTool.RETROLUX -> RetroluxPanel(
+                                        cur = (workingEdit as? Edit.Retrolux)
+                                            ?: stack.edits.filterIsInstance<Edit.Retrolux>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.retrolux(),
+                                        onEdit = { workingEdit = it },
+                                        onReset = { resetTool(Tool.RETROLUX) },
+                                        onApply = {
+                                            commitWorkingEdit(
+                                                (workingEdit as? Edit.Retrolux)
+                                                    ?: stack.edits.filterIsInstance<Edit.Retrolux>().firstOrNull()
+                                                    ?: app.revela.core.OpeningLook.retrolux()
+                                            )
+                                            activeTool = null
+                                        }
+                                    )
+
+                                    EditorTool.GRUNGE -> GrungePanel(
+                                        cur = (workingEdit as? Edit.Grunge)
+                                            ?: stack.edits.filterIsInstance<Edit.Grunge>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.grunge(),
+                                        onEdit = { workingEdit = it },
+                                        onReset = { resetTool(Tool.GRUNGE) },
+                                        onApply = {
+                                            commitWorkingEdit(
+                                                (workingEdit as? Edit.Grunge)
+                                                    ?: stack.edits.filterIsInstance<Edit.Grunge>().firstOrNull()
+                                                    ?: app.revela.core.OpeningLook.grunge()
+                                            )
+                                            activeTool = null
+                                        }
+                                    )
+
+                                    EditorTool.NOIR -> NoirPanel(
+                                        cur = (workingEdit as? Edit.Noir)
+                                            ?: stack.edits.filterIsInstance<Edit.Noir>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.noir(),
+                                        onEdit = { workingEdit = it },
+                                        onReset = { resetTool(Tool.NOIR) },
+                                        onApply = {
+                                            commitWorkingEdit(
+                                                (workingEdit as? Edit.Noir)
+                                                    ?: stack.edits.filterIsInstance<Edit.Noir>().firstOrNull()
+                                                    ?: app.revela.core.OpeningLook.noir()
+                                            )
+                                            activeTool = null
+                                        }
+                                    )
+
+                                    EditorTool.PORTRAIT -> {
+                                        val cur = (workingEdit as? Edit.Portrait)
+                                            ?: stack.edits.filterIsInstance<Edit.Portrait>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.portrait().withFace(detectedFace)
+                                        PortraitPanel(
+                                            cur = cur,
+                                            onEdit = { workingEdit = it },
+                                            onReset = { resetTool(Tool.PORTRAIT) },
+                                            onApply = {
+                                                commitWorkingEdit(cur)
+                                                activeTool = null
+                                            }
+                                        )
+                                    }
+
+                                    EditorTool.DOUBLE_EXPO -> {
+                                        val cur = currentDoubleExpo()
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Ui.panel)
+                                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(rememberScrollState()),
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                listOf(
+                                                    "normal" to R.string.blend_normal,
+                                                    "add" to R.string.blend_add,
+                                                    "overlay" to R.string.blend_overlay,
+                                                    "subtract" to R.string.blend_subtract,
+                                                    "screen" to R.string.blend_screen,
+                                                    "multiply" to R.string.blend_multiply,
+                                                    "lighten" to R.string.blend_lighten,
+                                                    "darken" to R.string.blend_darken
+                                                ).forEach { (id, label) ->
+                                                    FilterChip(
+                                                        selected = cur.blend == id,
+                                                        onClick = { workingEdit = cur.copy(blend = id) },
+                                                        label = { Text(stringResource(label), fontSize = 12.sp) },
+                                                        modifier = Modifier.padding(horizontal = 4.dp)
+                                                    )
+                                                }
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                OutlinedButton(onClick = {
+                                                    overlayPickerLauncher.launch(
+                                                        PickVisualMediaRequest(
+                                                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                                                        )
+                                                    )
+                                                }) { Text(stringResource(R.string.second_photo)) }
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    if (overlayImage != null) stringResource(R.string.loaded) else stringResource(R.string.no_image),
+                                                    color = Ui.textDim,
+                                                    fontSize = 12.sp
+                                                )
+                                            }
+                                            Text(stringResource(R.string.opacity_percent, (cur.opacity * 100).toInt()), color = Ui.text, fontSize = 13.sp)
+                                            Slider(
+                                                value = cur.opacity,
+                                                onValueChange = { workingEdit = cur.copy(opacity = it) },
+                                                valueRange = 0f..1f
+                                            )
+                                            Text(
+                                                stringResource(R.string.scale_rotation_combo, (cur.scale * 100).toInt(), cur.rotationDeg.toInt()),
+                                                color = Ui.text, fontSize = 13.sp
+                                            )
+                                            Slider(
+                                                value = cur.scale,
+                                                onValueChange = { workingEdit = cur.copy(scale = it) },
+                                                valueRange = 0.5f..2f
+                                            )
+                                            Slider(
+                                                value = cur.rotationDeg,
+                                                onValueChange = { workingEdit = cur.copy(rotationDeg = it) },
+                                                valueRange = -45f..45f
+                                            )
+                                            Text(
+                                                stringResource(R.string.double_expo_hint),
+                                                color = Ui.textDim, fontSize = 12.sp
+                                            )
+                                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                OutlinedButton(onClick = {
+                                                    resetTool(Tool.DOUBLE_EXPO)
+                                                    // La foto se va con la capa: la carga de
+                                                    // abajo ve que ya no hay URI y la suelta.
+                                                }) { Text(stringResource(R.string.reset)) }
+                                                Button(
+                                                    // Sin 2a foto no hay doble exposicion que
+                                                    // aplicar: antes dejaba una capa en la pila
+                                                    // que no pintaba nada (#126).
+                                                    enabled = cur.uri != null,
+                                                    onClick = {
+                                                        commitWorkingEdit(cur)
+                                                        activeTool = null
+                                                    }
+                                                ) { Text(stringResource(R.string.apply)) }
+                                            }
+                                        }
+                                    }
+
+                                    EditorTool.TEXT -> {
+                                        val cur = (workingEdit as? Edit.TextOverlay)
+                                            ?: stack.edits.filterIsInstance<Edit.TextOverlay>().firstOrNull()
+                                            ?: Edit.TextOverlay()
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Ui.panel)
+                                                // El panel de texto es el que mas controles
+                                                // tiene; con tope y scroll propio la foto no
+                                                // se queda sin sitio (#46).
+                                                .heightIn(max = 470.dp)
+                                                .verticalScroll(rememberScrollState())
+                                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        ) {
+                                            OutlinedTextField(
+                                                value = cur.content,
+                                                onValueChange = { workingEdit = cur.copy(content = it) },
+                                                label = { Text(stringResource(R.string.tool_text)) },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                            StyleChips(
+                                                ids = app.revela.core.TextPreset.ids,
+                                                selected = "",
+                                                label = { textPresetLabel(it) },
+                                                onSelect = {
+                                                    workingEdit = app.revela.core.TextPreset.applyTo(cur, it)
+                                                }
+                                            )
+                                            StyleChips(
+                                                ids = app.revela.core.TextFont.ids,
+                                                selected = cur.font,
+                                                label = { textFontLabel(it) },
+                                                onSelect = { workingEdit = cur.copy(font = it) }
+                                            )
+                                            ColorSwatches(
+                                                elegido = cur.colorInt,
+                                                onSelect = { workingEdit = cur.copy(colorInt = it) }
+                                            )
+                                            Text(stringResource(R.string.size_percent, (cur.sizePct * 100).toInt()), color = Ui.text, fontSize = 13.sp)
+                                            Slider(
+                                                value = cur.sizePct,
+                                                onValueChange = { workingEdit = cur.copy(sizePct = it) },
+                                                valueRange = 0.02f..0.5f
+                                            )
+                                            Text(
+                                                stringResource(
+                                                    R.string.text_opacity_percent,
+                                                    (cur.opacity * 100).toInt()
+                                                ),
+                                                color = Ui.text, fontSize = 13.sp
+                                            )
+                                            Slider(
+                                                value = cur.opacity,
+                                                onValueChange = { workingEdit = cur.copy(opacity = it) },
+                                                valueRange = 0f..1f
+                                            )
+                                            Text(
+                                                stringResource(R.string.text_rotation_deg, cur.rotationDeg.toInt()),
+                                                color = Ui.text, fontSize = 13.sp
+                                            )
+                                            Slider(
+                                                value = cur.rotationDeg,
+                                                onValueChange = { workingEdit = cur.copy(rotationDeg = it) },
+                                                valueRange = -180f..180f
+                                            )
+                                            Text(
+                                                stringResource(
+                                                    R.string.text_outline_percent,
+                                                    (cur.outlinePct * 100).toInt()
+                                                ),
+                                                color = Ui.text, fontSize = 13.sp
+                                            )
+                                            Slider(
+                                                value = cur.outlinePct,
+                                                onValueChange = { workingEdit = cur.copy(outlinePct = it) },
+                                                valueRange = 0f..0.15f
+                                            )
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(rememberScrollState()),
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                listOf("top" to R.string.top, "center" to R.string.center, "bottom" to R.string.bottom)
+                                                    .forEach { (id, label) ->
+                                                        FilterChip(
+                                                            // Elegir gravedad DEVUELVE el texto a su
+                                                            // sitio: es la unica forma de deshacer un
+                                                            // arrastre sin borrar el texto.
+                                                            selected = cur.gravity == id && !cur.placed,
+                                                            onClick = {
+                                                                workingEdit = cur.copy(
+                                                                    gravity = id, posX = -1f, posY = -1f
+                                                                )
+                                                            },
+                                                            label = { Text(stringResource(label), fontSize = 12.sp) },
+                                                            modifier = Modifier.padding(horizontal = 4.dp)
+                                                        )
+                                                    }
+                                                FilterChip(
+                                                    selected = cur.inverted,
+                                                    onClick = { workingEdit = cur.copy(inverted = !cur.inverted) },
+                                                    label = {
+                                                        Text(stringResource(R.string.text_invert), fontSize = 12.sp)
+                                                    },
+                                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                                )
+                                            }
+                                            Text(
+                                                stringResource(R.string.text_invert_hint),
+                                                color = Ui.textDim, fontSize = 12.sp
+                                            )
+                                            Text(
+                                                stringResource(
+                                                    if (cur.placed) R.string.text_placed_hint
+                                                    else R.string.text_drag_hint
+                                                ),
+                                                color = Ui.textDim, fontSize = 12.sp
+                                            )
+                                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                OutlinedButton(onClick = { resetTool(Tool.TEXT) }) { Text(stringResource(R.string.reset)) }
+                                                Button(onClick = {
+                                                    commitWorkingEdit(workingEdit as? Edit.TextOverlay ?: cur)
+                                                    activeTool = null
+                                                }) { Text(stringResource(R.string.apply)) }
+                                            }
+                                        }
+                                    }
+
+                                    EditorTool.FRAME -> {
+                                        val cur = (workingEdit as? Edit.Frame)
+                                            ?: stack.edits.filterIsInstance<Edit.Frame>().firstOrNull()
+                                            ?: Edit.Frame()
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Ui.panel)
+                                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        ) {
+                                            ColorSwatches(
+                                                elegido = cur.colorInt,
+                                                onSelect = { workingEdit = cur.copy(colorInt = it) }
+                                            )
+                                            StyleChips(
+                                                ids = app.revela.core.FrameStyle.ids,
+                                                selected = cur.style,
+                                                label = { frameStyleLabel(it) },
+                                                onSelect = { workingEdit = cur.copy(style = it) }
+                                            )
+                                            Text(stringResource(R.string.thickness_percent, (cur.widthPct * 100).toInt()), color = Ui.text, fontSize = 13.sp)
+                                            Slider(
+                                                value = cur.widthPct,
+                                                onValueChange = { workingEdit = cur.copy(widthPct = it) },
+                                                valueRange = 0.01f..0.25f
+                                            )
+                                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                OutlinedButton(onClick = { resetTool(Tool.FRAME) }) { Text(stringResource(R.string.reset)) }
+                                                Button(onClick = {
+                                                    commitWorkingEdit(workingEdit as? Edit.Frame ?: cur)
+                                                    activeTool = null
+                                                }) { Text(stringResource(R.string.apply)) }
+                                            }
+                                        }
+                                    }
+
+                                    else -> {}
+
                                 }
-
-                                else -> {}
-
-                            }
+                    }
                 }
-            }
             }
             toolPanels()
         // Sin velo: la foto queda a brillo normal con el cajon abierto. Para cerrar basta
