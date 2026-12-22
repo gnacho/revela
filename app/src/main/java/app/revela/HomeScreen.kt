@@ -68,7 +68,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -122,6 +124,10 @@ fun HomeScreen(
     // Idioma EFECTIVO de la pantalla, no el del telefono: el ajuste de idioma de la app
     // manda, y las fechas de las tarjetas tienen que seguirlo (#221).
     val locale = LocalConfiguration.current.locales[0]
+    // Ancho de la ventana para decidir las columnas de la rejilla (#236).
+    val gridWidthDp = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp()
+    }.value.toInt()
     val scope = rememberCoroutineScope()
     var entries by remember { mutableStateOf<List<SessionEntry>>(emptyList()) }
     var thumbs by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
@@ -406,7 +412,11 @@ fun HomeScreen(
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
+                // Las columnas salen del ancho de la ventana (#236): tres fijas daban
+                // tarjetas de un tercio de pantalla en una tableta. Se mide el contenedor
+                // y no la Configuration porque es lo que de verdad ocupa la app en
+                // multiventana. Un telefono se queda en las tres de siempre.
+                columns = GridCells.Fixed(app.revela.core.LibraryGrid.columns(gridWidthDp)),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -1,6 +1,7 @@
 package app.revela
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -58,7 +59,11 @@ fun AutoShrinkLabel(
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
             textAlign = textAlign,
-            modifier = textModifier
+            // fillMaxWidth o [textAlign] no hace nada: sin ancho propio el texto se mide a
+            // su contenido y la caja lo deja en TopStart, asi que una etiqueta corta en una
+            // celda ancha quedaba pegada a la izquierda mientras el icono seguia centrado
+            // (#235). Con el ancho de la caja, el centrado es el que dice el parametro.
+            modifier = textModifier.fillMaxWidth()
         )
     }
 }
