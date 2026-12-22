@@ -7,6 +7,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -44,13 +46,36 @@ fun Modifier.bandSlot(box: BoxScope, wide: Boolean, sideW: Dp): Modifier =
  * franja inferior, que sigue ahi debajo) para dejarlo exactamente donde estaba. En ancho se
  * aparta de la barra de navegacion, que en esa forma le queda justo debajo.
  */
-fun Modifier.toolPanelSlot(box: BoxScope, wide: Boolean, sideW: Dp, bandBelow: Dp): Modifier =
+fun Modifier.toolPanelSlot(
+    box: BoxScope,
+    wide: Boolean,
+    sideW: Dp,
+    bandBelow: Dp,
+    // Hueco que ocupa la barra superior, medida, y el sitio donde dejar el scroll. Los dos
+    // solo cuentan en ancho (#254): en la columna lateral el panel llega hasta arriba, y
+    // sin esto su primera fila quedaba DEBAJO de los botones de la barra, que es otro
+    // overlay de la misma caja. Medido a 914x411 dp: en HDR scape los estilos "Fine" y
+    // "Strong" salian tapados por los iconos de ayuda y cerrar, y un arrastre horizontal
+    // sobre esa fila no la movia porque el gesto se lo quedaba la barra.
+    topInset: Dp = 0.dp,
+    scroll: ScrollState? = null
+): Modifier =
     with(box) {
         this@toolPanelSlot
         .align(if (wide) Alignment.BottomEnd else Alignment.BottomCenter)
         .then(
             if (wide) {
-                Modifier.width(sideW).navigationBarsPadding()
+                Modifier
+                    .width(sideW)
+                    .padding(top = topInset)
+                    .navigationBarsPadding()
+                    // Con scroll porque el panel no se encoge: en una ventana baja medía
+                    // mas que la columna y el sobrante se perdia por abajo SIN AVISO.
+                    // Medido a 914x411 dp: ocho herramientas (Curves, Grunge, HDR scape,
+                    // Lens blur, Portrait, Retrolux, Tonal contrast, Vintage) se quedaban
+                    // sin sus botones "Apply" y "Reset", o sea sin forma de confirmar lo
+                    // que estabas haciendo.
+                    .then(if (scroll != null) Modifier.verticalScroll(scroll) else Modifier)
             } else {
                 Modifier
                     .fillMaxWidth()

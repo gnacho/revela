@@ -999,6 +999,12 @@ fun EditorScreen(
     // (#78, #79). Vive aqui arriba porque la barra y la foto cuelgan de ramas
     // distintas del arbol.
     var topBarBottomWinPx by remember { mutableFloatStateOf(Float.NaN) }
+    // Borde superior de la caja que contiene TODO el editor (px de ventana). Hace falta
+    // para restar: topBarBottomWinPx viene en coordenadas de ventana y el panel de la
+    // herramienta se coloca dentro de esa caja, asi que el hueco que ocupa la barra es la
+    // diferencia. Se mide y no se da por cero porque en multiventana la ventana no empieza
+    // donde empieza la pantalla (#254).
+    var editorRootTopWinPx by remember { mutableFloatStateOf(Float.NaN) }
 
     /** Miniatura de la sesion actual para la biblioteca HOME (PNG en filesDir/thumbs). */
     suspend fun flushThumb() {
@@ -1625,7 +1631,11 @@ fun EditorScreen(
         }
     }
 
-    Box {
+    Box(
+        // Solo se mide: de aqui sale el origen al que referir la barra superior, que es un
+        // overlay de esta misma caja (#254). No cambia el layout.
+        modifier = Modifier.onGloballyPositioned { editorRootTopWinPx = it.boundsInWindow().top }
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -2856,11 +2866,27 @@ fun EditorScreen(
             // Paneles de herramienta como overlay inferior. El bloque va en una lambda
             // composable para que compile como metodo aparte: metido en el cuerpo de
             // EditorScreen se pasa del limite de 64 KB de bytecode de un metodo (#225).
+            // El hueco de la barra sale de restar dos medidas, no de un alto a ojo: la
+            // barra crece con el tamano de fuente del sistema y con la barra de estado
+            // (#78). Mientras no haya medida todavia, cero: es lo que habia antes.
+            val panelTopInsetPx = topBarBottomWinPx - editorRootTopWinPx
+            val panelTopInset = if (panelTopInsetPx.isNaN() || panelTopInsetPx <= 0f) {
+                0.dp
+            } else {
+                with(LocalDensity.current) { panelTopInsetPx.toDp() }
+            }
+            val panelScroll = rememberScrollState()
+            // Cada herramienta empieza por arriba. Sin esto el desplazamiento se heredaba
+            // de la anterior: tras bajar en HDR scape hasta "Apply", Curves se abria ya
+            // desplazada y sin su fila de canales a la vista (medido al probar #254).
+            LaunchedEffect(activeTool) { panelScroll.scrollTo(0) }
             val panelSlot = Modifier.toolPanelSlot(
                 this,
                 wide,
                 sideColumnW,
-                if (base != null) app.revela.core.LooksStrip.BAND_DP.dp else 0.dp
+                if (base != null) app.revela.core.LooksStrip.BAND_DP.dp else 0.dp,
+                panelTopInset,
+                panelScroll
             )
             val toolPanels: @Composable () -> Unit = {
                 if (activeTool != null) {

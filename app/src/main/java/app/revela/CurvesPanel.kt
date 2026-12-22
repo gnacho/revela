@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -199,7 +201,14 @@ fun curvePresetLabel(id: String): Int = when (id) {
 @Composable
 // Sin valor por defecto a proposito: un blanco de fabrica aqui es justo el bug de #217.
 fun CurveEditor(points: List<CurvePoint>, tint: Color, onChange: (List<CurvePoint>) -> Unit) {
-    val side = 280.dp
+    // El cuadro se encoge en una ventana baja en vez de empujar los botones fuera de la
+    // pantalla (#254). La cuenta vive en el nucleo, donde se puede probar; aqui solo se
+    // mide la ventana. Se mira la ventana y no la Configuration porque es lo que de verdad
+    // ocupa la app en multiventana.
+    val winHeightDp = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.height.toDp().value.toInt()
+    }
+    val side = app.revela.core.CurveBox.sideDp(winHeightDp).dp
     val pointsRef = rememberUpdatedState(points)
     val onChangeRef = rememberUpdatedState(onChange)
     val tintRef = rememberUpdatedState(tint)
