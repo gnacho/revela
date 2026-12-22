@@ -1992,11 +1992,6 @@ fun EditorScreen(
                             viewportBoxWpx = coords.size.width * viewScale
                         }
                         .clipToBounds()
-                        .pointerInput("debugtap") {
-                            detectTapGestures { pos ->
-                                android.util.Log.d("revela", "TAP VIEWPORT en $pos tool=$toolNow")
-                            }
-                        }
                         .let { mod ->
                             if (toolNow == null) {
                                 mod.pointerInput(b, g, frameW, frameH, w, h) {
