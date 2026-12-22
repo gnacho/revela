@@ -23,10 +23,21 @@ object BrushMath {
         DODGE_BURN to R.string.dodge_burn
     )
 
-    /** Densidad acumulada de los trazos (1 dentro, 0 fuera, caida gaussiana en el borde). */
-    fun buildDensity(strokes: List<HealStroke>, w: Int, h: Int): FloatArray {
+    /**
+     * Densidad acumulada de los trazos (1 dentro, 0 fuera, caida gaussiana en el borde).
+     *
+     * [window] es el trozo que sobrevive al recorte, contra el que se mide el TAMANO del
+     * pincel; el sitio de cada pincelada sigue siendo del lienzo entero (#292). Null = el
+     * lienzo, que es como se media antes.
+     */
+    fun buildDensity(
+        strokes: List<HealStroke>,
+        w: Int,
+        h: Int,
+        window: FrameWindow? = null
+    ): FloatArray {
         val density = FloatArray(w * h)
-        val minSide = min(w, h).toFloat()
+        val minSide = min(window?.width ?: w, window?.height ?: h).toFloat()
         for (stroke in strokes) {
             val rPix = (stroke.radiusNorm * minSide).coerceAtLeast(2f)
             val sigma = rPix * 0.6f
@@ -62,10 +73,15 @@ object BrushMath {
      * Con una sola pincelada el resultado es `amount * d`, que es exactamente lo que
      * calculaba la version anterior, asi que las fotos ya guardadas no se mueven.
      */
-    fun buildValue(dabs: List<BrushStrokes.Dab>, w: Int, h: Int): FloatArray {
+    fun buildValue(
+        dabs: List<BrushStrokes.Dab>,
+        w: Int,
+        h: Int,
+        window: FrameWindow? = null
+    ): FloatArray {
         val value = FloatArray(w * h)
         for (dab in dabs) {
-            val d = buildDensity(listOf(dab.stroke), w, h)
+            val d = buildDensity(listOf(dab.stroke), w, h, window)
             for (i in value.indices) {
                 val peso = d[i]
                 if (peso <= 0f) continue

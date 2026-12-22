@@ -26,9 +26,9 @@ object MaskMath {
      * Invertida: el trazo marca lo que se EXCLUYE. Se calcula igual y se resta de 1, de
      * forma que el borde suave sigue siendo suave por los dos lados.
      */
-    fun density(mask: LayerMask?, w: Int, h: Int): FloatArray? {
+    fun density(mask: LayerMask?, w: Int, h: Int, window: FrameWindow? = null): FloatArray? {
         if (mask == null || mask.isEmpty) return null
-        val d = BrushMath.buildDensity(mask.strokes, w, h)
+        val d = BrushMath.buildDensity(mask.strokes, w, h, window)
         if (mask.inverted) {
             for (i in d.indices) d[i] = 1f - d[i]
         }

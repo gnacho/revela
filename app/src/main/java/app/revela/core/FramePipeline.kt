@@ -126,7 +126,7 @@ object FramePipeline {
         }
 
         for (e in edits) {
-            val density = MaskMath.density(masks[e.toolId], w, h)
+            val density = MaskMath.density(masks[e.toolId], w, h, window)
 
             if (isGlobalColour(e) && density == null) {
                 colourRun.add(e)
@@ -152,7 +152,7 @@ object FramePipeline {
             when (e) {
                 is Edit.Heal ->
                     if (e.strokes.isNotEmpty()) {
-                        HealMath.inpaint(pixels, HealMath.buildMask(e.strokes, w, h), w, h)
+                        HealMath.inpaint(pixels, HealMath.buildMask(e.strokes, w, h, window), w, h)
                     }
 
                 is Edit.DoubleExpo ->
@@ -223,7 +223,7 @@ object FramePipeline {
                     if (!BrushStrokes.isEmpty(e)) {
                         BrushMath.applyValue(
                             pixels, w, h, e.param,
-                            BrushMath.buildValue(BrushStrokes.dabs(e), w, h)
+                            BrushMath.buildValue(BrushStrokes.dabs(e), w, h, window)
                         )
                     }
 
