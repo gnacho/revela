@@ -1945,6 +1945,10 @@ fun EditorScreen(
                 }) { Text(stringResource(R.string.open_photo)) }
             } else {
                 val inCrop = activeTool == EditorTool.CROP
+                // Recortar, Perspectiva y Expandir trabajan sobre el lienzo entero y por
+                // eso lo ensenan entero: el recorte queda suspendido mientras estan
+                // abiertas, dibujado como recuadro en vez de aplicado al visor (#294).
+                val wholeCanvas = app.revela.core.ViewportMath.showsWholeCanvas(activeTool?.id)
                 val g = cropWorking ?: geometry
 
                 // Cuartos de vuelta y forma del lienzo: los dos se miden contra el bitmap
@@ -1955,8 +1959,9 @@ fun EditorScreen(
                 val frameAspect =
                     app.revela.core.ViewportMath.canvasAspect(bmp.width, bmp.height, pendingTurns)
 
-                val viewportAspect =
-                    if (inCrop) frameAspect else frameAspect * g.cropWidthNorm / g.cropHeightNorm
+                val viewportAspect = app.revela.core.ViewportMath.viewportAspect(
+                    frameAspect, g.cropWidthNorm, g.cropHeightNorm, wholeCanvas
+                )
 
                 var w = viewportWpx
                 var h = w / viewportAspect
@@ -1973,8 +1978,8 @@ fun EditorScreen(
                 val photoBoxW = w
                 val photoBoxH = h
 
-                val frameW = w / g.cropWidthNorm
-                val frameH = h / g.cropHeightNorm
+                val frameW = app.revela.core.ViewportMath.frameSide(w, g.cropWidthNorm, wholeCanvas)
+                val frameH = app.revela.core.ViewportMath.frameSide(h, g.cropHeightNorm, wholeCanvas)
                 // Lo que le queda por girar al bitmap que hay en pantalla. La previa trae los
                 // cuartos de vuelta y el enderezado YA horneados (#140), asi que normalmente
                 // es 0 y la foto se dibuja recta; mientras se arrastra el enderezado es la
@@ -1986,8 +1991,12 @@ fun EditorScreen(
                 val cover = coverScale(pendingDeg, frameAspect)
                 // La caja del encuadre desborda el visor y `requiredSize` la centra; esto
                 // es lo que falta desde ese centrado hasta el recorte pedido (#129).
-                val offsetXpx = app.revela.core.ViewportMath.cropOffset(frameW, g.cropLeft, g.cropWidthNorm)
-                val offsetYpx = app.revela.core.ViewportMath.cropOffset(frameH, g.cropTop, g.cropHeightNorm)
+                val offsetXpx = app.revela.core.ViewportMath.cropOffset(
+                    frameW, g.cropLeft, g.cropWidthNorm, wholeCanvas
+                )
+                val offsetYpx = app.revela.core.ViewportMath.cropOffset(
+                    frameH, g.cropTop, g.cropHeightNorm, wholeCanvas
+                )
                 val offsetXdp = with(density) { offsetXpx.toDp() }
                 val offsetYdp = with(density) { offsetYpx.toDp() }
                 val frameWdp = with(density) { frameW.toDp() }
@@ -2416,11 +2425,18 @@ fun EditorScreen(
                                     }
                             )
                             Canvas(modifier = Modifier.matchParentSize()) {
-                                val g = geometry
-                                fun pt(nx: Float, ny: Float) = Offset(
-                                    ((nx - g.cropLeft) / g.cropWidthNorm) * size.width,
-                                    ((ny - g.cropTop) / g.cropHeightNorm) * size.height
-                                )
+                                // Las esquinas son fracciones del LIENZO y la caja ensena
+                                // el lienzo entero mientras la herramienta esta abierta
+                                // (#294): antes se descontaba el recorte y los tiradores
+                                // salian de la pantalla.
+                                fun pt(nx: Float, ny: Float): Offset {
+                                    val (px, py) = app.revela.core.ViewportMath.canvasPoint(
+                                        nx, ny, size.width, size.height,
+                                        g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm,
+                                        wholeCanvas
+                                    )
+                                    return Offset(px, py)
+                                }
                                 val pTL = pt(cur.tlX, cur.tlY); val pTR = pt(cur.trX, cur.trY)
                                 val pBR = pt(cur.brX, cur.brY); val pBL = pt(cur.blX, cur.blY)
                                 val path = androidx.compose.ui.graphics.Path().apply {
@@ -2483,11 +2499,18 @@ fun EditorScreen(
                                     }
                             )
                             Canvas(modifier = Modifier.matchParentSize()) {
-                                val g = geometry
-                                val l = ((ox - g.cropLeft) / g.cropWidthNorm) * size.width
-                                val t = ((oy - g.cropTop) / g.cropHeightNorm) * size.height
-                                val r = (((ox + cw) - g.cropLeft) / g.cropWidthNorm) * size.width
-                                val b = (((oy + ch) - g.cropTop) / g.cropHeightNorm) * size.height
+                                // Fracciones del lienzo ya crecido, y la caja lo ensena
+                                // entero (#294).
+                                val (l, t) = app.revela.core.ViewportMath.canvasPoint(
+                                    ox, oy, size.width, size.height,
+                                    g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm,
+                                    wholeCanvas
+                                )
+                                val (r, b) = app.revela.core.ViewportMath.canvasPoint(
+                                    ox + cw, oy + ch, size.width, size.height,
+                                    g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm,
+                                    wholeCanvas
+                                )
                                 drawRect(
                                     Color.White.copy(alpha = 0.7f),
                                     topLeft = Offset(l, t),
