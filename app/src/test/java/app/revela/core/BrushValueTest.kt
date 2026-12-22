@@ -87,8 +87,11 @@ class BrushValueTest {
             }
             return m
         }
+        // La comparacion tiene que ser entre el MISMO radio: desde #272 el borde se
+        // reparte entre los pixeles que haya, asi que una pincelada estrecha tiene el borde
+        // mas duro que una ancha y comparar 0,15 con 0,4 no diria nada.
         val ancha = BrushStrokes.Dab(trazo(0.5f, 0.5f, r = 0.4f), 1f)
-        val sola = pinta(listOf(ancha))
+        val sola = pinta(listOf(BrushStrokes.Dab(trazo(0.5f, 0.5f, r = 0.15f), 1f)))
         val borrada = pinta(listOf(ancha, BrushStrokes.Dab(trazo(0.5f, 0.5f, r = 0.15f), 0f)))
         assertTrue(
             maxSalto(borrada) <= maxSalto(sola),

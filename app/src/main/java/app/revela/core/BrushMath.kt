@@ -40,7 +40,7 @@ object BrushMath {
                     val px = stroke.xs[i - 1] * w
                     val py = stroke.ys[i - 1] * h
                     val dist = sqrt((cx - px) * (cx - px) + (cy - py) * (cy - py))
-                    val steps = (dist / (rPix * 0.4f)).toInt().coerceIn(1, 64)
+                    val steps = (dist / (rPix * 0.3f)).toInt().coerceIn(1, 96)
                     for (s in 1 until steps) {
                         val t = s.toFloat() / steps
                         stamp(density, w, h, px + (cx - px) * t, py + (cy - py) * t, rPix, sigma)
@@ -147,12 +147,19 @@ object BrushMath {
         val y0 = (cy - r).toInt().coerceIn(0, h - 1)
         val y1 = (cy + r).toInt().coerceIn(0, h - 1)
         val inv2s2 = 1f / (2f * sigma * sigma)
+        // El gaussiano se cortaba en el radio cuando todavia valia la cuarta parte de su
+        // altura, asi que el contorno de cada pincelada era un escalon de 0,25 de densidad
+        // en un pixel y no la caida suave que promete (#272). Restarle lo que vale JUSTO en
+        // el radio y reescalar lo deja llegando a cero ahi mismo, sin mover el 1 del centro
+        // y sin dejar de ser un gaussiano.
+        val borde = exp(-r * r * inv2s2)
+        val escala = 1f / (1f - borde).coerceAtLeast(1e-4f)
         for (y in y0..y1) {
             for (x in x0..x1) {
                 val dx = x - cx; val dy = y - cy
                 val d2 = dx * dx + dy * dy
                 if (d2 > r * r) continue
-                val v = exp(-d2 * inv2s2)
+                val v = (exp(-d2 * inv2s2) - borde) * escala
                 val idx = y * w + x
                 if (v > density[idx]) density[idx] = v
             }
