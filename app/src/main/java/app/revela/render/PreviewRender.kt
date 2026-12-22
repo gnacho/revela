@@ -219,18 +219,20 @@ object PreviewRender {
         val overlayFrame = if (edits.any { it is Edit.DoubleExpo }) {
             overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
         } else null
-        FramePipeline.apply(
+        // El pase devuelve el lienzo porque Expand lo puede agrandar a mitad de la pila
+        // (#275); sin Expand sale el mismo que entro.
+        val (gFrame, gW, gH) = FramePipeline.apply(
             frame, fw, fh, stack, edits, overlay = overlayFrame, masks = masks,
             window = app.revela.core.FrameWindow.of(geometry, fw, fh), face = face,
             // El giro ya esta horneado unas lineas mas arriba y las caras hablan del lienzo
             // de antes, asi que el pase necesita saber cuanto se ha girado (#176) y cuanto se
             // ha enderezado (#179), en ese mismo orden, que es el que se hornea aqui.
-            quarterTurns = quarterTurns, straightenDeg = geometry.straightenDeg
+            quarterTurns = quarterTurns, straightenDeg = geometry.straightenDeg,
+            geometry = geometry
         )
-        val (gFrame, gW, gH) = app.revela.core.GeometryPass.apply(frame, fw, fh, edits)
         val bmp = mutableBitmap(gFrame, gW, gH)
-        // El pase geometrico puede haber cambiado el lienzo (Expand), asi que la ventana
-        // se vuelve a medir sobre el que de verdad llega al marco y al texto.
+        // Expand puede haber cambiado el lienzo, asi que la ventana se vuelve a medir sobre
+        // el que de verdad llega al marco y al texto.
         TextCompositor.apply(
             bmp, edits,
             app.revela.core.FrameWindow.of(geometry, gW, gH)

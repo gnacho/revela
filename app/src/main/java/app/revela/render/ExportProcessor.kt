@@ -211,7 +211,7 @@ object ExportProcessor {
             } else null
             // El lienzo ya viene con los cuartos de vuelta y el enderezado horneados, igual
             // que en la previa, asi que la ventana es solo el recorte (#137).
-            FramePipeline.apply(
+            val (gFrame, gW, gH) = FramePipeline.apply(
                 framePixels, frameW, frameH, stack, overlay = overlayFrame,
                 window = app.revela.core.FrameWindow.of(geometry, frameW, frameH), face = face,
                 // Solo los cuartos de vuelta de la GEOMETRIA, no los del EXIF: la cara se
@@ -222,11 +222,11 @@ object ExportProcessor {
                 // El enderezado no tiene version del EXIF: es el de la geometria y ya esta
                 // horneado aqui tambien, recorte al rectangulo inscrito incluido (#179).
                 quarterTurns = geometry.quarterTurns,
-                straightenDeg = geometry.straightenDeg
+                straightenDeg = geometry.straightenDeg,
+                geometry = geometry
             )
-            // Pase geometrico (Expand/Perspective/HeadPose) sobre el frame compuesto;
-            // puede cambiar el tamano del lienzo
-            val (gFrame, gW, gH) = app.revela.core.GeometryPass.apply(framePixels, frameW, frameH, stack.edits)
+            // El lienzo sale del propio pase: Expand lo agranda en su sitio de la pila
+            // (#275), asi que el que entra y el que sale no tienen por que medir lo mismo.
             current = mutableBitmap(gFrame, gW, gH)
             TextCompositor.apply(
                 current, stack.edits,

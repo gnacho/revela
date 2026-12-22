@@ -345,6 +345,37 @@ object PortraitMath {
                 tiltDeg = tiltDeg + straightenDeg
             )
         }
+
+        /**
+         * La misma cara despues de que Expand haya metido el lienzo dentro de uno mayor
+         * (#275).
+         *
+         * Tercera hermana de [turned] y [straightened], y por el mismo motivo que las otras
+         * dos: la cara habla en fracciones del lienzo en el que se midio, asi que cualquier
+         * cosa que cambie el lienzo por debajo de ella la deja apuntando a otro sitio. Con
+         * un margen del 20% a la izquierda, la cara se quedaba a un quinto del ancho a la
+         * derecha de donde esta.
+         *
+         * [left] y [top] son donde empieza el lienzo viejo dentro del nuevo y [srcW] x
+         * [srcH] lo que medía, todo en pixeles del lienzo nuevo de [canvasW] x [canvasH].
+         */
+        fun expanded(left: Int, top: Int, srcW: Int, srcH: Int, canvasW: Int, canvasH: Int): Face {
+            // El apano de cuando no hay cara no se mueve, igual que no gira ni se endereza:
+            // dice "el centro del encuadre", y el centro del encuadre nuevo es el nuevo.
+            if (!found) return this
+            if (left == 0 && top == 0 && srcW == canvasW && srcH == canvasH) return this
+            if (canvasW <= 0 || canvasH <= 0 || srcW <= 0 || srcH <= 0) return this
+            return copy(
+                x = (left + x * srcW) / canvasW,
+                y = (top + y * srcH) / canvasH,
+                // El radio va en fracciones del lado CORTO y la separacion de los ojos en
+                // fracciones del ANCHO, asi que cada uno se reescala contra el suyo. Al
+                // reves que en [straightened], aqui los dos lados no tienen por que crecer
+                // en la misma proporcion: se puede expandir solo por un lado.
+                radius = radius * min(srcW, srcH) / min(canvasW, canvasH),
+                eyeDistance = eyeDistance * srcW / canvasW
+            )
+        }
     }
 
     private fun giraVector(x: Float, y: Float, deg: Float): Pair<Float, Float> {
