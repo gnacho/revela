@@ -98,34 +98,28 @@ object WhiteBalanceMath {
      * no el de la luz, y mundo gris lo quita. Punto blanco por si solo se juega todo a
      * los pixeles mas claros, que en un contraluz son una nube quemada. Se combinan en
      * su media geometrica, que es lo que sostiene cada uno donde el otro falla.
+     *
+     * [window] y [mapper] acotan la medida a lo que se VE (#290). Nulos, que es como se
+     * llamaba antes, mide la foto entera.
      */
-    fun auto(image: BaseImage): Neutral {
-        val stepX = maxOf(1, image.width / 256)
-        val stepY = maxOf(1, image.height / 256)
+    fun auto(
+        image: BaseImage,
+        window: FrameWindow? = null,
+        mapper: SourcePoint.Mapper? = null
+    ): Neutral {
         var sr = 0.0
         var sg = 0.0
         var sb = 0.0
         var n = 0L
         val lumHist = IntArray(256)
-        var y = 0
-        while (y < image.height) {
-            val row = y * image.width
-            var x = 0
-            while (x < image.width) {
-                val p = image.pixels[row + x]
-                val r = (p shr 16) and 0xFF
-                val g = (p shr 8) and 0xFF
-                val b = p and 0xFF
-                if (usable(r, g, b)) {
-                    sr += r
-                    sg += g
-                    sb += b
-                    n++
-                    lumHist[luma(r, g, b)]++
-                }
-                x += stepX
+        FrameSampler.each(image, window, mapper) { r, g, b ->
+            if (usable(r, g, b)) {
+                sr += r
+                sg += g
+                sb += b
+                n++
+                lumHist[luma(r, g, b)]++
             }
-            y += stepY
         }
         // Una foto entera quemada o entera negra no tiene de donde medir: mejor no tocar
         // nada que inventarse una correccion.
@@ -151,24 +145,13 @@ object WhiteBalanceMath {
         var wg = 0.0
         var wb = 0.0
         var wn = 0L
-        y = 0
-        while (y < image.height) {
-            val row = y * image.width
-            var x = 0
-            while (x < image.width) {
-                val p = image.pixels[row + x]
-                val r = (p shr 16) and 0xFF
-                val g = (p shr 8) and 0xFF
-                val b = p and 0xFF
-                if (usable(r, g, b) && luma(r, g, b) >= cut) {
-                    wr += r
-                    wg += g
-                    wb += b
-                    wn++
-                }
-                x += stepX
+        FrameSampler.each(image, window, mapper) { r, g, b ->
+            if (usable(r, g, b) && luma(r, g, b) >= cut) {
+                wr += r
+                wg += g
+                wb += b
+                wn++
             }
-            y += stepY
         }
         if (wn == 0L) return fromIlluminant(gwR, gwG, gwB)
         val wpR = (wr / wn).toFloat()
