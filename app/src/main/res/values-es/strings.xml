@@ -175,7 +175,7 @@
     <string name="grain_size">Tamaño del grano</string>
     <string name="coloured_grain">Grano de color</string>
     <string name="grain">Grano</string>
-    <string name="vignette_center_hint">Toca la foto para mover el centro de la viñeta.</string>
+    <string name="vignette_center_hint">Toca la foto para mover el centro de la viñeta, y pellizca para cambiar su tamaño.</string>
     <string name="luminance">Luminancia</string>
     <string name="curve_soft">Contraste suave</string>
     <string name="curve_hard">Contraste fuerte</string>

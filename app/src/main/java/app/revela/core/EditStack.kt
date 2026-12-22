@@ -124,7 +124,13 @@ sealed interface Edit {
         val strength: Float = 0f,
         val inner: Float = 0f,       // -1..1 (brillo del centro)
         val centerX: Float = 0.5f,   // 0..1 sobre el marco
-        val centerY: Float = 0.5f
+        val centerY: Float = 0.5f,
+        /**
+         * Hasta donde llega el centro, en fraccion del camino del centro a la esquina mas
+         * lejana del encuadre (#303). Por defecto [VignetteSize.DEFAULT], que es la
+         * constante dura que habia antes: una sesion guardada antes sale igual que siempre.
+         */
+        val size: Float = VignetteSize.DEFAULT
     ) : Edit {
         override val toolId: String get() = Tool.VIGNETTE
     }
