@@ -19,10 +19,22 @@ object HealMath {
     /**
      * Rasteriza los trazos a una mascara booleana del marco.
      * Los trazos se dibujan como discos densamente muestreados a lo largo del camino.
+     *
+     * El SITIO de cada disco son fracciones del lienzo entero, porque es sobre el lienzo
+     * donde corre el pase. Su TAMANO, en cambio, se mide contra [window], el trozo que
+     * sobrevive al recorte, que es lo que hace todo lo que tiene tamano propio (#130,
+     * #137): el deslizador del pincel habla de lo que se ve, asi que con un recorte al
+     * cuarto un pincel que en pantalla ocupa el 12% pintaba el 3% (#292). Null = el lienzo
+     * entero, que es como se media antes.
      */
-    fun buildMask(strokes: List<HealStroke>, w: Int, h: Int): BooleanArray {
+    fun buildMask(
+        strokes: List<HealStroke>,
+        w: Int,
+        h: Int,
+        window: FrameWindow? = null
+    ): BooleanArray {
         val mask = BooleanArray(w * h)
-        val minSide = min(w, h).toFloat()
+        val minSide = min(window?.width ?: w, window?.height ?: h).toFloat()
         for (stroke in strokes) {
             val rPix = (stroke.radiusNorm * minSide).coerceAtLeast(2f)
             val n = stroke.xs.size

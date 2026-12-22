@@ -785,15 +785,17 @@ fun EditorScreen(
      * Las dimensiones que se pasan son las de la foto de partida: de ellas solo se usa la
      * PROPORCION, porque los puntos salen y entran en fracciones de cada eje.
      *
-     * Los puntos viven en fracciones del lienzo QUE SE VE, porque es ahi donde los pone el
-     * dedo del usuario y donde los lee el pase. La cara, en cambio, viene medida sobre la
-     * foto sin girar, asi que hay que llevarla al lienzo mostrado antes de sembrar: los
-     * cuartos de vuelta (#178) y el enderezado, que ademas recorta (#185). Sin lo primero,
-     * con la foto girada un cuarto los puntos caian a un tercio de ancho de los ojos; sin lo
-     * segundo, a 10 grados de enderezado caian a 3,24 separaciones de ojos.
+     * Los puntos viven en fracciones del LIENZO, que es donde los lee el pase. La cara, en
+     * cambio, viene medida sobre la foto sin girar, asi que hay que llevarla al lienzo
+     * mostrado antes de sembrar: los cuartos de vuelta (#178) y el enderezado, que ademas
+     * recorta (#185). Sin lo primero, con la foto girada un cuarto los puntos caian a un
+     * tercio de ancho de los ojos; sin lo segundo, a 10 grados de enderezado caian a 3,24
+     * separaciones de ojos.
      *
-     * Lo que sigue sin tenerse en cuenta es el RECORTE del usuario, y por eso los puntos
-     * siguen siendo arrastrables y `Reiniciar puntos` devuelve el flujo manual de tres pasos.
+     * El recorte no entra aqui, y ahora es lo correcto: desde #292 el dedo tambien guarda
+     * en fracciones del lienzo, asi que la semilla y los puntos a mano hablan por fin el
+     * mismo idioma. Antes no: con un recorte, el detector sembraba en un sistema y el dedo
+     * corregia en otro.
      */
     fun sembrarCara(face: app.revela.core.PortraitMath.Face) {
         val b = base ?: return
@@ -2352,24 +2354,36 @@ fun EditorScreen(
                                     .pointerInput(Unit) {
                                         detectDragGestures(
                                             onDragStart = { pos ->
-                                                strokeX.add(pos.x / photoBoxW)
-                                                strokeY.add(pos.y / photoBoxH)
+                                                val c = app.revela.core.FrameTouch.toCanvas(
+                                                    pos.x / photoBoxW, pos.y / photoBoxH, g
+                                                )
+                                                strokeX.add(c.first)
+                                                strokeY.add(c.second)
                                             },
                                             onDrag = { change, _ ->
                                                 change.consume()
-                                                strokeX.add(change.position.x / photoBoxW)
-                                                strokeY.add(change.position.y / photoBoxH)
+                                                val c = app.revela.core.FrameTouch.toCanvas(
+                                                    change.position.x / photoBoxW,
+                                                    change.position.y / photoBoxH,
+                                                    g
+                                                )
+                                                strokeX.add(c.first)
+                                                strokeY.add(c.second)
                                             }
                                         )
                                     }
                             )
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val r = brushSize * size.minDimension
+                                // El trazo se guarda en fracciones del LIENZO y esta caja es el
+                                // encuadre: hay que traerlo de vuelta para pintarlo bajo el dedo
+                                // (#292).
                                 for (i in strokeX.indices) {
+                                    val f = app.revela.core.FrameTouch.toFrame(strokeX[i], strokeY[i], g)
                                     drawCircle(
                                         Color.White.copy(alpha = 0.45f),
                                         radius = r,
-                                        center = Offset(strokeX[i] * size.width, strokeY[i] * size.height)
+                                        center = Offset(f.first * size.width, f.second * size.height)
                                     )
                                 }
                             }
@@ -2496,13 +2510,21 @@ fun EditorScreen(
                                     .pointerInput(Unit) {
                                         detectDragGestures(
                                             onDragStart = { pos ->
-                                                strokeX.add(pos.x / photoBoxW)
-                                                strokeY.add(pos.y / photoBoxH)
+                                                val c = app.revela.core.FrameTouch.toCanvas(
+                                                    pos.x / photoBoxW, pos.y / photoBoxH, g
+                                                )
+                                                strokeX.add(c.first)
+                                                strokeY.add(c.second)
                                             },
                                             onDrag = { change, _ ->
                                                 change.consume()
-                                                strokeX.add(change.position.x / photoBoxW)
-                                                strokeY.add(change.position.y / photoBoxH)
+                                                val c = app.revela.core.FrameTouch.toCanvas(
+                                                    change.position.x / photoBoxW,
+                                                    change.position.y / photoBoxH,
+                                                    g
+                                                )
+                                                strokeX.add(c.first)
+                                                strokeY.add(c.second)
                                             }
                                         )
                                     }
@@ -2510,21 +2532,25 @@ fun EditorScreen(
                             // Tinte de lo YA pintado con este parametro. Se recalcula solo
                             // cuando cambia la pila, el parametro o el propio interruptor:
                             // mover el dedo no lo toca.
+                            // El tinte se calcula sobre el LIENZO entero, que es donde viven
+                            // las pinceladas, y luego se dibuja solo el trozo del encuadre
+                            // (#292). Antes se calculaba del tamano de la caja y se estiraba,
+                            // que con un recorte ensenaba el lienzo entero dentro del encuadre.
                             val tinte: ImageBitmap? = remember(
-                                brushMaskShown, brushParam, stackVersion, photoBoxW, photoBoxH
+                                brushMaskShown, brushParam, stackVersion, frameW, frameH, g
                             ) {
-                                if (!brushMaskShown || photoBoxW < 1f || photoBoxH < 1f) {
+                                if (!brushMaskShown || frameW < 1f || frameH < 1f) {
                                     null
                                 } else {
                                     val capa = stack.edits
                                         .filterIsInstance<Edit.Brush>()
                                         .lastOrNull { it.param == brushParam }
                                     val (tw, th) = app.revela.core.BrushMaskPreview.size(
-                                        photoBoxW.toInt(), photoBoxH.toInt()
+                                        frameW.toInt(), frameH.toInt()
                                     )
                                     val px = app.revela.core.BrushMaskPreview.argb(
-                                        capa, photoBoxW.toInt(), photoBoxH.toInt(),
-                                        app.revela.core.BrushMaskPreview.TINT
+                                        capa, frameW.toInt(), frameH.toInt(),
+                                        app.revela.core.BrushMaskPreview.TINT, g
                                     )
                                     if (px.isEmpty() || px.all { it == 0 }) {
                                         null
@@ -2537,10 +2563,16 @@ fun EditorScreen(
                             }
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 tinte?.let {
+                                    // Del tinte del lienzo, el trozo que sobrevive al recorte.
+                                    val sx = (g.cropLeft * it.width).toInt().coerceIn(0, it.width - 1)
+                                    val sy = (g.cropTop * it.height).toInt().coerceIn(0, it.height - 1)
                                     drawImage(
                                         image = it,
-                                        srcOffset = androidx.compose.ui.unit.IntOffset.Zero,
-                                        srcSize = androidx.compose.ui.unit.IntSize(it.width, it.height),
+                                        srcOffset = androidx.compose.ui.unit.IntOffset(sx, sy),
+                                        srcSize = androidx.compose.ui.unit.IntSize(
+                                            (g.cropWidthNorm * it.width).toInt().coerceIn(1, it.width - sx),
+                                            (g.cropHeightNorm * it.height).toInt().coerceIn(1, it.height - sy)
+                                        ),
                                         dstOffset = androidx.compose.ui.unit.IntOffset.Zero,
                                         dstSize = androidx.compose.ui.unit.IntSize(
                                             size.width.toInt(), size.height.toInt()
@@ -2549,10 +2581,11 @@ fun EditorScreen(
                                 }
                                 val r = brushSize * size.minDimension
                                 for (i in strokeX.indices) {
+                                    val f = app.revela.core.FrameTouch.toFrame(strokeX[i], strokeY[i], g)
                                     drawCircle(
                                         Color(0xFF2196F3).copy(alpha = 0.45f),
                                         radius = r,
-                                        center = Offset(strokeX[i] * size.width, strokeY[i] * size.height)
+                                        center = Offset(f.first * size.width, f.second * size.height)
                                     )
                                 }
                             }
@@ -2565,13 +2598,21 @@ fun EditorScreen(
                                     .pointerInput(Unit) {
                                         detectDragGestures(
                                             onDragStart = { pos ->
-                                                strokeX.add(pos.x / photoBoxW)
-                                                strokeY.add(pos.y / photoBoxH)
+                                                val c = app.revela.core.FrameTouch.toCanvas(
+                                                    pos.x / photoBoxW, pos.y / photoBoxH, g
+                                                )
+                                                strokeX.add(c.first)
+                                                strokeY.add(c.second)
                                             },
                                             onDrag = { change, _ ->
                                                 change.consume()
-                                                strokeX.add(change.position.x / photoBoxW)
-                                                strokeY.add(change.position.y / photoBoxH)
+                                                val c = app.revela.core.FrameTouch.toCanvas(
+                                                    change.position.x / photoBoxW,
+                                                    change.position.y / photoBoxH,
+                                                    g
+                                                )
+                                                strokeX.add(c.first)
+                                                strokeY.add(c.second)
                                             },
                                             // Al levantar el dedo el trazo se consolida: asi se
                                             // pueden pintar varias pasadas antes de confirmar.
@@ -2594,14 +2635,20 @@ fun EditorScreen(
                                 // Verde para no confundirlo con el azul del pincel: aqui no se
                                 // esta aplicando un efecto, se esta delimitando una capa.
                                 val tint = Color(0xFF4CAF50).copy(alpha = 0.35f)
+                                // Los trazos se guardan en fracciones del LIENZO y esta caja es
+                                // el encuadre, asi que hay que traerlos de vuelta (#292).
+                                fun enLaCaja(x: Float, y: Float): Offset {
+                                    val f = app.revela.core.FrameTouch.toFrame(x, y, g)
+                                    return Offset(f.first * size.width, f.second * size.height)
+                                }
                                 for (st in maskStrokes) {
                                     val rs = st.radiusNorm * size.minDimension
                                     for (i in st.xs.indices) {
-                                        drawCircle(tint, radius = rs, center = Offset(st.xs[i] * size.width, st.ys[i] * size.height))
+                                        drawCircle(tint, radius = rs, center = enLaCaja(st.xs[i], st.ys[i]))
                                     }
                                 }
                                 for (i in strokeX.indices) {
-                                    drawCircle(tint, radius = r, center = Offset(strokeX[i] * size.width, strokeY[i] * size.height))
+                                    drawCircle(tint, radius = r, center = enLaCaja(strokeX[i], strokeY[i]))
                                 }
                             }
                         }
@@ -2613,16 +2660,20 @@ fun EditorScreen(
                                     .matchParentSize()
                                     .pointerInput(Unit) {
                                         detectTapGestures { pos ->
+                                            // Los tres puntos viven en fracciones del LIENZO,
+                                            // que es donde los lee el pase y de donde los saca
+                                            // la semilla del detector de caras; esta caja es el
+                                            // encuadre (#292).
                                             val u = pos.x / size.width
                                             val v = pos.y / size.height
+                                            val p = app.revela.core.FrameTouch.toCanvas(u, v, g)
                                             when {
-                                                hpLeft == null || hpStep == 0 -> { hpLeft = ControlPoint(u, v); hpStep = 1 }
-                                                hpRight == null || hpStep == 1 -> { hpRight = ControlPoint(u, v); hpStep = 2 }
-                                                hpMouth == null || hpStep == 2 -> { hpMouth = ControlPoint(u, v); hpStep = 3 }
-                                                else -> {
-                                                    val pts = listOfNotNull(hpLeft, hpRight, hpMouth)
-                                                    dragIdx = pts.indexOfFirst { abs(it.x - u) < 0.08f && abs(it.y - v) < 0.08f }
-                                                }
+                                                hpLeft == null || hpStep == 0 -> { hpLeft = ControlPoint(p.first, p.second); hpStep = 1 }
+                                                hpRight == null || hpStep == 1 -> { hpRight = ControlPoint(p.first, p.second); hpStep = 2 }
+                                                hpMouth == null || hpStep == 2 -> { hpMouth = ControlPoint(p.first, p.second); hpStep = 3 }
+                                                else -> dragIdx = app.revela.core.FrameTouch.firstWithin(
+                                                    u, v, listOfNotNull(hpLeft, hpRight, hpMouth), g
+                                                )
                                             }
                                             pushHeadPose()
                                         }
@@ -2630,20 +2681,26 @@ fun EditorScreen(
                                     .pointerInput(Unit) {
                                         detectDragGestures(
                                             onDragStart = { pos ->
-                                                val u = pos.x / size.width
-                                                val v = pos.y / size.height
-                                                val pts = listOfNotNull(hpLeft, hpRight, hpMouth)
-                                                dragIdx = pts.indexOfFirst { abs(it.x - u) < 0.08f && abs(it.y - v) < 0.08f }
+                                                dragIdx = app.revela.core.FrameTouch.firstWithin(
+                                                    pos.x / size.width, pos.y / size.height,
+                                                    listOfNotNull(hpLeft, hpRight, hpMouth), g
+                                                )
                                             },
                                             onDrag = { change, _ ->
                                                 change.consume()
                                                 if (dragIdx >= 0) {
-                                                    val u = (change.position.x / size.width).coerceIn(0f, 1f)
-                                                    val v = (change.position.y / size.height).coerceIn(0f, 1f)
+                                                    // El dedo se acota a la caja ANTES de pasar
+                                                    // al lienzo: lo que no se ve no se puede
+                                                    // arrastrar.
+                                                    val p = app.revela.core.FrameTouch.toCanvas(
+                                                        (change.position.x / size.width).coerceIn(0f, 1f),
+                                                        (change.position.y / size.height).coerceIn(0f, 1f),
+                                                        g
+                                                    )
                                                     when (dragIdx) {
-                                                        0 -> hpLeft = ControlPoint(u, v)
-                                                        1 -> hpRight = ControlPoint(u, v)
-                                                        2 -> hpMouth = ControlPoint(u, v)
+                                                        0 -> hpLeft = ControlPoint(p.first, p.second)
+                                                        1 -> hpRight = ControlPoint(p.first, p.second)
+                                                        2 -> hpMouth = ControlPoint(p.first, p.second)
                                                     }
                                                     pushHeadPose()
                                                 }
@@ -2654,7 +2711,8 @@ fun EditorScreen(
                             )
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 listOfNotNull(hpLeft, hpRight, hpMouth).forEach { p ->
-                                    val c = Offset(p.x * size.width, p.y * size.height)
+                                    val f = app.revela.core.FrameTouch.toFrame(p.x, p.y, g)
+                                    val c = Offset(f.first * size.width, f.second * size.height)
                                     drawCircle(Color(0xFF2196F3), radius = 12.dp.toPx(), center = c)
                                     drawCircle(
                                         Color.White, radius = 12.dp.toPx(), center = c,

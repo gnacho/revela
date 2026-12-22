@@ -48,11 +48,22 @@ object BrushMaskPreview {
      * porque la pregunta que responde esto es DONDE y CUANTO, y de si sube o baja ya
      * informa el mando.
      */
-    fun argb(edit: Edit.Brush?, w: Int, h: Int, color: Int): IntArray {
+    fun argb(
+        edit: Edit.Brush?,
+        w: Int,
+        h: Int,
+        color: Int,
+        geometry: GeometryModel? = null
+    ): IntArray {
         val (tw, th) = size(w, h)
         val out = IntArray(max(0, tw * th))
         if (edit == null || out.isEmpty() || BrushStrokes.isEmpty(edit)) return out
-        val value = BrushMath.buildValue(BrushStrokes.dabs(edit), tw, th)
+        // El tamano del pincel se mide contra el encuadre, igual que en el render (#292):
+        // [w] x [h] es el lienzo, y el recorte dice que parte de el se ve.
+        val value = BrushMath.buildValue(
+            BrushStrokes.dabs(edit), tw, th,
+            geometry?.let { FrameWindow.of(it, tw, th) }
+        )
         val rgb = color and 0xFFFFFF
         for (i in out.indices) {
             val fuerza = min(1f, abs(value[i]))
