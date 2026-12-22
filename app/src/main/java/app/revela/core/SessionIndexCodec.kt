@@ -43,9 +43,34 @@ object SessionIndexCodec {
     fun toJson(entries: List<SessionEntry>): String =
         json.encodeToString(ListSerializer(SessionEntry.serializer()), entries)
 
-    fun fromJson(text: String): List<SessionEntry> = runCatching {
-        json.decodeFromString(ListSerializer(SessionEntry.serializer()), text)
-    }.getOrDefault(emptyList())
+    fun fromJson(text: String): List<SessionEntry> = thaw(
+        runCatching {
+            json.decodeFromString(ListSerializer(SessionEntry.serializer()), text)
+        }.getOrDefault(emptyList())
+    )
+
+    /**
+     * Devuelve las fechas congeladas antes de #221 a ser un instante (#243).
+     *
+     * Hasta #221 la fecha se escribia ya formateada dentro de [SessionEntry.displayName],
+     * con el idioma que hubiera ese dia. Esas entradas se quedaron con el texto dentro y
+     * [SessionLabel] las ensena tal cual, asi que en una biblioteca en castellano salia
+     * una tarjeta suelta en ingles. Y no era un resto inerte: quien guarda vuelve a pasar
+     * ese nombre por [readableName] como si lo hubiera dicho el proveedor, de modo que la
+     * fecha vieja se reescribia en cada guardado.
+     *
+     * Se hace aqui, al leer el indice, para que lo vean todos los caminos a la vez: la
+     * biblioteca, el guardado y la importacion de una copia de seguridad.
+     *
+     * Solo se toca lo que no tiene nada mejor que ensenar: si el URI ya da un nombre
+     * legible, el texto guardado es ese nombre y no una fecha.
+     */
+    fun thaw(entries: List<SessionEntry>): List<SessionEntry> = entries.map { entry ->
+        if (entry.labelDateAt > 0 || entry.displayName.isBlank()) return@map entry
+        if (readableName(resolved = null, uri = entry.uri) != null) return@map entry
+        val instante = SessionLabel.parseFrozen(entry.displayName) ?: return@map entry
+        entry.copy(displayName = "", labelDateAt = instante)
+    }
 
     /** Nombre visible a partir de la URI: ultimo segmento decodificado, acortado. */
     fun displayNameFromUri(uri: String): String {
