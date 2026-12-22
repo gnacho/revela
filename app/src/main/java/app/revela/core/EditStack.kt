@@ -58,6 +58,22 @@ data class ControlPoint(
 sealed interface Edit {
     val toolId: String
 
+    /**
+     * Si esta capa cambia algo de la foto.
+     *
+     * Casi todas si: una exposicion a 0 o un contraste a 0 no se comprometen nunca, porque
+     * esas herramientas solo llaman a [EditStack.apply] cuando el usuario mueve el control.
+     * Las dos que no eran Perspectiva y Ampliar: se abren sin efecto ninguno (la foto se ve
+     * igual que antes de abrirlas) y confirmarlas sin tocar nada dejaba una capa identidad
+     * en la pila. Medido en #312: `View edits` listaba "1 Perspective" en una foto sin
+     * perspectiva, con su paso de deshacer gastado y su pase de render, aunque el fichero
+     * exportado salia identico pixel a pixel.
+     *
+     * NO vale para Vineta ni Desenfoque: esas dos ensenan su efecto por defecto nada mas
+     * abrirlas, asi que aceptarlas es una decision del usuario y su capa es real.
+     */
+    val hasVisibleEffect: Boolean get() = true
+
     @Serializable
     @SerialName("exposure")
     data class Exposure(val stops: Float = 0f) : Edit {
@@ -462,6 +478,12 @@ sealed interface Edit {
         val fill: String = ""
     ) : Edit {
         override val toolId: String get() = Tool.PERSPECTIVE
+
+        /**
+         * Sin deformacion no hay lienzo nuevo, asi que ni el modo ni el relleno pintan
+         * nada: la capa es identidad aunque esos dos campos vengan puestos.
+         */
+        override val hasVisibleEffect: Boolean get() = !corners.isIdentity()
     }
 
     @Serializable
@@ -477,6 +499,9 @@ sealed interface Edit {
         val fill: String = ""
     ) : Edit {
         override val toolId: String get() = Tool.EXPAND
+
+        /** Sin bordes que anadir no hay lienzo nuevo que rellenar. */
+        override val hasVisibleEffect: Boolean get() = !edges.isEmpty()
 
         val fillMode: String
             get() = when {
@@ -583,9 +608,25 @@ class EditStack(
     /** Instantaneas guardadas ahora mismo. Expuesto para poder comprobar el tope. */
     val undoDepth: Int get() = undoStack.size
 
-    fun apply(edit: Edit) {
+    /**
+     * Mete [edit] en la pila sustituyendo al de SU herramienta.
+     *
+     * Una capa sin efecto ([Edit.hasVisibleEffect]) no entra: confirmar Perspectiva o
+     * Ampliar sin tocar nada dejaba una capa identidad que el usuario no habia hecho, con
+     * su paso de deshacer y su pase de render (#312). Pero si la herramienta YA tenia capa,
+     * volver a la identidad significa quitarla, no ignorar la confirmacion: ese es el
+     * camino de "abro Perspectiva, toco Reset y confirmo", que tiene que dejar la foto sin
+     * perspectiva y es un paso de deshacer legitimo.
+     *
+     * Devuelve si la pila ha cambiado.
+     */
+    fun apply(edit: Edit): Boolean {
+        // Quitarla por [removeTool] y no a mano: asi la mascara de la capa se va con ella,
+        // que es la regla que ya estaba escrita alli.
+        if (!edit.hasVisibleEffect) return removeTool(edit.toolId)
         pushUndo()
         current = current.filterNot { it.toolId == edit.toolId } + edit
+        return true
     }
 
     /**

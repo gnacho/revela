@@ -130,7 +130,13 @@ class FlatFillTest {
     @Test
     fun `el relleno de la perspectiva viaja en la pila`() {
         val stack = EditStack()
-        stack.apply(Edit.Perspective(PerspectiveCorners.IDENTITY, "free", ExpandFill.BLACK))
+        // Esquinas deformadas de verdad: desde #312 una perspectiva identidad no entra en la
+        // pila, porque no cambia nada de la foto (lo ensena el test de aqui arriba: con
+        // IDENTITY el relleno no pinta un solo pixel). Lo que este test comprueba, que el
+        // relleno viaja en el JSON, se comprueba igual con una capa que si hace algo.
+        stack.apply(
+            Edit.Perspective(PerspectiveCorners(tlX = 0.12f, tlY = 0.08f), "free", ExpandFill.BLACK)
+        )
         val leido = EditStack.fromJson(stack.toJson()).edits
             .filterIsInstance<Edit.Perspective>()
             .single()
