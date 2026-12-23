@@ -1216,16 +1216,8 @@ fun EditorScreen(
         return if (res != 0) resources.getString(res) else edit.toolId
     }
 
-    /** Herramienta que reabre una capa ("brush:temperature" -> BRUSH). */
-    fun openToolForLayer(toolId: String): EditorTool? {
-        val base = toolId.substringBefore(':')
-        EditorTool.entries.firstOrNull { it.id == base }?.let { return it }
-        // Las capas de valor suelto viven dentro de Ajustar imagen
-        return when (base) {
-            Tool.EXPOSURE, Tool.CONTRAST, Tool.SATURATION -> EditorTool.TUNE
-            else -> null
-        }
-    }
+    /** Herramienta que reabre una capa; la decide [toolForLayer], que se prueba en JVM (#366). */
+    fun openToolForLayer(toolId: String): EditorTool? = toolForLayer(toolId)
 
     /** Id de sesion de la foto abierta (clave de las capas ocultas). */
     fun currentSessionId(): String? = sourceUri?.let { SessionIndexStore.idFor(it.toString()) }
@@ -5872,8 +5864,19 @@ fun EditorScreen(
                 persistHidden()
             },
             onEdit = { row ->
-                showLayers = false
-                openToolForLayer(row.toolId)?.let { tool -> openTool(tool) }
+                // La hoja solo se cierra si hay algo que abrir: cerrarla sin abrir nada es
+                // lo que hacia parecer rota la fila (#366).
+                when (val destino = layerReopen(row.toolId)) {
+                    is LayerReopen.OpenTool -> {
+                        showLayers = false
+                        openTool(destino.tool)
+                    }
+                    LayerReopen.OpenLooks -> {
+                        showLayers = false
+                        bottomTab = BottomTab.LOOKS
+                    }
+                    LayerReopen.Nothing -> Unit
+                }
             },
             onMask = { row ->
                 showLayers = false

@@ -49,6 +49,56 @@ fun toolLabelRes(toolId: String): Int = when (toolId.substringBefore(':')) {
     else -> 0
 }
 
+/**
+ * Herramienta que reabre una capa ("brush:temperature" -> BRUSH), o null si esa capa no se
+ * reabre con una herramienta.
+ *
+ * Vive aqui al lado de [toolLabelRes] porque las dos responden a la misma pregunta desde la
+ * misma fila de la hoja de capas, y cuando se separaron se separaron tambien sus listas:
+ * [toolLabelRes] agrupaba los seis parametros de [TuneParam] bajo "Ajustar imagen" mientras
+ * que esta solo reconocia tres, asi que la fila decia el nombre de una herramienta que no
+ * abria (#366). Ahora los parametros salen del propio enum y no de una lista a mano.
+ *
+ * El orden de las dos consultas importa: las herramientas van primero para que
+ * `whiteBalance` siga abriendo Balance de blancos, que es lo que hacia antes de esto.
+ *
+ * `Tool.LOOK` devuelve null a proposito: un look no es una herramienta, se reabre su
+ * pestaña. Quien llama tiene que distinguir ese caso, y lo fija `LayerReopenTest`.
+ */
+fun toolForLayer(toolId: String): EditorTool? {
+    val base = toolId.substringBefore(':')
+    EditorTool.entries.firstOrNull { it.id == base }?.let { return it }
+    // Las capas de valor suelto viven dentro de Ajustar imagen
+    return TuneParam.entries.firstOrNull { it.toolId == base }?.let { EditorTool.TUNE }
+}
+
+/**
+ * Que hacer al tocar la fila de una capa.
+ *
+ * Esto podria ser un `if` en el sitio donde se pulsa, y lo era: el `if` decidia mal para
+ * cuatro tipos de capa y nadie se enteraba porque la decision no se podia probar sin un
+ * telefono delante (#366). Siendo un valor, la decide [layerReopen] y la fija un test.
+ */
+sealed interface LayerReopen {
+    /** Abrir la herramienta que hizo la capa. */
+    data class OpenTool(val tool: EditorTool) : LayerReopen
+
+    /** Abrir la pestaña ESTILOS: la capa es un look y los looks no son herramientas. */
+    data object OpenLooks : LayerReopen
+
+    /**
+     * No hacer nada, y en particular NO cerrar la hoja de capas: cerrarla sin abrir nada es
+     * lo que hacia que la fila pareciese rota en vez de inerte.
+     */
+    data object Nothing : LayerReopen
+}
+
+/** Que abre la fila de una capa; [LayerReopen.Nothing] si no abre nada. */
+fun layerReopen(toolId: String): LayerReopen {
+    if (toolId.substringBefore(':') == Tool.LOOK) return LayerReopen.OpenLooks
+    return toolForLayer(toolId)?.let { LayerReopen.OpenTool(it) } ?: LayerReopen.Nothing
+}
+
 enum class EditorTool(val id: String) {
     TUNE("tune"),
     CURVES(Tool.CURVES),
