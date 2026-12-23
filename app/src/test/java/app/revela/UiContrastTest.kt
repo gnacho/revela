@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import kotlin.math.pow
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -174,6 +175,57 @@ class UiContrastTest {
             "en tema %s lo atenuado (%.2f:1) no puede leerse mejor que lo normal (%.2f:1)"
                 .format(tema, atenuado, normal)
         )
+    }
+
+    /**
+     * Los menus y los dialogos no los pinta la aplicacion, los pinta Material desde
+     * `surfaceContainer` y `surfaceContainerHigh`. Mientras el esquema no se los daba, usaba
+     * los suyos: #F3EDF7 en los menus y #ECE6F0 en los dialogos, MEDIDOS en pantalla, dos
+     * lilas en una paleta cuyos cuatro fondos son grises exactos (#357).
+     *
+     * Esto no se puede ver desde un test de Compose aqui, pero si se puede comprobar que el
+     * esquema lleva los tokens: borrar una linea es la unica forma de perderlos.
+     */
+    @Test
+    fun `los menus y los dialogos salen de la paleta`() = porTema { tema ->
+        val esquema = Ui.colorScheme()
+        assertEquals(Ui.sheet, esquema.surfaceContainer, "el fondo de los menus en tema $tema")
+        assertEquals(Ui.sheet, esquema.surfaceContainerHigh, "el fondo de los dialogos en tema $tema")
+    }
+
+    /** Y el resto del esquema, que ya estaba bien y no tenia quien lo mirara. */
+    @Test
+    fun `el esquema entero sale de la paleta`() = porTema { tema ->
+        val e = Ui.colorScheme()
+        assertEquals(Ui.accent, e.primary, "primary en tema $tema")
+        assertEquals(Ui.card, e.surface, "surface en tema $tema")
+        assertEquals(Ui.text, e.onSurface, "onSurface en tema $tema")
+        assertEquals(Ui.panel, e.surfaceVariant, "surfaceVariant en tema $tema")
+        assertEquals(Ui.textDim, e.onSurfaceVariant, "onSurfaceVariant en tema $tema")
+        assertEquals(Ui.bg, e.background, "background en tema $tema")
+        assertEquals(Ui.text, e.onBackground, "onBackground en tema $tema")
+    }
+
+    /**
+     * Y que la BASE del esquema sea la del tema, que es lo unico que decide el `if (dark)`
+     * de [Ui.colorScheme]: los once roles que le pasamos salen de los tokens, y los tokens ya
+     * cambian solos con [Ui.setDark].
+     *
+     * Por eso hay que mirar un rol que NO le pasamos. `error` vale: Material lo trae en
+     * #B3261E claro y #F2B8B5 oscuro, asi que si alguien congelara la rama, un tema oscuro
+     * se quedaria con los rojos, los grises y los bordes del claro para todo lo que no
+     * enumeramos. Comprobado: con `if (false)` en su sitio, este test falla y los dos de
+     * arriba pasan tan contentos.
+     */
+    @Test
+    fun `la base del esquema es la del tema`() {
+        Ui.setDark(false)
+        val claro = Ui.colorScheme()
+        Ui.setDark(true)
+        val oscuro = Ui.colorScheme()
+        assertTrue(claro.error != oscuro.error, "el esquema esta congelado en un solo tema")
+        assertTrue(claro.surface != oscuro.surface, "la superficie no cambia con el tema")
+        assertTrue(claro.surfaceContainerHigh != oscuro.surfaceContainerHigh, "el fondo de los dialogos no cambia")
     }
 
     @Test

@@ -345,33 +345,8 @@ class MainActivity : ComponentActivity() {
             val initialTheme = remember { app.revela.core.SettingsStore.load(filesDir).theme }
             val systemInDark = androidx.compose.foundation.isSystemInDarkTheme()
             Ui.setDark(app.revela.core.ThemeMode.isDark(initialTheme, systemInDark))
-            val scheme = if (Ui.dark) {
-                androidx.compose.material3.darkColorScheme(
-                    primary = Ui.accent,
-                    onPrimary = androidx.compose.ui.graphics.Color.White,
-                    secondary = Ui.accent,
-                    surface = Ui.card,
-                    onSurface = Ui.text,
-                    surfaceVariant = Ui.panel,
-                    onSurfaceVariant = Ui.textDim,
-                    background = Ui.bg,
-                    onBackground = Ui.text
-                )
-            } else {
-                androidx.compose.material3.lightColorScheme(
-                    primary = Ui.accent,
-                    onPrimary = androidx.compose.ui.graphics.Color.White,
-                    secondary = Ui.accent,
-                    surface = Ui.card,
-                    onSurface = Ui.text,
-                    surfaceVariant = Ui.panel,
-                    onSurfaceVariant = Ui.textDim,
-                    background = Ui.bg,
-                    onBackground = Ui.text
-                )
-            }
             MaterialTheme(
-                colorScheme = scheme
+                colorScheme = Ui.colorScheme()
             ) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val context = LocalContext.current

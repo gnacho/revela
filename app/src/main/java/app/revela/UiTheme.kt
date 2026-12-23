@@ -1,5 +1,8 @@
 package app.revela
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -80,6 +83,52 @@ object Ui {
      * se quedaba en 2,83:1 aunque se usara el token (#217).
      */
     const val GRAPH_ALPHA = 0.65f
+
+    /**
+     * La paleta traducida a los roles de Material, para lo que no pintamos nosotros.
+     *
+     * Vive aqui y no dentro de `setContent` para que se pueda comprobar en un test JVM que
+     * cada rol recibe su token: la unica forma de que falte uno es borrarlo, y entonces
+     * Material pone el suyo sin avisar. Asi llegaron los dos lilas de #357.
+     *
+     * Los roles que Material usa de verdad en esta aplicacion:
+     *  - `surfaceContainer`: el fondo de los tres `DropdownMenu`. Sin darselo, #F3EDF7.
+     *  - `surfaceContainerHigh`: el de los 19 `AlertDialog`. Sin darselo, #ECE6F0.
+     *
+     * Los dos van a [sheet], que es la superficie que ya se dibuja sobre el contenido (la
+     * rejilla de herramientas). `surfaceContainerLowest`, `Low` y `Highest` se quedan con
+     * el valor de Material a proposito: nada de la aplicacion pinta desde ellos, y cambiar
+     * un color que no se puede medir en pantalla es cambiarlo a ciegas.
+     */
+    fun colorScheme(): ColorScheme = if (dark) {
+        darkColorScheme(
+            primary = accent,
+            onPrimary = Color.White,
+            secondary = accent,
+            surface = card,
+            onSurface = text,
+            surfaceVariant = panel,
+            onSurfaceVariant = textDim,
+            surfaceContainer = sheet,
+            surfaceContainerHigh = sheet,
+            background = bg,
+            onBackground = text,
+        )
+    } else {
+        lightColorScheme(
+            primary = accent,
+            onPrimary = Color.White,
+            secondary = accent,
+            surface = card,
+            onSurface = text,
+            surfaceVariant = panel,
+            onSurfaceVariant = textDim,
+            surfaceContainer = sheet,
+            surfaceContainerHigh = sheet,
+            background = bg,
+            onBackground = text,
+        )
+    }
 
     fun setDark(value: Boolean) {
         dark = value
