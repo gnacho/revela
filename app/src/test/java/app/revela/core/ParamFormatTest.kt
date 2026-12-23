@@ -100,6 +100,43 @@ class ParamFormatTest {
     }
 
     @Test
+    fun `el angulo del desenfoque se escribe en grados y no en porcentaje`() {
+        // Medido en el emulador antes de #326: con 56,9 grados dentro, el panel decia "31",
+        // que es ese angulo contado sobre 180. El valor guardado no cambia, lo que cambia es
+        // como se escribe.
+        assertEquals(
+            ParamFormat.Style.DEGREES,
+            ParamFormat.styleOf(Tool.LENS_BLUR, ToolParams.ANGLE)
+        )
+        assertEquals("56\u00B0", ParamFormat.text(Tool.LENS_BLUR, ToolParams.ANGLE, 0f, 0.31622f))
+        assertEquals("0\u00B0", ParamFormat.degrees(0f))
+        assertEquals("90\u00B0", ParamFormat.degrees(0.5f))
+        assertEquals("180\u00B0", ParamFormat.degrees(1f))
+    }
+
+    @Test
+    fun `los grados se truncan, como los del resto de la app`() {
+        // Girar y perspectiva escriben `toInt()`. Redondear aqui dejaria el mismo angulo con
+        // un grado de diferencia segun por donde se mire.
+        assertEquals("56\u00B0", ParamFormat.degrees(56.9f / 180f))
+        assertEquals("44\u00B0", ParamFormat.degrees(44.99f / 180f))
+    }
+
+    @Test
+    fun `el angulo es el unico parametro en grados`() {
+        // Si manana otro parametro se escribiera en grados sin ser un angulo, o el angulo
+        // dejara de estar, este test lo dice. La lista existe para ser corta.
+        assertEquals(setOf(Tool.LENS_BLUR to ToolParams.ANGLE), ParamFormat.DEGREE_PARAMS)
+        val delDesenfoque = ToolParams.of(
+            Edit.LensBlur(
+                shape = BlurShape.LINEAR, strength = 0.4f, radius = 0.3f,
+                transition = 0.5f, angleDeg = 45f, vignette = 0.6f
+            )
+        ).map { it.id }
+        assertTrue(ToolParams.ANGLE in delDesenfoque)
+    }
+
+    @Test
     fun `ningun parametro en decimal esta mal escrito`() {
         // Una errata en un id dejaria el parametro en porcentaje sin romper nada, asi que
         // cada pareja de la lista tiene que existir de verdad en la herramienta que dice.

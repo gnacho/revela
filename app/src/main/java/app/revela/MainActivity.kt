@@ -4749,7 +4749,13 @@ fun EditorScreen(
                                             if (cur.shape != app.revela.core.BlurShape.CIRCULAR) {
                                                 ParamSlider(
                                                     stringResource(R.string.blur_angle),
-                                                    cur.angleDeg / 180f
+                                                    cur.angleDeg / 180f,
+                                                    valueText = app.revela.core.ParamFormat.text(
+                                                        Tool.LENS_BLUR,
+                                                        app.revela.core.ToolParams.ANGLE,
+                                                        0f,
+                                                        cur.angleDeg / 180f
+                                                    )
                                                 ) { workingEdit = cur.copy(angleDeg = it * 180f) }
                                             }
                                             ParamSlider(stringResource(R.string.blur_vignette), cur.vignette) {

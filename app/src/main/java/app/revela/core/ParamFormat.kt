@@ -21,7 +21,7 @@ package app.revela.core
  */
 object ParamFormat {
 
-    enum class Style { PERCENT, DECIMAL }
+    enum class Style { PERCENT, DECIMAL, DEGREES }
 
     /**
      * Los parametros que su panel pinta con `TonalSlider`, por (herramienta, parametro).
@@ -40,9 +40,25 @@ object ParamFormat {
         Tool.DETAILS to ToolParams.SHARPENING
     )
 
+    /**
+     * Los parametros que son un angulo y se escriben en grados (#326).
+     *
+     * El desenfoque lineal guarda su angulo en grados pero lo ensena en la escala 0..1 del
+     * deslizador, asi que sin esto decia "31" teniendo 56,9 grados dentro: ni grados ni nada
+     * que se pueda volver a traducir a grados mirandolo. Toda la app escribe los angulos en
+     * grados (girar, perspectiva, el giro de la capa de doble exposicion y el del texto), y
+     * este era el unico que no.
+     */
+    val DEGREE_PARAMS: Set<Pair<String, String>> = setOf(
+        Tool.LENS_BLUR to ToolParams.ANGLE
+    )
+
     /** Con que formato se escribe este parametro. */
-    fun styleOf(toolId: String, paramId: String): Style =
-        if ((toolId to paramId) in DECIMAL_PARAMS) Style.DECIMAL else Style.PERCENT
+    fun styleOf(toolId: String, paramId: String): Style = when (toolId to paramId) {
+        in DEGREE_PARAMS -> Style.DEGREES
+        in DECIMAL_PARAMS -> Style.DECIMAL
+        else -> Style.PERCENT
+    }
 
     /**
      * El valor tal y como lo escribe el deslizador de ese parametro.
@@ -54,12 +70,24 @@ object ParamFormat {
     fun text(toolId: String, paramId: String, min: Float, value: Float): String =
         when (styleOf(toolId, paramId)) {
             Style.DECIMAL -> decimal(value)
+            Style.DEGREES -> degrees(value)
             Style.PERCENT -> percent(min, value)
         }
 
     /** El formato de `TonalSlider`: un decimal, con signo siempre. */
     fun decimal(value: Float): String =
         if (value >= 0f) "+${"%.1f".format(value)}" else "%.1f".format(value)
+
+    /**
+     * Grados a partir de la escala 0..1 del deslizador (#326).
+     *
+     * El simbolo no pasa por `strings.xml` porque no se traduce: el grado se escribe igual en
+     * los dos idiomas. Y se trunca, como el resto de los grados de la app (girar y
+     * perspectiva escriben `toInt()`), para que el mismo angulo no salga con un grado de
+     * diferencia segun por donde se mire.
+     */
+    fun degrees(value: Float): String =
+        "${(value * ToolParams.ANGLE_SPAN_DEG).toInt()}\u00B0"
 
     /** El formato de `ParamSlider`: porcentaje entero, con signo solo si puede ser negativo. */
     fun percent(min: Float, value: Float): String {

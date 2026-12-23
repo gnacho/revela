@@ -144,15 +144,19 @@ fun ParamSlider(
     label: String,
     value: Float,
     range: ClosedFloatingPointRange<Float> = 0f..1f,
+    valueText: String? = null,
     onChange: (Float) -> Unit
 ) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {
             Text(label, color = Ui.text, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
-            val pct = (value * 100).toInt()
             Text(
-                if (range.start < 0f && pct > 0) "+$pct" else "$pct",
+                // El porcentaje es lo normal, pero hay parametros que no son un "cuanto":
+                // el angulo del desenfoque va en grados (#326). Quien lo sepa pasa el texto
+                // ya escrito, y lo escribe [app.revela.core.ParamFormat], el mismo que usa el
+                // indicador de la foto, para que los dos no puedan decir cosas distintas.
+                valueText ?: app.revela.core.ParamFormat.percent(range.start, value),
                 color = Ui.textDim,
                 fontSize = 12.sp
             )
