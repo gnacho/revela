@@ -619,6 +619,10 @@ fun EditorScreen(
     // workingAdj: el preview los pinta, la pila no los ha visto y la X los tira.
     var tuneTouched by remember { mutableStateOf(emptySet<String>()) }
     var paramMenuVisible by remember { mutableStateOf(false) }
+    // Que parametro esta cogido el gesto de la foto y cuanto vale, para el indicador (#324).
+    // Lo llena el propio gesto, que es quien sabe cual esta elegido, y se vacia solo al
+    // cerrar la herramienta.
+    var swipeReadout by remember { mutableStateOf<ParamReadout?>(null) }
     var showMenu by remember { mutableStateOf(false) }
     var showNote by remember { mutableStateOf(false) }
     var noteText by remember { mutableStateOf("") }
@@ -3121,7 +3125,8 @@ fun EditorScreen(
                                     toolId = Tool.WHITE_BALANCE,
                                     params = ToolParams.ofWhiteBalance(effective()),
                                     viewportWpx = viewportWpx,
-                                    onParam = { workingAdj = it }
+                                    onParam = { workingAdj = it },
+                                    onReadout = { swipeReadout = it }
                                 )
                             }
                         }
@@ -3179,7 +3184,8 @@ fun EditorScreen(
                                         centerX = fx.coerceIn(0f, 1f),
                                         centerY = fy.coerceIn(0f, 1f)
                                     )
-                                }
+                                },
+                                onReadout = { swipeReadout = it }
                             )
                         }
 
@@ -3212,7 +3218,8 @@ fun EditorScreen(
                                         centerX = fx.coerceIn(0f, 1f),
                                         centerY = fy.coerceIn(0f, 1f)
                                     )
-                                }
+                                },
+                                onReadout = { swipeReadout = it }
                             )
                         }
 
@@ -3244,7 +3251,8 @@ fun EditorScreen(
                                         centerX = fx.coerceIn(0f, 1f),
                                         centerY = fy.coerceIn(0f, 1f)
                                     )
-                                }
+                                },
+                                onReadout = { swipeReadout = it }
                             )
                         }
 
@@ -3391,7 +3399,8 @@ fun EditorScreen(
                             toolId = Tool.TONAL,
                             params = ToolParams.ofTone(effective()),
                             viewportWpx = viewportWpx,
-                            onParam = { workingAdj = it }
+                            onParam = { workingAdj = it },
+                            onReadout = { swipeReadout = it }
                         )
 
                         else -> {
@@ -3401,7 +3410,8 @@ fun EditorScreen(
                                     toolId = capa.toolId,
                                     params = ToolParams.of(capa),
                                     viewportWpx = viewportWpx,
-                                    onParam = { workingEdit = it }
+                                    onParam = { workingEdit = it },
+                                    onReadout = { swipeReadout = it }
                                 )
                             }
                         }
@@ -3507,81 +3517,62 @@ fun EditorScreen(
                     .padding(top = indicatorTop)
             ) {
             // Indicador de valor fino estilo Snapseed (etiqueta + valor + linea con punto)
+            //
+            // Hasta #324 lo tenian tres herramientas; ahora lo tiene cualquiera que lleve el
+            // gesto de parametros, porque el indicador es la unica forma de saber que esta
+            // moviendo el dedo sin apartar la vista de la foto.
+            //
+            // Ajustar imagen y Selectivo siguen por su camino porque su parametro elegido no
+            // vive en el gesto generico: aquella tiene su propio detector con [TuneParam] y
+            // esta elige por punto, no por capa.
             val toolForValue = activeTool
-            if (toolForValue == EditorTool.TUNE || toolForValue == EditorTool.SELECTIVE ||
-                toolForValue == EditorTool.VIGNETTE
-            ) {
+            val gesto = swipeReadout
+            if (toolForValue == EditorTool.TUNE || toolForValue == EditorTool.SELECTIVE) {
                 val range: ClosedFloatingPointRange<Float>
                 val label: String
                 val shown: Float
-                when (toolForValue) {
-                    EditorTool.TUNE -> {
-                        label = stringResource(tuneParam.labelRes)
-                        range = EffectiveAdjustments.rangeFor(tuneParam.toolId)
-                        shown = if (dragValue.isNaN()) {
-                            EffectiveAdjustments.valueOf(effective(), tuneParam.toolId, tuneParam.wbParam)
-                        } else dragValue
-                    }
-                    EditorTool.SELECTIVE -> {
-                        label = stringResource(selParam.labelRes)
-                        range = -1f..1f
-                        val pts = stack.selectivePoints()
-                        val wp = workingPoint
-                        val p = if (wp != null && activePoint in pts.indices) wp
-                        else pts.getOrNull(activePoint)
-                        shown = if (dragValue.isNaN()) {
-                            when (selParam) {
-                                SelParam.BRIGHTNESS -> p?.brightness ?: 0f
-                                SelParam.CONTRAST -> p?.contrast ?: 0f
-                                SelParam.SATURATION -> p?.saturation ?: 0f
-                                SelParam.STRUCTURE -> p?.structure ?: 0f
-                            }
-                        } else dragValue
-                    }
-                    else -> {
-                        label = stringResource(R.string.tool_vignette)
-                        range = 0f..1f
-                        shown = workingVignette?.strength
-                            ?: stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()?.strength
-                            ?: 0f
-                    }
+                if (toolForValue == EditorTool.TUNE) {
+                    label = stringResource(tuneParam.labelRes)
+                    range = EffectiveAdjustments.rangeFor(tuneParam.toolId)
+                    shown = if (dragValue.isNaN()) {
+                        EffectiveAdjustments.valueOf(effective(), tuneParam.toolId, tuneParam.wbParam)
+                    } else dragValue
+                } else {
+                    label = stringResource(selParam.labelRes)
+                    range = -1f..1f
+                    val pts = stack.selectivePoints()
+                    val wp = workingPoint
+                    val p = if (wp != null && activePoint in pts.indices) wp
+                    else pts.getOrNull(activePoint)
+                    shown = if (dragValue.isNaN()) {
+                        when (selParam) {
+                            SelParam.BRIGHTNESS -> p?.brightness ?: 0f
+                            SelParam.CONTRAST -> p?.contrast ?: 0f
+                            SelParam.SATURATION -> p?.saturation ?: 0f
+                            SelParam.STRUCTURE -> p?.structure ?: 0f
+                        }
+                    } else dragValue
                 }
-                val valueText = when (toolForValue) {
-                    EditorTool.TUNE -> EffectiveAdjustments.formatValue(
+                val valueText = if (toolForValue == EditorTool.TUNE) {
+                    EffectiveAdjustments.formatValue(
                         tuneParam.toolId, tuneParam.wbParam, shown
                     )
-                    else -> {
-                        val pct = (shown * 100).toInt()
-                        (if (pct > 0) "+" else "") + "$pct"
-                    }
+                } else {
+                    app.revela.core.ParamFormat.percent(range.start, shown)
                 }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 40.dp, vertical = 2.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(label, color = Ui.textDim, fontSize = 11.sp)
-                        Text(valueText, color = Ui.text, fontSize = 12.sp)
-                    }
-                    val span = range.endInclusive - range.start
-                    val frac = if (span > 0) ((shown - range.start) / span).coerceIn(0f, 1f) else 0f
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(12.dp)
-                    ) {
-                        val y = size.height / 2
-                        drawLine(
-                            Color(0x33FFFFFF), Offset(0f, y), Offset(size.width, y),
-                            strokeWidth = 3f, cap = StrokeCap.Round
-                        )
-                        drawCircle(Color.White, radius = 5f, center = Offset(size.width * frac, y))
-                    }
-                }
+                ValueReadout(label, valueText, shown, range)
+            } else if (gesto != null) {
+                // El numero lo escribe [ParamFormat] con el formato del deslizador de ESE
+                // parametro, no con uno propio: el indicador y el panel ensenan el mismo
+                // valor y tienen que decirlo igual.
+                ValueReadout(
+                    label = stringResource(paramLabelRes(gesto.toolId, gesto.paramId)),
+                    valueText = app.revela.core.ParamFormat.text(
+                        gesto.toolId, gesto.paramId, gesto.min, gesto.value
+                    ),
+                    value = gesto.value,
+                    range = gesto.min..gesto.max
+                )
             }
             // Ventana de imagen (siempre visible); paneles abiertos van en espacio real bajo la franja
             }

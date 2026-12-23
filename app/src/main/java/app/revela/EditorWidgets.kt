@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -60,6 +61,53 @@ fun HistogramView(bins: IntArray, modifier: Modifier = Modifier) {
                     size = Size(kotlin.math.max(bw - 1f, 1f), bh)
                 )
             }
+        }
+    }
+}
+
+/**
+ * El indicador fino que flota sobre la foto: etiqueta, valor y linea con un punto (#324).
+ *
+ * Estaba escrito dentro de la pantalla del editor y solo lo usaban Ajustar imagen, Selectivo
+ * y la vineta. Sale aqui porque ahora lo usa cualquier herramienta con parametros y dos
+ * copias del mismo dibujo acabarian separandose; de paso saca bytecode de `EditorScreen`,
+ * que ya se ha pasado del limite de 64 KB de un metodo una vez (#225).
+ *
+ * El punto se coloca con [range] y no con el valor pelado: sin los topes no hay forma de
+ * saber si 0.5 esta en la mitad o al final de su recorrido.
+ */
+@Composable
+fun ValueReadout(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 40.dp, vertical = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(label, color = Ui.textDim, fontSize = 11.sp)
+            Text(valueText, color = Ui.text, fontSize = 12.sp)
+        }
+        val span = range.endInclusive - range.start
+        val frac = if (span > 0) ((value - range.start) / span).coerceIn(0f, 1f) else 0f
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(12.dp)
+        ) {
+            val y = size.height / 2
+            drawLine(
+                Color(0x33FFFFFF), Offset(0f, y), Offset(size.width, y),
+                strokeWidth = 3f, cap = StrokeCap.Round
+            )
+            drawCircle(Color.White, radius = 5f, center = Offset(size.width * frac, y))
         }
     }
 }
