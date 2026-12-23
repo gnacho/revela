@@ -222,6 +222,34 @@ class RetroluxTest {
     }
 
     @Test
+    fun `los defectos funcionan con la intensidad del estilo a cero, como en Snapseed`() {
+        // #381: "Scratches can apply even with a Style Strength value of 0".
+        val w = 32
+        val h = 32
+        val px = foto(w, h)
+        val ar = render(px, w, h, listOf(Edit.Retrolux(strength = 0f, scratches = 0.6f)))
+        val fu = render(px, w, h, listOf(Edit.Retrolux(strength = 0f, leaks = 0.6f)))
+        val solo = px.copyOf()
+        FilmDefects.applyScratches(solo, w, h, 0.6f, 1)
+        assertTrue(ar.contentEquals(solo), "los arañazos son los del deslizador, sin estilo encima")
+        val soloF = px.copyOf()
+        FilmDefects.applyLightLeak(soloF, w, h, 0.6f, 1, RetroluxStyle.spec(RetroluxStyle.DEFAULT).leak)
+        assertTrue(fu.contentEquals(soloF), "la fuga tambien")
+    }
+
+    @Test
+    fun `los defectos no se encogen con la intensidad del estilo`() {
+        val w = 32
+        val h = 32
+        val px = foto(w, h)
+        val media = render(px, w, h, listOf(Edit.Retrolux(strength = 0.5f, scratches = 0.6f, leaks = 0.6f)))
+        val esperado = render(px, w, h, listOf(Edit.Retrolux(strength = 0.5f)))
+        FilmDefects.applyScratches(esperado, w, h, 0.6f, 1)
+        FilmDefects.applyLightLeak(esperado, w, h, 0.6f, 1, RetroluxStyle.spec(RetroluxStyle.DEFAULT).leak)
+        assertTrue(media.contentEquals(esperado), "al 50 % los defectos siguen siendo los del deslizador")
+    }
+
+    @Test
     fun `todo sobrevive a guardar y cargar`() {
         val stack = EditStack().apply {
             apply(

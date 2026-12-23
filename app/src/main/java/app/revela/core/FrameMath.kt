@@ -570,7 +570,9 @@ object FrameMath {
         window: FrameWindow? = null,
         contrast: Float = 0f
     ) {
-        if (strength <= 0f && brightness == 0f && saturation == 0f && contrast == 0f) return
+        if (strength <= 0f && brightness == 0f && saturation == 0f && contrast == 0f &&
+            scratches <= 0f && leaks <= 0f
+        ) return
         val sp = RetroluxStyle.spec(style)
         val t = strength.coerceIn(0f, 1f)
         val adj = ColorMath.Adjustments(
@@ -586,8 +588,10 @@ object FrameMath {
             0f, 0.5f, 0.5f, window
         )
         applyGrain(pixels, w, h, (RetroluxStyle.BASE_GRAIN * sp.grain * t).coerceIn(0f, 1f))
-        FilmDefects.applyScratches(pixels, w, h, scratches * t, seed)
-        FilmDefects.applyLightLeak(pixels, w, h, leaks * t, seed, sp.leak)
+        // Los defectos no dependen de la intensidad del estilo, como en Snapseed: "Scratches
+        // can apply even with a Style Strength value of 0", y lo mismo las fugas (#381).
+        FilmDefects.applyScratches(pixels, w, h, scratches.coerceIn(0f, 1f), seed)
+        FilmDefects.applyLightLeak(pixels, w, h, leaks.coerceIn(0f, 1f), seed, sp.leak)
     }
 
     /**
