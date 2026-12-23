@@ -150,19 +150,35 @@ fun SettingsDialog(
                         cfgQuality = restored.exportQuality
                         cfgLang = restored.language
                         cfgTheme = restored.theme
-                        res.getString(
-                            R.string.backup_imported,
-                            res.getQuantityString(
-                                R.plurals.backup_n_sessions,
-                                outcome.added.sessions,
-                                outcome.added.sessions,
-                            ),
-                            res.getQuantityString(
-                                R.plurals.backup_n_looks,
-                                outcome.added.looks,
-                                outcome.added.looks,
-                            ),
-                        )
+                        // El aviso nombra lo que ha vuelto y nada mas (#342). Quien decide
+                        // que ha vuelto es `Contents.parts`, en core, que si tiene test;
+                        // aqui solo se traduce cada pieza y se enlazan.
+                        val piezas = outcome.added.parts.map { pieza ->
+                            when (pieza) {
+                                BackupArchive.Part.SESSIONS -> res.getQuantityString(
+                                    R.plurals.backup_n_sessions,
+                                    outcome.added.sessions,
+                                    outcome.added.sessions,
+                                )
+                                BackupArchive.Part.LOOKS -> res.getQuantityString(
+                                    R.plurals.backup_n_looks,
+                                    outcome.added.looks,
+                                    outcome.added.looks,
+                                )
+                                BackupArchive.Part.SETTINGS ->
+                                    res.getString(R.string.backup_part_settings)
+                                BackupArchive.Part.FAVOURITES ->
+                                    res.getString(R.string.backup_part_favourites)
+                                BackupArchive.Part.HIDDEN_LAYERS ->
+                                    res.getString(R.string.backup_part_hidden_layers)
+                            }
+                        }
+                        // `ListFormatter` pone la "y" (o la "and") donde toca en cada idioma,
+                        // que es justo lo que no se puede escribir a mano en una cadena.
+                        val lista = android.icu.text.ListFormatter
+                            .getInstance(res.configuration.locales[0])
+                            .format(piezas)
+                        res.getString(R.string.backup_imported, lista)
                     }
                 is BackupArchive.ImportResult.TooNew -> res.getString(R.string.backup_too_new)
                 BackupArchive.ImportResult.TooBig -> res.getString(R.string.backup_too_big)

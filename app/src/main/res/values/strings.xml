@@ -534,7 +534,10 @@
     <string name="backup_import">Import</string>
     <string name="backup_exported">Saved: %1$s and %2$s.</string>
     <string name="backup_export_failed">The backup could not be written.</string>
-    <string name="backup_imported">Restored: %1$s and %2$s. Anything you already had was left alone.</string>
+    <string name="backup_imported">Restored: %1$s. Anything you already had was left alone.</string>
+    <string name="backup_part_settings">the settings</string>
+    <string name="backup_part_favourites">the tool bar</string>
+    <string name="backup_part_hidden_layers">the hidden layers</string>
     <string name="backup_import_nothing_new">Nothing new in there: you already have all of it.</string>
     <string name="backup_import_restart">Closing this reloads the app so the restored work shows up.</string>
     <string name="backup_not_a_backup">That file is not a revela backup.</string>

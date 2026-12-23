@@ -72,7 +72,27 @@ object BackupArchive {
     ) {
         val isEmpty: Boolean
             get() = sessions == 0 && looks == 0 && !settings && !favourites && !hiddenLayers
+
+        /**
+         * Lo que de verdad ha vuelto, para que el aviso lo diga (#342). Antes el texto solo
+         * nombraba sesiones y estilos, asi que una copia que solo traia los ajustes contestaba
+         * "0 sesiones y 0 estilos" mientras la calidad de exportacion cambiaba a la vista.
+         *
+         * Las piezas que no han vuelto no salen: un cero no es informacion, y si no ha vuelto
+         * nada el aviso es otro ([isEmpty]), no esta lista vacia.
+         */
+        val parts: List<Part>
+            get() = buildList {
+                if (sessions > 0) add(Part.SESSIONS)
+                if (looks > 0) add(Part.LOOKS)
+                if (settings) add(Part.SETTINGS)
+                if (favourites) add(Part.FAVOURITES)
+                if (hiddenLayers) add(Part.HIDDEN_LAYERS)
+            }
     }
+
+    /** Cada cosa que una copia puede devolver. El orden es el del aviso. */
+    enum class Part { SESSIONS, LOOKS, SETTINGS, FAVOURITES, HIDDEN_LAYERS }
 
     sealed interface ImportResult {
         /**
