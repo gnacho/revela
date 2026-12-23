@@ -100,13 +100,19 @@ fun LayersSheet(
                                     .padding(end = 10.dp)
                                     .semantics { contentDescription = position }
                             )
-                            Text(
-                                text = row.label,
-                                color = if (row.hidden) Ui.textDim else Ui.text,
-                                fontWeight = if (row.hidden) FontWeight.Normal else FontWeight.Medium,
-                                fontSize = 15.sp,
-                                modifier = Modifier.weight(1f)
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = row.label,
+                                    color = if (row.hidden) Ui.textDim else Ui.text,
+                                    fontWeight = if (row.hidden) FontWeight.Normal else FontWeight.Medium,
+                                    fontSize = 15.sp
+                                )
+                                // El parametro debajo y no al lado: al lado partia la fila en
+                                // tres lineas contra los botones (#368).
+                                if (row.detail.isNotEmpty()) {
+                                    Text(text = row.detail, color = Ui.textDim, fontSize = 12.sp)
+                                }
+                            }
                             if (row.maskable) {
                                 IconButton(onClick = { onMask(row) }) {
                                     Icon(

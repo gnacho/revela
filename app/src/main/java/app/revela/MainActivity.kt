@@ -1216,6 +1216,12 @@ fun EditorScreen(
         return if (res != 0) resources.getString(res) else edit.toolId
     }
 
+    /** Parametro de la capa, para el subtitulo de su fila; vacio si no lo necesita (#368). */
+    fun layerDetail(edit: Edit): String {
+        val res = layerParamLabelRes(edit.toolId)
+        return if (res != 0) resources.getString(res) else ""
+    }
+
     /** Herramienta que reabre una capa; la decide [toolForLayer], que se prueba en JVM (#366). */
     fun openToolForLayer(toolId: String): EditorTool? = toolForLayer(toolId)
 
@@ -5834,7 +5840,8 @@ fun EditorScreen(
     if (showLayers) {
         val rows = LayerList.rows(
             stack.edits, hiddenLayers, stack.masks,
-            geometry = geometry, geometryLabel = stringResource(R.string.tool_crop)
+            geometry = geometry, geometryLabel = stringResource(R.string.tool_crop),
+            detailFor = { layerDetail(it) }
         ) { layerLabel(it) }
         LayersSheet(
             rows = rows,

@@ -18,7 +18,15 @@ data class LayerRow(
      * La capa se puede ocultar con el ojo. El encuadre no: "ocultar el recorte" seria
      * devolver la foto entera, y eso no es comparar un ajuste, es otra foto (#205).
      */
-    val hideable: Boolean = true
+    val hideable: Boolean = true,
+    /**
+     * Parametro que distingue esta capa de sus hermanas de la misma herramienta, o vacio.
+     * Ajustar imagen y Pincel dejan una capa por parametro, y sin esto dos filas decian
+     * "Ajustar imagen" con papeleras que borraban cosas distintas (#368). Va aparte de
+     * [label] y no pegado a el para pintarse como subtitulo: pegado, "Ajustar imagen ·
+     * Ambiente" se partia en tres lineas contra los tres botones de la fila.
+     */
+    val detail: String = ""
 )
 
 object LayerList {
@@ -39,6 +47,7 @@ object LayerList {
         masks: Map<String, LayerMask> = emptyMap(),
         geometry: GeometryModel = GeometryModel(),
         geometryLabel: String = "",
+        detailFor: (Edit) -> String = { "" },
         labelFor: (Edit) -> String
     ): List<LayerRow> =
         geometryRow(geometry, geometryLabel) +
@@ -49,7 +58,8 @@ object LayerList {
                     hidden = edit.toolId in hidden,
                     tool = edit.toolId,
                     masked = masks[edit.toolId]?.isEmpty == false,
-                    maskable = FramePipeline.isMaskable(edit)
+                    maskable = FramePipeline.isMaskable(edit),
+                    detail = detailFor(edit)
                 )
             }
 
