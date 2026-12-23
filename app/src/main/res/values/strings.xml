@@ -109,7 +109,7 @@
     <string name="tune_gesture_hint">Drag vertically to choose a parameter - horizontally to adjust</string>
 
     <!-- Selective -->
-    <string name="selective_hint">Tap to add a point (max 8) - drag the point to move it - pinch to set how far it reaches - long press to delete - swipe horizontally to adjust</string>
+    <string name="selective_hint">Tap to add a point (max 8) - drag the point to move it - pinch to set how far it reaches - long press for copy, paste and delete - swipe horizontally to adjust</string>
 
     <!-- Vignette / heal / brush percentages -->
     <string name="brush_size_percent">Brush: %1$d%%</string>
@@ -143,6 +143,10 @@
     <string name="head_pose_adjust">Drag the photo to turn the head, or drag the blue points to move them</string>
     <string name="horizontal_rotation_degrees">Horizontal rotation: %1$s</string>
     <string name="vertical_rotation_degrees">Vertical rotation: %1$s</string>
+    <string name="point_cut">Cut</string>
+    <string name="point_copy">Copy</string>
+    <string name="point_paste">Paste</string>
+    <string name="point_reset">Reset adjustments</string>
     <string name="reset_points">Reset points</string>
 
     <!-- Rotate -->

@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -704,6 +705,9 @@ fun EditorScreen(
     var selParam by remember { mutableStateOf(SelParam.BRIGHTNESS) }
     var activePoint by remember { mutableIntStateOf(-1) }
     var workingPoint by remember { mutableStateOf<ControlPoint?>(null) }
+    // Menu de un punto de Selectivo y lo copiado en el (#388).
+    var pointMenu by remember { mutableStateOf<app.revela.core.SelectivePointMenu.Target?>(null) }
+    var pointClipboard by remember { mutableStateOf<ControlPoint?>(null) }
     // Radio en curso mientras los dos dedos estan abajo. NaN = no hay pellizco; el
     // anillo se dibuja igual para la marca activa, esto solo lo adelanta antes de que
     // el cambio llegue a la pila (#263).
@@ -2353,7 +2357,7 @@ fun EditorScreen(
                                                 }
                                                 if (near >= 0) {
                                                     activePoint = near
-                                                } else if (pts.size < 8) {
+                                                } else if (pts.size < app.revela.core.SelectivePointMenu.MAX_POINTS) {
                                                     stack.applySelectivePoint(ControlPoint(fx, fy))
                                                     activePoint = stack.selectivePoints().lastIndex
                                                     stackVersion++
@@ -2372,12 +2376,15 @@ fun EditorScreen(
                                                 val near = pts.indexOfFirst {
                                                     abs(it.x - fx) < 0.05f && abs(it.y - fy) < 0.07f
                                                 }
-                                                if (near >= 0) {
-                                                    stack.removeSelectivePoint(near)
-                                                    activePoint = -1
-                                                    workingPoint = null
-                                                    stackVersion++
-                                                    persistSession()
+                                                // Antes borraba el punto sin mas; ahora abre el
+                                                // menu de Snapseed (#388). En un hueco solo se
+                                                // abre si hay algo que pegar.
+                                                if (near >= 0 || app.revela.core.SelectivePointMenu
+                                                        .canPaste(pointClipboard, pts.size)
+                                                ) {
+                                                    pointMenu = app.revela.core.SelectivePointMenu.Target(
+                                                        near, fx, fy, pos.x, pos.y
+                                                    )
                                                 }
                                             }
                                         )
@@ -2569,6 +2576,78 @@ fun EditorScreen(
                                     val cx = ((wpNow.x - g.cropLeft) / g.cropWidthNorm) * size.width
                                     val cy = ((wpNow.y - g.cropTop) / g.cropHeightNorm) * size.height
                                     drawPt(cx, cy, true)
+                                }
+                            }
+                            pointMenu?.let { target ->
+                                val pts = ptsNow
+                                val idx = target.index.takeIf { it in pts.indices }
+                                // Lo que se copia es lo que se ve: si el punto tiene un ajuste
+                                // a medias, ese y no el guardado.
+                                val shown = idx?.let { i ->
+                                    workingPoint.takeIf { activePoint == i } ?: pts[i]
+                                }
+                                fun done() {
+                                    pointMenu = null
+                                    stackVersion++
+                                    persistSession()
+                                }
+                                fun remove(i: Int) {
+                                    stack.removeSelectivePoint(i)
+                                    activePoint = -1
+                                    workingPoint = null
+                                }
+                                Box(
+                                    Modifier.offset {
+                                        androidx.compose.ui.unit.IntOffset(
+                                            target.px.toInt(), target.py.toInt()
+                                        )
+                                    }
+                                ) {
+                                    DropdownMenu(expanded = true, onDismissRequest = { pointMenu = null }) {
+                                        if (idx != null && shown != null) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.point_cut)) },
+                                                onClick = { pointClipboard = shown; remove(idx); done() }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.point_copy)) },
+                                                onClick = { pointClipboard = shown; pointMenu = null }
+                                            )
+                                        }
+                                        val clip = pointClipboard
+                                        if (clip != null &&
+                                            app.revela.core.SelectivePointMenu.canPaste(clip, pts.size)
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.point_paste)) },
+                                                onClick = {
+                                                    stack.applySelectivePoint(
+                                                        app.revela.core.SelectivePointMenu
+                                                            .pasted(clip, target.x, target.y)
+                                                    )
+                                                    activePoint = stack.selectivePoints().lastIndex
+                                                    workingPoint = null
+                                                    done()
+                                                }
+                                            )
+                                        }
+                                        if (idx != null && shown != null) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.delete)) },
+                                                onClick = { remove(idx); done() }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.point_reset)) },
+                                                onClick = {
+                                                    stack.updateSelectivePoint(
+                                                        idx, app.revela.core.SelectivePointMenu.reset(shown)
+                                                    )
+                                                    if (activePoint == idx) workingPoint = null
+                                                    done()
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
