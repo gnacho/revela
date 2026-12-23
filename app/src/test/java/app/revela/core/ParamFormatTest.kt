@@ -123,6 +123,22 @@ class ParamFormatTest {
     }
 
     @Test
+    fun `el enderezado se lee con su signo, que dice hacia que lado gira`() {
+        assertEquals("+7\u00B0", ParamFormat.signedDegrees(7.4f))
+        assertEquals("-7\u00B0", ParamFormat.signedDegrees(-7.4f))
+        assertEquals("0\u00B0", ParamFormat.signedDegrees(0f))
+        // Medio grado hacia un lado no es "medio grado hacia el otro": truncar hacia cero deja
+        // los dos en 0, que es lo que corresponde a un deslizador que escribe enteros.
+        assertEquals("0\u00B0", ParamFormat.signedDegrees(-0.4f))
+        assertEquals("0\u00B0", ParamFormat.signedDegrees(0.4f))
+        // Trunca, no redondea, como el resto de los grados de la app.
+        assertEquals("+7\u00B0", ParamFormat.signedDegrees(7.6f))
+        assertEquals("-7\u00B0", ParamFormat.signedDegrees(-7.6f))
+        assertEquals("+45\u00B0", ParamFormat.signedDegrees(45f))
+        assertEquals("-45\u00B0", ParamFormat.signedDegrees(-45f))
+    }
+
+    @Test
     fun `el angulo es el unico parametro en grados`() {
         // Si manana otro parametro se escribiera en grados sin ser un angulo, o el angulo
         // dejara de estar, este test lo dice. La lista existe para ser corta.
