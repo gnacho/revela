@@ -262,7 +262,12 @@
     <string name="theme_dark">Dark</string>
     <string name="language">Language</string>
     <string name="system">System</string>
-    <string name="spanish">Spanish</string>
+    <!--
+      En su propio idioma, no en el de la interfaz (#338): quien tiene el movil en ingles sin
+      leerlo busca "Espanol", no una palabra inglesa. El selector del sistema para esta misma
+      app ya lo escribe asi, y el ingles ya era endonimo en los dos ficheros.
+    -->
+    <string name="spanish">Español</string>
     <string name="english">English</string>
     <string name="toolbar">Tool bar</string>
     <string name="favorites_editor_hint">Choose the tools you see below the photo.</string>
