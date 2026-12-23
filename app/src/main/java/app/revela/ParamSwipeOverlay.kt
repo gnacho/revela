@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -162,6 +164,8 @@ private fun paramLabelComun(paramId: String): Int = when (paramId) {
  *   la zona nitida del desenfoque).
  * @param pinch el pellizco propio de la herramienta, hoy el tamano del centro de la vineta.
  *   Cuando es null, el segundo dedo no es nuestro y el gesto se retira entero.
+ * @param onReadout que parametro esta elegido y cuanto vale, para el indicador que flota
+ *   sobre la foto (#324). Se llama con null al cerrar la herramienta.
  */
 @Composable
 fun <T> BoxScope.ParamSwipeOverlay(
@@ -170,7 +174,8 @@ fun <T> BoxScope.ParamSwipeOverlay(
     viewportWpx: Float,
     onParam: (T) -> Unit,
     onTap: ((Offset) -> Unit)? = null,
-    pinch: ParamPinch? = null
+    pinch: ParamPinch? = null,
+    onReadout: ((ParamReadout?) -> Unit)? = null
 ) {
     if (params.isEmpty()) return
     val haptics = LocalHapticFeedback.current
@@ -187,6 +192,21 @@ fun <T> BoxScope.ParamSwipeOverlay(
     val escribe = rememberUpdatedState(onParam)
     val pellizco = rememberUpdatedState(pinch)
     val toque = rememberUpdatedState(onTap)
+
+    // Lo que el indicador de la foto tiene que decir (#324): el parametro elegido y lo que
+    // vale AHORA. No hace falta pasarle el valor en curso del dedo: moverlo ya lo ha escrito
+    // en la capa, asi que [params] vuelve a entrar con ese valor dentro y el indicador se
+    // entera por el mismo camino que el deslizador del panel.
+    //
+    // Se publica en un SideEffect y se limpia en el onDispose porque asi el orden esta
+    // garantizado al cambiar de herramienta: Compose avisa a los `remember` olvidados ANTES
+    // de soltar los efectos secundarios, asi que el null de la herramienta que se va no
+    // puede borrar el indicador de la que entra.
+    val publica = rememberUpdatedState(onReadout)
+    val elegido = params.getOrNull(selected)
+    val indicador = elegido?.let { ParamReadout(toolId, it.id, it.min, it.max, it.value) }
+    SideEffect { publica.value?.invoke(indicador) }
+    DisposableEffect(Unit) { onDispose { publica.value?.invoke(null) } }
 
     Box(
         modifier = Modifier
@@ -323,4 +343,19 @@ class ParamPinch(
     val start: () -> Float,
     val scale: (Float, Float) -> Float,
     val write: (Float) -> Unit
+)
+
+/**
+ * Lo que el indicador de la foto ensena mientras el gesto esta puesto (#324).
+ *
+ * Lleva los topes del parametro ademas del valor porque el indicador pinta una linea con un
+ * punto, y para saber donde cae el punto hace falta saber entre que dos numeros se mueve. El
+ * [min] ademas decide el signo: ver [app.revela.core.ParamFormat].
+ */
+data class ParamReadout(
+    val toolId: String,
+    val paramId: String,
+    val min: Float,
+    val max: Float,
+    val value: Float
 )
