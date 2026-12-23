@@ -98,10 +98,26 @@ fun sortedEntries(
     "oldest" -> entries.sortedBy { it.lastOpenedAt }
     // Por lo que se lee en la tarjeta: desde #221 el nombre puede estar vacio y la
     // etiqueta ser la fecha, y ordenar por el campo crudo juntaria todas esas al principio.
-    "name_az" -> entries.sortedBy { app.revela.core.SessionLabel.of(it, locale).lowercase() }
-    "name_za" -> entries.sortedByDescending { app.revela.core.SessionLabel.of(it, locale).lowercase() }
+    "name_az" -> entries.sortedWith(byCardName(locale))
+    "name_za" -> entries.sortedWith(byCardName(locale).reversed())
     else -> entries.sortedByDescending { it.lastOpenedAt }
 }
+
+/**
+ * Orden "por nombre" de lo que se lee en la tarjeta (#372).
+ *
+ * Una tarjeta sin nombre ensena su fecha, y comparar ese TEXTO ponia "12:26" antes que
+ * "9:05" y el 1 de enero antes que diciembre. Las de fecha van delante, que es donde ya
+ * caian (las cifras van antes que las letras), pero ordenadas por el instante. Las demas,
+ * alfabetico sin mayusculas, como antes.
+ */
+private fun byCardName(locale: java.util.Locale): Comparator<SessionEntry> =
+    compareBy<SessionEntry> { !it.isDateLabelled() }
+        .thenBy { if (it.isDateLabelled()) it.labelDateAt else 0L }
+        .thenBy { app.revela.core.SessionLabel.of(it, locale).lowercase() }
+
+/** La tarjeta se llama por su fecha: la misma condicion que usa [app.revela.core.SessionLabel.of]. */
+private fun SessionEntry.isDateLabelled(): Boolean = displayName.isBlank() && labelDateAt > 0
 
 /** HOME: biblioteca de sesiones de edicion persistidas; tap reabre, + abre foto nueva. */
 @Composable
