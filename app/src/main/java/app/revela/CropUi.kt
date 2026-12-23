@@ -163,6 +163,15 @@ fun CropPanel(
                     .weight(1f)
                     .padding(horizontal = 8.dp)
             )
+            // El unico angulo de la app que no se podia leer (#328): el deslizador iba de -45
+            // a 45 sin ensenar nada, asi que no habia forma de saber si la foto estaba torcida
+            // dos grados o nueve, ni de volver a un valor conocido sin tirar el encuadre con
+            // "Reiniciar geometria".
+            Text(
+                app.revela.core.ParamFormat.signedDegrees(geometry.straightenDeg),
+                color = Ui.textDim,
+                fontSize = 13.sp
+            )
         }
     }
 }

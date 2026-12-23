@@ -89,6 +89,19 @@ object ParamFormat {
     fun degrees(value: Float): String =
         "${(value * ToolParams.ANGLE_SPAN_DEG).toInt()}\u00B0"
 
+    /**
+     * Grados de un valor que YA esta en grados y puede ir a los dos lados (#328).
+     *
+     * Es lo que necesita el enderezado fino, que va de -45 a 45 y hasta ahora no ensenaba
+     * ningun numero: ahi el signo es la mitad de la informacion, porque dice hacia que lado
+     * esta girando la foto. El mismo criterio que [percent] con los parametros que pueden ser
+     * negativos.
+     */
+    fun signedDegrees(deg: Float): String {
+        val entero = deg.toInt()
+        return if (entero > 0) "+$entero\u00B0" else "$entero\u00B0"
+    }
+
     /** El formato de `ParamSlider`: porcentaje entero, con signo solo si puede ser negativo. */
     fun percent(min: Float, value: Float): String {
         val pct = (value * 100).toInt()
