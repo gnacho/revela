@@ -11,6 +11,32 @@ import kotlin.math.roundToInt
  * Vive en core y no en el dialogo para poder fijar las conversiones con tests, que es
  * donde estan los casos raros (el racional con denominador cero, la exposicion larga,
  * la fecha que no viene en el formato de la norma).
+ *
+ * ## Por que hay seis `String.format` sin `Locale`
+ *
+ * Lint canta los seis como `DefaultLocale` y estan dentro de los 46 avisos que la compilacion
+ * acepta. Leyendolos de corrido parece que el numero sale en el idioma del TELEFONO mientras
+ * la interfaz habla otro, que es justo lo que se abrio en #363. No pasa, y lo MEDIDO, misma
+ * foto, mismo dialogo de Detalles de la imagen, fue esto:
+ *
+ * | `persist.sys.locale` | idioma de la app | interfaz | lo que salio |
+ * | --- | --- | --- | --- |
+ * | `es-ES` | `en` | ingles | `Size: 7.0 MB`, con punto |
+ * | `de-DE` | `system` | ingles de reserva | `Size: 7.0 MB`, con punto |
+ * | `ar-EG` | `system` | ingles de reserva | `Size: 821 kB`, con digitos latinos |
+ *
+ * La primera fila es la que cierra el asunto: telefono en espanol y app en ingles dan punto,
+ * no coma, porque [LocaleHelper] hace `Locale.setDefault` en `attachBaseContext`, antes de que
+ * se componga nada. Y cuando el idioma es "system", que es el de salida, el framework resuelve
+ * la configuracion de la app a un idioma del que SI hay recursos, asi que `Locale.getDefault()`
+ * nunca es uno que la interfaz no hable.
+ *
+ * La fila de `ar-EG` tambien avisa de otra cosa: en un JDK de escritorio ese locale escribe
+ * `٨٢١`, y en Android escribio `821`. Medir esto fuera del telefono no vale, que es como #363
+ * llego a publicar una tabla de siete locales que no describia esta aplicacion.
+ *
+ * No se les pone el `Locale` explicito a proposito: seria exactamente el mismo que llega solo,
+ * asi que se cambiaria codigo para bajar un contador de lint que ya es una linea base conocida.
  */
 object ExifFormat {
 
@@ -93,6 +119,11 @@ object ExifFormat {
      * Coordenadas en grados con cuatro decimales y hemisferio, que es como las ensena
      * cualquier visor y lo unico que se puede hacer sin red (el sabor de F-Droid no la
      * tiene, asi que de geocodificacion inversa nada).
+     *
+     * Con la interfaz en espanol sale `40,4168° N, 3,7038° W`, con coma de decimales al lado
+     * de la coma que separa: hecho a proposito, que es lo que ensena Google Maps en espanol.
+     * Poner aqui `Locale.ROOT` para forzar el punto pondria la cifra en un idioma distinto al
+     * de la etiqueta que lleva al lado.
      */
     fun latLong(lat: Double, lon: Double): String {
         val ns = if (lat >= 0) "N" else "S"
