@@ -338,7 +338,7 @@ fun ToolsGrid(
                                 Icon(
                                     if (fav) Icons.Filled.Star else Icons.Outlined.StarBorder,
                                     contentDescription = if (fav) stringResource(R.string.remove_from_favorites) else stringResource(R.string.add_to_favorites),
-                                    tint = if (fav) Ui.accent else Ui.line,
+                                    tint = if (fav) Ui.accent else Ui.icon,
                                     modifier = Modifier.size(14.dp)
                                 )
                             }

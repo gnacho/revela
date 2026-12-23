@@ -35,8 +35,25 @@ object Ui {
      */
     var textDim = Color(0xFF656565)
         private set
+    /**
+     * El gris de los iconos, incluidos los que MARCAN algo: la estrella de favorito apagada,
+     * la casilla sin marcar, el hueco sin miniatura. Pasa de 3:1 sobre los cuatro fondos de
+     * los dos temas, que es lo que WCAG 1.4.11 pide a un control que hay que ver y tocar.
+     */
     var icon = Color(0xFF616161)
         private set
+
+    /**
+     * Las rayas: la rejilla detras de la curva, un borde redondeado, un control apagado.
+     *
+     * NO sirve para marcar nada. Con 1,46:1 sobre [bg] y 1,49:1 sobre el [card] oscuro no
+     * llega ni de lejos a 3:1, y durante un tiempo tinto la estrella de favorito apagada
+     * (1,80:1 MEDIDO) y la casilla sin marcar (1,53:1): marcas que literalmente no se veian
+     * hasta despues de pulsarlas (#354). Lo que marque algo va con [icon].
+     *
+     * Que sea flojo es a proposito: [UiContrastTest] exige que la rejilla se lea PEOR que la
+     * diagonal de identidad que pasa por encima (#217). Subirlo rompe ese test.
+     */
     var line = Color(0xFFBDBDBD)
         private set
 
