@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.Role
 import androidx.exifinterface.media.ExifInterface
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -622,15 +624,24 @@ fun FavoritesEditorDialog(
                 toolCatalog().forEach { (tool, icon, label) ->
                     val labelText = stringResource(label)
                     val fav = tool.id in favorites
+                    // `toggleable` con `Role.Checkbox`, no `clickable` (#343): el cuadrito de la
+                    // derecha es un icono pintado, asi que sin el rol la fila era un boton con el
+                    // nombre de una herramienta y nada que dijera si esa herramienta esta en la
+                    // barra. Medido: 20 filas a la vista, cero marcables. Los dos iconos pasan a
+                    // ser decorativos; el estado lo lleva ya la propia fila.
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onToggle(tool.id) }
+                            .toggleable(
+                                value = fav,
+                                onValueChange = { onToggle(tool.id) },
+                                role = Role.Checkbox
+                            )
                             .padding(vertical = 6.dp)
                     ) {
                         Icon(
-                            icon, labelText,
+                            icon, contentDescription = null,
                             tint = if (fav) Ui.accent else Ui.line,
                             modifier = Modifier.size(22.dp)
                         )
@@ -643,7 +654,7 @@ fun FavoritesEditorDialog(
                         )
                         Icon(
                             if (fav) Icons.Filled.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
-                            contentDescription = if (fav) stringResource(R.string.remove) else stringResource(R.string.add),
+                            contentDescription = null,
                             tint = if (fav) Ui.accent else Ui.line,
                             modifier = Modifier.size(20.dp)
                         )
