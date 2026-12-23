@@ -4303,9 +4303,11 @@ fun EditorScreen(
                                                 TextButton(onClick = { undoAuto() }) { Text(stringResource(R.string.undo)) }
                                             }
                                         }
-                                        // Los cinco parametros no caben de una vez: la fila se
-                                        // desplaza sola hasta el elegido, que ademas se puede
-                                        // cambiar con el gesto vertical sobre la foto.
+                                        // Los ocho parametros de [TuneParam] no caben de una vez:
+                                        // la fila se desplaza sola hasta el elegido, que ademas
+                                        // se puede cambiar con el gesto vertical sobre la foto.
+                                        // (Eran cinco cuando se escribio esto en #29; ambiente,
+                                        // altas luces y sombras llegaron en #42.)
                                         val tuneRowState = rememberLazyListState()
                                         LaunchedEffect(tuneParam) {
                                             tuneRowState.animateScrollToItem(
