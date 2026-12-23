@@ -1,3 +1,3 @@
-Ajustes ya puede exportar todo lo que has hecho a un solo fichero: sesiones, miniaturas, estilos guardados y preferencias. Al importarlo nunca se pisa lo que ya tengas. Tus fotos no van dentro, así que ocupa poco.
+Selectivo, Pose y Retrato hacen lo que hacen en Snapseed, seis filtros pasan a ser capas con sus estilos, y todas las herramientas aceptan el gesto: arriba y abajo eliges, de lado ajustas. Ajustes guarda tus sesiones y estilos en un fichero.
 
-Esta versión lleva además un identificador de aplicación nuevo, así que Android la instala al lado de la revela que ya tienes en vez de actualizarla. Exporta primero una copia desde la antigua, instala esta, impórtala y desinstala la anterior.
+Identificador nuevo: Android instala esta al lado de tu revela vieja. Exporta una copia desde la vieja, instala esta, impórtala y desinstala la antigua.
