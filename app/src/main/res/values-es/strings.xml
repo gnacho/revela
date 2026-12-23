@@ -109,7 +109,7 @@
     <string name="tune_gesture_hint">Arrastra en vertical para elegir parámetro - en horizontal para ajustar</string>
 
     <!-- Selective -->
-    <string name="selective_hint">Toca para añadir punto (máx 8) - arrastra el punto para moverlo - pellizca para su alcance - pulsación larga para borrar - desliza en horizontal para ajustar</string>
+    <string name="selective_hint">Toca para añadir punto (máx 8) - arrastra el punto para moverlo - pellizca para su alcance - pulsación larga para copiar, pegar y borrar - desliza en horizontal para ajustar</string>
 
     <!-- Vignette / heal / brush percentages -->
     <string name="brush_size_percent">Brocha: %1$d%%</string>
@@ -143,6 +143,10 @@
     <string name="head_pose_adjust">Arrastra la foto para girar la cabeza, o los puntos azules para moverlos</string>
     <string name="horizontal_rotation_degrees">Giro horizontal: %1$s</string>
     <string name="vertical_rotation_degrees">Giro vertical: %1$s</string>
+    <string name="point_cut">Cortar</string>
+    <string name="point_copy">Copiar</string>
+    <string name="point_paste">Pegar</string>
+    <string name="point_reset">Restablecer ajustes</string>
     <string name="reset_points">Reiniciar puntos</string>
 
     <!-- Rotate -->
