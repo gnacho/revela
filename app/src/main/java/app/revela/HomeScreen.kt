@@ -458,20 +458,31 @@ fun HomeScreen(
                                         .size(36.dp)
                                 )
                             }
+                            // El circulo negro se queda en 30 dp, que es lo que se ve, pero el
+                            // boton vuelve a los 48 dp que Android pide para algo que se toca:
+                            // el `.size(30.dp)` se los quitaba, porque es el modifier el que
+                            // manda sobre el minimo de IconButton (#359). El dibujo va dentro,
+                            // asi que crece el blanco y no la mancha.
                             IconButton(
                                 onClick = { confirmDelete = entry },
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .padding(4.dp)
-                                    .size(30.dp)
-                                    .background(Color(0x66000000), CircleShape)
+                                    .size(48.dp)
                             ) {
-                                Icon(
-                                    Icons.Filled.Delete,
-                                    contentDescription = stringResource(R.string.delete_session),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .background(Color(0x66000000), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription = stringResource(R.string.delete_session),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                         Text(
