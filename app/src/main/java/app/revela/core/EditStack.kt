@@ -307,7 +307,9 @@ sealed interface Edit {
         val vignette: Float = VintageStyle.BASE_VIGNETTE, // 0..1, escalado por la fuerza
         val centerX: Float = 0.5f,
         val centerY: Float = 0.5f,
-        val style: String = VintageStyle.DEFAULT
+        val style: String = VintageStyle.DEFAULT,
+        /** Desenfoca tambien los bordes que oscurece la vineta, como en Snapseed (#400). */
+        val vignetteBlur: Boolean = false
     ) : Edit {
         override val toolId: String get() = Tool.VINTAGE
     }

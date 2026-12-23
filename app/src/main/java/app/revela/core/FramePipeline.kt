@@ -203,7 +203,7 @@ object FramePipeline {
                     FrameMath.applyGrainyFilm(pixels, w, h, e.strength, e.grain, e.style)
                 is Edit.Vintage -> FrameMath.applyVintage(
                     pixels, w, h, e.strength, e.brightness, e.saturation,
-                    e.vignette, e.centerX, e.centerY, e.style, window
+                    e.vignette, e.centerX, e.centerY, e.style, window, e.vignetteBlur
                 )
                 is Edit.Hdr -> FrameMath.applyHdr(
                     pixels, w, h, e.strength, e.brightness, e.saturation, e.smoothing, e.style

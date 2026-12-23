@@ -451,7 +451,8 @@ object FrameMath {
         centerX: Float,
         centerY: Float,
         style: String,
-        window: FrameWindow? = null
+        window: FrameWindow? = null,
+        vignetteBlur: Boolean = false
     ) {
         if (strength <= 0f && brightness == 0f && saturation == 0f) return
         val sp = VintageStyle.spec(style)
@@ -463,8 +464,61 @@ object FrameMath {
         )
         ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
         applyToneCast(pixels, sp.shadows, sp.mids, sp.highs, sp.fade, t)
-        applyVignette(pixels, w, h, vignette.coerceIn(0f, 1f) * t, 0f, centerX, centerY, window)
+        val v = vignette.coerceIn(0f, 1f) * t
+        // El desenfoque va antes de oscurecer, con la misma caida y el mismo centro (#400).
+        if (vignetteBlur) blurEdges(pixels, w, h, min(1f, v * EDGE_BLUR_GAIN), centerX, centerY, window)
+        applyVignette(pixels, w, h, v, 0f, centerX, centerY, window)
         applyGrain(pixels, w, h, VintageStyle.BASE_GRAIN * sp.grain * t)
+    }
+
+    /** Fraccion del lado corto del encuadre que mide el radio del desenfoque de bordes. */
+    const val EDGE_BLUR_RADIUS = 0.02f
+
+    /** Fuerza de vineta a partir de la cual los bordes se desenfocan del todo. */
+    private const val EDGE_BLUR_GAIN = 4f
+
+    /**
+     * Mezcla la foto con su version desenfocada siguiendo la caida de [applyVignette]: nitida
+     * en el centro y desenfocada hacia los bordes, en proporcion [amount] (0..1).
+     *
+     * El radio se mide contra el encuadre, no contra los pixeles, para que la vista previa y
+     * el fichero exportado se desenfoquen lo mismo.
+     */
+    @Suppress("LongParameterList")
+    fun blurEdges(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        amount: Float,
+        centerX: Float = 0.5f,
+        centerY: Float = 0.5f,
+        window: FrameWindow? = null,
+        start: Float = VIGNETTE_START
+    ) {
+        if (amount <= 0f) return
+        val win = window ?: FrameWindow.whole(w, h)
+        val radius = max(1, (min(win.width, win.height) * EDGE_BLUR_RADIUS).roundToInt())
+        val blurred = boxBlur(pixels, w, h, radius)
+        val cx = win.canvasX(centerX)
+        val cy = win.canvasY(centerY)
+        val maxD = sqrt(
+            max(cx - win.left, win.right - cx).let { it * it } +
+                max(cy - win.top, win.bottom - cy).let { it * it }
+        )
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val dx = x - cx
+                val dy = y - cy
+                val k = smoothstep(start, 1f, sqrt(dx * dx + dy * dy) / maxD) * amount
+                if (k <= 0f) continue
+                val i = y * w + x
+                val a = pixels[i]
+                val b = blurred[i]
+                fun c(s: Int) = (((a ushr s) and 0xFF) + (((b ushr s) and 0xFF) - ((a ushr s) and 0xFF)) * k)
+                    .roundToInt().coerceIn(0, 255)
+                pixels[i] = (a and 0xFF000000.toInt()) or (c(16) shl 16) or (c(8) shl 8) or c(0)
+            }
+        }
     }
 
     /** Cuanto puede desplazar una dominante un canal, en niveles de 0..255. */
