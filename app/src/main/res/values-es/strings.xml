@@ -375,6 +375,9 @@
     <string name="glow_cool">Frío</string>
     <string name="blur_circular">Círculo</string>
     <string name="blur_elliptical">Elipse</string>
+    <string name="bokeh_off">Sin bokeh</string>
+    <string name="bokeh_disc">Bokeh redondo</string>
+    <string name="bokeh_hexagon">Bokeh hexagonal</string>
     <string name="blur_linear">Lineal</string>
     <string name="blur_radius">Zona nítida</string>
     <string name="blur_transition">Transición</string>
