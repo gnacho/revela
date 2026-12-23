@@ -188,6 +188,7 @@
     <string name="bnw_style_bright">Bright</string>
     <string name="bnw_style_dark">Dark</string>
     <string name="bnw_style_film">Film</string>
+    <string name="bnw_style_darken_sky">Darken sky</string>
 
     <!-- Double exposure -->
     <string name="blend_normal">Normal</string>

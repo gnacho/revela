@@ -82,16 +82,48 @@ class BnwOrangeStyleTest {
 
     @Test
     fun `el preajuste no toca el filtro de color`() {
-        // Son dos preguntas distintas: con que cristal se tomo y como se revelo.
-        for (id in BnwStyle.ids) {
+        // Son dos preguntas distintas: con que cristal se tomo y como se revelo. Cielo
+        // oscuro es la excepcion a proposito, y tiene su propio test.
+        for (id in BnwStyle.ids - BnwStyle.DARKEN_SKY) {
             assertEquals("orange", BnwStyle.applyTo(Edit.Bnw(filter = "orange"), id).filter, id)
         }
     }
 
     @Test
+    fun `cielo oscuro pone el filtro rojo, venga del filtro que venga`() {
+        // #383: el sexto estilo de Snapseed. Sin restar azul el cielo no se oscurece.
+        for (f in listOf("neutral", "orange", "blue")) {
+            val e = BnwStyle.applyTo(Edit.Bnw(filter = f), BnwStyle.DARKEN_SKY)
+            assertEquals("red", e.filter, f)
+            assertTrue(e.contrast > 0f, "y algo de contraste: ${e.contrast}")
+        }
+    }
+
+    @Test
+    fun `la fila de estilos es la de Snapseed, en su orden`() {
+        assertEquals(
+            listOf(
+                BnwStyle.NEUTRAL, BnwStyle.CONTRAST, BnwStyle.BRIGHT,
+                BnwStyle.DARK, BnwStyle.FILM, BnwStyle.DARKEN_SKY
+            ),
+            BnwStyle.ids
+        )
+    }
+
+    @Test
+    fun `cielo oscuro hunde un cielo azul frente al llano`() {
+        val llano = BnwStyle.applyTo(Edit.Bnw(), BnwStyle.NEUTRAL)
+        val cielo = BnwStyle.applyTo(Edit.Bnw(), BnwStyle.DARKEN_SKY)
+        assertTrue(
+            grayOf(cielo.filter, 90, 150, 230) < grayOf(llano.filter, 90, 150, 230) - 15,
+            "el azul tiene que bajar claramente"
+        )
+    }
+
+    @Test
     fun `pelicula trae grano y los demas no`() {
         assertTrue(BnwStyle.applyTo(Edit.Bnw(), BnwStyle.FILM).grain > 0f)
-        for (id in listOf(BnwStyle.NEUTRAL, BnwStyle.CONTRAST, BnwStyle.BRIGHT, BnwStyle.DARK)) {
+        for (id in listOf(BnwStyle.NEUTRAL, BnwStyle.CONTRAST, BnwStyle.BRIGHT, BnwStyle.DARK, BnwStyle.DARKEN_SKY)) {
             assertEquals(0f, BnwStyle.applyTo(Edit.Bnw(), id).grain, id)
         }
     }
