@@ -376,7 +376,7 @@ fun HomeScreen(
                                 Icon(
                                     Icons.Filled.Image,
                                     contentDescription = stringResource(R.string.no_preview),
-                                    tint = Ui.line,
+                                    tint = Ui.icon,
                                     modifier = Modifier
                                         .align(Alignment.Center)
                                         .size(28.dp)
@@ -452,7 +452,7 @@ fun HomeScreen(
                                 Icon(
                                     Icons.Filled.Image,
                                     contentDescription = stringResource(R.string.no_preview),
-                                    tint = Ui.line,
+                                    tint = Ui.icon,
                                     modifier = Modifier
                                         .align(Alignment.Center)
                                         .size(36.dp)

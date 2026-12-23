@@ -118,6 +118,37 @@ class UiContrastTest {
     }
 
     /**
+     * [Ui.icon] tinta la estrella de favorito apagada, la casilla sin marcar y el hueco sin
+     * miniatura: cosas que hay que ver para poder tocarlas, con el 3:1 de WCAG 1.4.11.
+     *
+     * Antes iban con [Ui.line] y daban 1,80:1 en la estrella y 1,53:1 en la casilla, MEDIDOS
+     * a pixeles (#354). Una marca que solo aparece cuando ya la has pulsado no es una marca.
+     */
+    @Test
+    fun `los iconos que marcan algo se ven sobre los cuatro fondos`() = porTema { tema ->
+        fondos().forEach { (nombre, fondo) ->
+            val ratio = contrast(Ui.icon, fondo)
+            assertTrue(ratio >= 3.0, "icon sobre %s en tema %s: %.2f:1".format(nombre, tema, ratio))
+        }
+    }
+
+    /**
+     * Y la frontera entre los dos grises: lo que marca algo tiene que leerse mejor que una
+     * raya decorativa. Si [Ui.line] alcanza a [Ui.icon], volver a usarlo para una marca deja
+     * de cantar y el fallo de #354 puede repetirse sin que nada se queje.
+     */
+    @Test
+    fun `una raya decorativa se lee peor que un icono`() = porTema { tema ->
+        val raya = contrast(Ui.line, Ui.panel)
+        val marca = contrast(Ui.icon, Ui.panel)
+        assertTrue(
+            marca > raya,
+            "en tema %s la raya (%.2f:1) no puede leerse mejor que el icono (%.2f:1)"
+                .format(tema, raya, marca)
+        )
+    }
+
+    /**
      * Y el acento se queda donde estaba. Si alguien "simplifica" juntando los dos tokens, o
      * el azul de escribir se vuelve el de rellenar, este test se cae: [Ui.accent] pinta la
      * estrella encendida y el borde del estilo elegido, que son graficos con umbral 3:1, y

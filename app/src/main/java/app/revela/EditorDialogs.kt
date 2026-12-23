@@ -658,7 +658,7 @@ fun FavoritesEditorDialog(
                     ) {
                         Icon(
                             icon, contentDescription = null,
-                            tint = if (fav) Ui.accent else Ui.line,
+                            tint = if (fav) Ui.accent else Ui.icon,
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(Modifier.width(12.dp))
@@ -671,7 +671,7 @@ fun FavoritesEditorDialog(
                         Icon(
                             if (fav) Icons.Filled.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
                             contentDescription = null,
-                            tint = if (fav) Ui.accent else Ui.line,
+                            tint = if (fav) Ui.accent else Ui.icon,
                             modifier = Modifier.size(20.dp)
                         )
                     }
