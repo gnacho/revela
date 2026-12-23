@@ -45,7 +45,7 @@ fun UpdateDialog(
             Column(Modifier.fillMaxWidth()) {
                 if (release.notes.isNotBlank()) {
                     Text(
-                        text = release.notes.trim(),
+                        text = plainReleaseNotes(release.notes),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier
                             .heightIn(max = 260.dp)
