@@ -155,4 +155,53 @@ class OpeningLookTest {
             )
         }
     }
+
+    @Test
+    fun `Marcos abre con el marco que el panel dice que hay`() {
+        // #314: el panel abria diciendo "Grosor: 2 %", con el estilo recto y el blanco
+        // marcados, encima de una foto SIN marco. El marco solo aparecia al tocar algo, y
+        // `Aplicar` sin tocar nada pintaba un marco que no se habia visto nunca.
+        val apertura = OpeningLook.forTool(Tool.FRAME)
+        assertTrue(apertura is Edit.Frame, "Marcos tiene que abrir con algo puesto: $apertura")
+        apertura as Edit.Frame
+        assertTrue(apertura.widthPct > 0f, "un marco de grosor cero no es un marco")
+        assertEquals(
+            0xFFL, apertura.colorInt ushr 24,
+            "el color del marco tiene que ser opaco o no se vera"
+        )
+    }
+
+    @Test
+    fun `el marco de apertura es el mismo que ya ensenaba el panel`() {
+        // El panel lee los valores por defecto de la clase cuando no hay nada en la pila,
+        // asi que el look de apertura TIENE que coincidir con ellos: si se separan, el
+        // deslizador volveria a decir un numero distinto del que se ve en la foto.
+        assertEquals(Edit.Frame(), OpeningLook.frame(), "el panel y la apertura discrepan")
+    }
+
+    @Test
+    fun `ninguna herramienta abre con dos looks distintos`() {
+        val ids = (OpeningLook.all() + OpeningLook.canvasOnly()).map { it.toolId }
+        assertEquals(ids.size, ids.toSet().size, "hay una herramienta repetida: $ids")
+    }
+
+    @Test
+    fun `todo look de apertura se encuentra por el id de su herramienta`() {
+        (OpeningLook.all() + OpeningLook.canvasOnly()).forEach { inicial ->
+            assertEquals(
+                inicial, OpeningLook.forTool(inicial.toolId),
+                "${inicial.toolId} esta en la lista pero forTool no lo encuentra, asi que " +
+                    "`Reiniciar` lo dejaria en nulo y el panel mentiria otra vez"
+            )
+        }
+    }
+
+    @Test
+    fun `una herramienta sin look de apertura sigue sin tenerlo`() {
+        // Las geometricas y las de pintar abren con la foto como esta, y eso es correcto:
+        // no hay ningun numero que ensenar.
+        listOf(Tool.CROP, Tool.BRUSH, Tool.HEAL, Tool.TEXT, Tool.CURVES).forEach {
+            assertEquals(null, OpeningLook.forTool(it), "$it no deberia abrir con nada puesto")
+        }
+    }
 }
