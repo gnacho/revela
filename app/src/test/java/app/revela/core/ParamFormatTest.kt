@@ -178,9 +178,10 @@ class ParamFormatTest {
         assertEquals("60%", ParamFormat.percentValue(60))
         assertEquals("0%", ParamFormat.percentValue(0))
         assertEquals("-40%", ParamFormat.percentValue(-40))
-        assertEquals("21\u00B0", ParamFormat.degreesValue(21))
-        assertEquals("0\u00B0", ParamFormat.degreesValue(0))
-        assertEquals("-30\u00B0", ParamFormat.degreesValue(-30))
+        // Los angulos van por `signedDegrees`, el mismo formato que escribe el panel (#345).
+        assertEquals("+21\u00B0", ParamFormat.signedDegrees(21f))
+        assertEquals("0\u00B0", ParamFormat.signedDegrees(0f))
+        assertEquals("-30\u00B0", ParamFormat.signedDegrees(-30f))
     }
 
     @Test
@@ -192,8 +193,12 @@ class ParamFormatTest {
             val delPanel = (v * 100).toInt()
             assertEquals("$delPanel%", ParamFormat.percentValue((v * 100).toInt()))
         }
+        // Y los angulos salen del mismo sitio que el panel desde #345: un solo formato, con
+        // el signo delante cuando el angulo es positivo, porque dice hacia que lado va.
         for (deg in listOf(-44.9f, -30f, -0.4f, 0f, 29.6f, 45f)) {
-            assertEquals("${deg.toInt()}\u00B0", ParamFormat.degreesValue(deg.toInt()))
+            val entero = deg.toInt()
+            val esperado = if (entero > 0) "+$entero\u00B0" else "$entero\u00B0"
+            assertEquals(esperado, ParamFormat.signedDegrees(deg))
         }
     }
 }

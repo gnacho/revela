@@ -121,9 +121,9 @@
     <string name="scale">Scale</string>
     <string name="tilt">Tilt</string>
     <string name="rotate">Rotate</string>
-    <string name="horizontal_degrees">Horizontal %1$d degrees</string>
-    <string name="vertical_degrees">Vertical %1$d degrees</string>
-    <string name="rotation_degrees">Rotation %1$d degrees</string>
+    <string name="horizontal_degrees">Horizontal: %1$s</string>
+    <string name="vertical_degrees">Vertical: %1$s</string>
+    <string name="rotation_degrees">Rotation: %1$s</string>
 
     <!-- Expand -->
     <string name="expand_hint">Expand: drag the blue points outward to enlarge the canvas</string>
@@ -140,8 +140,8 @@
     <string name="head_pose_step2">Step 2: tap the right eye</string>
     <string name="head_pose_step3">Step 3: tap the mouth</string>
     <string name="head_pose_adjust">Drag the photo to turn the head, or drag the blue points to move them</string>
-    <string name="horizontal_rotation_degrees">Horizontal rotation %1$d degrees</string>
-    <string name="vertical_rotation_degrees">Vertical rotation %1$d degrees</string>
+    <string name="horizontal_rotation_degrees">Horizontal rotation: %1$s</string>
+    <string name="vertical_rotation_degrees">Vertical rotation: %1$s</string>
     <string name="pupil_size">Pupil size %1$d</string>
     <string name="smile_amount">Smile %1$d</string>
     <string name="focal_length">Focal length %1$d</string>
@@ -205,7 +205,7 @@
     <string name="loaded">Loaded</string>
     <string name="no_image">No image</string>
     <string name="opacity_percent">Opacity: %1$d%%</string>
-    <string name="scale_rotation_combo">Layer scale: %1$d%% | Rotation: %2$d degrees</string>
+    <string name="scale_rotation_combo">Layer scale: %1$d%% | Rotation: %2$s</string>
     <string name="double_expo_hint">Drag to move the 2nd layer, pinch to resize it, turn to tilt it</string>
 
     <!-- Text tool -->
@@ -429,7 +429,7 @@
     <string name="text_preset_stamp">Stamp</string>
     <string name="text_preset_subtitle">Subtitle</string>
     <string name="text_opacity_percent">Opacity: %1$d%%</string>
-    <string name="text_rotation_deg">Rotation: %1$d\u00b0</string>
+    <string name="text_rotation_deg">Rotation: %1$s</string>
     <string name="text_outline_percent">Outline: %1$d%%</string>
     <string name="text_invert">Cut out</string>
     <string name="text_invert_hint">Cut out shows the photo through the letters instead of painting them.</string>
@@ -560,7 +560,7 @@
 
     <!--
       Nombres sueltos de parametro, solo para el lector de pantalla (#334). Las cadenas de
-      arriba llevan el valor dentro ("Horizontal %1$d degrees") porque asi es como se lee en
+      arriba llevan el valor dentro ("Horizontal: %1$s") porque asi es como se lee en
       el panel, y una descripcion de accesibilidad que repitiera el numero lo diria dos veces:
       el nombre va aqui y el valor en el estado del deslizador.
     -->
