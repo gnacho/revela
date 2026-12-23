@@ -31,6 +31,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -2057,7 +2058,11 @@ fun EditorScreen(
                 // eso lo ensenan entero: el recorte queda suspendido mientras estan
                 // abiertas, dibujado como recuadro en vez de aplicado al visor (#294).
                 val wholeCanvas = app.revela.core.ViewportMath.showsWholeCanvas(activeTool?.id)
-                val g = cropWorking ?: geometry
+                // En Girar el enderezado con el dedo (#396) va en la misma copia de trabajo
+                // que Recortar, y el visor la gira en vivo antes de comprometerla.
+                val g = cropWorking
+                    ?: (if (activeTool == EditorTool.ROTATE) workingGeometry else null)
+                    ?: geometry
 
                 // Cuartos de vuelta y forma del lienzo: los dos se miden contra el bitmap
                 // que hay en pantalla, no contra la foto base. Expand agranda el lienzo
@@ -3387,6 +3392,42 @@ fun EditorScreen(
                             )
                         }
 
+                        // Girar (#396): arrastrar en horizontal endereza, como en Snapseed. Es el
+                        // mismo straightenDeg que el deslizador de Recortar y entra en la pila
+                        // al soltar, en un unico paso de deshacer.
+                        EditorTool.ROTATE -> {
+                            val anchoVisor = rememberUpdatedState(viewportWpx)
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .pointerInput(Unit) {
+                                        var inicio = 0f
+                                        var dx = 0f
+                                        fun soltar() {
+                                            workingGeometry?.let { commitGeometry(it) }
+                                            workingGeometry = null
+                                        }
+                                        detectHorizontalDragGestures(
+                                            onDragStart = {
+                                                inicio = geometry.straightenDeg
+                                                dx = 0f
+                                                workingGeometry = geometry
+                                            },
+                                            onDragEnd = { soltar() },
+                                            onDragCancel = { soltar() }
+                                        ) { change, d ->
+                                            change.consume()
+                                            dx += d
+                                            workingGeometry = (workingGeometry ?: geometry).copy(
+                                                straightenDeg = app.revela.core.StraightenSwipe.angle(
+                                                    inicio, dx, anchoVisor.value
+                                                )
+                                            )
+                                        }
+                                    }
+                            )
+                        }
+
                         EditorTool.CROP -> {
                             if (inCrop && cropWorking != null) {
                                 CropOverlay(
@@ -3658,7 +3699,16 @@ fun EditorScreen(
             // esta elige por punto, no por capa.
             val toolForValue = activeTool
             val gesto = swipeReadout
-            if (toolForValue == EditorTool.TUNE || toolForValue == EditorTool.SELECTIVE) {
+            val enderezando = workingGeometry?.takeIf { toolForValue == EditorTool.ROTATE }
+            if (enderezando != null) {
+                // Girar (#396): el angulo con el mismo formato que el deslizador de Recortar.
+                ValueReadout(
+                    label = stringResource(R.string.straighten),
+                    valueText = app.revela.core.ParamFormat.signedDegrees(enderezando.straightenDeg),
+                    value = enderezando.straightenDeg,
+                    range = -app.revela.core.StraightenSwipe.MAX_DEG..app.revela.core.StraightenSwipe.MAX_DEG
+                )
+            } else if (toolForValue == EditorTool.TUNE || toolForValue == EditorTool.SELECTIVE) {
                 val range: ClosedFloatingPointRange<Float>
                 val label: String
                 val shown: Float

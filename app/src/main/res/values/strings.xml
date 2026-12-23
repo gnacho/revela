@@ -153,7 +153,7 @@
     <string name="rotate_90_left">90 left</string>
     <string name="rotate_90_right">90 right</string>
     <string name="mirror">Mirror</string>
-    <string name="rotate_hint">Rotate the frame in quarter turns. Fine straightening is under Crop.</string>
+    <string name="rotate_hint">Swipe on the photo to straighten it. The buttons turn it in quarter turns.</string>
 
     <!-- Black and white -->
     <string name="neutral">Neutral</string>
