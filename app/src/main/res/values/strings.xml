@@ -553,4 +553,25 @@
     <string name="relink_deleted_title">You deleted this photo</string>
     <string name="relink_deleted_body">This photo was deleted from the device from revela, so there is no original left to apply these edits to. The edits themselves are still here: if a copy survives somewhere, point at it and the session picks up where it was. If not, the session can be removed from the library.</string>
     <string name="relink_find_copy">Find a copy</string>
+
+    <!--
+      Nombres sueltos de parametro, solo para el lector de pantalla (#334). Las cadenas de
+      arriba llevan el valor dentro ("Horizontal %1$d degrees") porque asi es como se lee en
+      el panel, y una descripcion de accesibilidad que repitiera el numero lo diria dos veces:
+      el nombre va aqui y el valor en el estado del deslizador.
+    -->
+    <string name="param_horizontal">Horizontal</string>
+    <string name="param_vertical">Vertical</string>
+    <string name="param_rotation">Rotation</string>
+    <string name="param_horizontal_rotation">Horizontal rotation</string>
+    <string name="param_vertical_rotation">Vertical rotation</string>
+    <string name="param_pupil_size">Pupil size</string>
+    <string name="param_smile">Smile</string>
+    <string name="param_focal_length">Focal length</string>
+    <string name="param_brush">Brush</string>
+    <string name="param_opacity">Opacity</string>
+    <string name="param_size">Size</string>
+    <string name="param_outline">Outline</string>
+    <string name="param_thickness">Thickness</string>
+    <string name="param_quality">Quality</string>
 </resources>

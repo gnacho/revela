@@ -3758,7 +3758,11 @@ fun EditorScreen(
                                         Slider(
                                             value = brushSize,
                                             onValueChange = { brushSize = it },
-                                            valueRange = 0.02f..0.12f
+                                            valueRange = 0.02f..0.12f,
+                                            modifier = Modifier.sliderSemantics(
+                                                stringResource(R.string.param_brush),
+                                                app.revela.core.ParamFormat.percentValue((brushSize * 100).toInt())
+                                            )
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             Button(
@@ -3871,7 +3875,11 @@ fun EditorScreen(
                                                         ), "rotate", perspFill
                                                     )
                                                 },
-                                                valueRange = -30f..30f
+                                                valueRange = -30f..30f,
+                                                modifier = Modifier.sliderSemantics(
+                                                    stringResource(R.string.param_horizontal),
+                                                    app.revela.core.ParamFormat.degreesValue(perspYaw.toInt())
+                                                )
                                             )
                                             Text(
                                                 stringResource(R.string.vertical_degrees, perspPitch.toInt()),
@@ -3887,7 +3895,11 @@ fun EditorScreen(
                                                         ), "rotate", perspFill
                                                     )
                                                 },
-                                                valueRange = -30f..30f
+                                                valueRange = -30f..30f,
+                                                modifier = Modifier.sliderSemantics(
+                                                    stringResource(R.string.param_vertical),
+                                                    app.revela.core.ParamFormat.degreesValue(perspPitch.toInt())
+                                                )
                                             )
                                             Text(
                                                 stringResource(R.string.rotation_degrees, perspRoll.toInt()),
@@ -3903,7 +3915,11 @@ fun EditorScreen(
                                                         ), "rotate", perspFill
                                                     )
                                                 },
-                                                valueRange = -20f..20f
+                                                valueRange = -20f..20f,
+                                                modifier = Modifier.sliderSemantics(
+                                                    stringResource(R.string.param_rotation),
+                                                    app.revela.core.ParamFormat.degreesValue(perspRoll.toInt())
+                                                )
                                             )
                                         }
                                         OutlinedButton(onClick = {
@@ -3971,7 +3987,11 @@ fun EditorScreen(
                                         Slider(
                                             value = brushSize,
                                             onValueChange = { brushSize = it },
-                                            valueRange = 0.02f..0.30f
+                                            valueRange = 0.02f..0.30f,
+                                            modifier = Modifier.sliderSemantics(
+                                                stringResource(R.string.param_brush),
+                                                app.revela.core.ParamFormat.percentValue((brushSize * 100).toInt())
+                                            )
                                         )
                                         Row(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -4009,12 +4029,20 @@ fun EditorScreen(
                                         Slider(
                                             value = brushSize,
                                             onValueChange = { brushSize = it },
-                                            valueRange = 0.02f..0.12f
+                                            valueRange = 0.02f..0.12f,
+                                            modifier = Modifier.sliderSemantics(
+                                                stringResource(R.string.param_brush),
+                                                app.revela.core.ParamFormat.percentValue((brushSize * 100).toInt())
+                                            )
                                         )
                                         Slider(
                                             value = brushAmount,
                                             onValueChange = { brushAmount = it },
-                                            valueRange = -1f..1f
+                                            valueRange = -1f..1f,
+                                            modifier = Modifier.sliderSemantics(
+                                                stringResource(R.string.intensity),
+                                                app.revela.core.ParamFormat.percentValue((brushAmount * 100).toInt())
+                                            )
                                         )
                                         // Cuatro parametros no caben en 1080 px: "Dodge & burn"
                                         // quedaba cortado contra el borde y era inalcanzable (#153).
@@ -4116,7 +4144,11 @@ fun EditorScreen(
                                             // para el gesto (#330): dos topes distintos dejarian
                                             // el deslizador al final con la cabeza girando.
                                             valueRange =
-                                                -app.revela.core.HeadPoseDrag.MAX_DEG..app.revela.core.HeadPoseDrag.MAX_DEG
+                                                -app.revela.core.HeadPoseDrag.MAX_DEG..app.revela.core.HeadPoseDrag.MAX_DEG,
+                                            modifier = Modifier.sliderSemantics(
+                                                stringResource(R.string.param_horizontal_rotation),
+                                                app.revela.core.ParamFormat.degreesValue(hpYawDeg.toInt())
+                                            )
                                         )
                                         Text(
                                             stringResource(R.string.vertical_rotation_degrees, hpPitchDeg.toInt()),
@@ -4126,7 +4158,11 @@ fun EditorScreen(
                                             value = hpPitchDeg,
                                             onValueChange = { hpPitchDeg = it; pushHeadPose() },
                                             valueRange =
-                                                -app.revela.core.HeadPoseDrag.MAX_DEG..app.revela.core.HeadPoseDrag.MAX_DEG
+                                                -app.revela.core.HeadPoseDrag.MAX_DEG..app.revela.core.HeadPoseDrag.MAX_DEG,
+                                            modifier = Modifier.sliderSemantics(
+                                                stringResource(R.string.param_vertical_rotation),
+                                                app.revela.core.ParamFormat.degreesValue(hpPitchDeg.toInt())
+                                            )
                                         )
                                         // Los otros tres mandos de la herramienta (#264).
                                         // Van de -1 a 1 en el modelo y se ensenan de -100 a
@@ -4138,7 +4174,11 @@ fun EditorScreen(
                                         Slider(
                                             value = hpPupil,
                                             onValueChange = { hpPupil = it; pushHeadPose() },
-                                            valueRange = -1f..1f
+                                            valueRange = -1f..1f,
+                                            modifier = Modifier.sliderSemantics(
+                                                stringResource(R.string.param_pupil_size),
+                                                (hpPupil * 100).toInt().toString()
+                                            )
                                         )
                                         Text(
                                             stringResource(R.string.smile_amount, (hpSmile * 100).toInt()),
@@ -4147,7 +4187,11 @@ fun EditorScreen(
                                         Slider(
                                             value = hpSmile,
                                             onValueChange = { hpSmile = it; pushHeadPose() },
-                                            valueRange = -1f..1f
+                                            valueRange = -1f..1f,
+                                            modifier = Modifier.sliderSemantics(
+                                                stringResource(R.string.param_smile),
+                                                (hpSmile * 100).toInt().toString()
+                                            )
                                         )
                                         Text(
                                             stringResource(R.string.focal_length, (hpFocal * 100).toInt()),
@@ -4156,7 +4200,11 @@ fun EditorScreen(
                                         Slider(
                                             value = hpFocal,
                                             onValueChange = { hpFocal = it; pushHeadPose() },
-                                            valueRange = -1f..1f
+                                            valueRange = -1f..1f,
+                                            modifier = Modifier.sliderSemantics(
+                                                stringResource(R.string.param_focal_length),
+                                                (hpFocal * 100).toInt().toString()
+                                            )
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             OutlinedButton(onClick = {
@@ -4971,7 +5019,11 @@ fun EditorScreen(
                                             Slider(
                                                 value = cur.opacity,
                                                 onValueChange = { workingEdit = cur.copy(opacity = it) },
-                                                valueRange = 0f..1f
+                                                valueRange = 0f..1f,
+                                                modifier = Modifier.sliderSemantics(
+                                                    stringResource(R.string.param_opacity),
+                                                    app.revela.core.ParamFormat.percentValue((cur.opacity * 100).toInt())
+                                                )
                                             )
                                             Text(
                                                 stringResource(R.string.scale_rotation_combo, (cur.scale * 100).toInt(), cur.rotationDeg.toInt()),
@@ -4980,12 +5032,20 @@ fun EditorScreen(
                                             Slider(
                                                 value = cur.scale,
                                                 onValueChange = { workingEdit = cur.copy(scale = it) },
-                                                valueRange = 0.5f..2f
+                                                valueRange = 0.5f..2f,
+                                                modifier = Modifier.sliderSemantics(
+                                                    stringResource(R.string.param_size),
+                                                    app.revela.core.ParamFormat.percentValue((cur.scale * 100).toInt())
+                                                )
                                             )
                                             Slider(
                                                 value = cur.rotationDeg,
                                                 onValueChange = { workingEdit = cur.copy(rotationDeg = it) },
-                                                valueRange = -45f..45f
+                                                valueRange = -45f..45f,
+                                                modifier = Modifier.sliderSemantics(
+                                                    stringResource(R.string.param_rotation),
+                                                    app.revela.core.ParamFormat.degreesValue(cur.rotationDeg.toInt())
+                                                )
                                             )
                                             Text(
                                                 stringResource(R.string.double_expo_hint),
@@ -5055,7 +5115,11 @@ fun EditorScreen(
                                             Slider(
                                                 value = cur.sizePct,
                                                 onValueChange = { workingEdit = cur.copy(sizePct = it) },
-                                                valueRange = 0.02f..0.5f
+                                                valueRange = 0.02f..0.5f,
+                                                modifier = Modifier.sliderSemantics(
+                                                    stringResource(R.string.param_size),
+                                                    app.revela.core.ParamFormat.percentValue((cur.sizePct * 100).toInt())
+                                                )
                                             )
                                             Text(
                                                 stringResource(
@@ -5067,7 +5131,11 @@ fun EditorScreen(
                                             Slider(
                                                 value = cur.opacity,
                                                 onValueChange = { workingEdit = cur.copy(opacity = it) },
-                                                valueRange = 0f..1f
+                                                valueRange = 0f..1f,
+                                                modifier = Modifier.sliderSemantics(
+                                                    stringResource(R.string.param_opacity),
+                                                    app.revela.core.ParamFormat.percentValue((cur.opacity * 100).toInt())
+                                                )
                                             )
                                             Text(
                                                 stringResource(R.string.text_rotation_deg, cur.rotationDeg.toInt()),
@@ -5076,7 +5144,11 @@ fun EditorScreen(
                                             Slider(
                                                 value = cur.rotationDeg,
                                                 onValueChange = { workingEdit = cur.copy(rotationDeg = it) },
-                                                valueRange = -180f..180f
+                                                valueRange = -180f..180f,
+                                                modifier = Modifier.sliderSemantics(
+                                                    stringResource(R.string.param_rotation),
+                                                    app.revela.core.ParamFormat.degreesValue(cur.rotationDeg.toInt())
+                                                )
                                             )
                                             Text(
                                                 stringResource(
@@ -5088,7 +5160,11 @@ fun EditorScreen(
                                             Slider(
                                                 value = cur.outlinePct,
                                                 onValueChange = { workingEdit = cur.copy(outlinePct = it) },
-                                                valueRange = 0f..0.15f
+                                                valueRange = 0f..0.15f,
+                                                modifier = Modifier.sliderSemantics(
+                                                    stringResource(R.string.param_outline),
+                                                    app.revela.core.ParamFormat.percentValue((cur.outlinePct * 100).toInt())
+                                                )
                                             )
                                             Row(
                                                 modifier = Modifier
@@ -5166,7 +5242,11 @@ fun EditorScreen(
                                             Slider(
                                                 value = cur.widthPct,
                                                 onValueChange = { workingEdit = cur.copy(widthPct = it) },
-                                                valueRange = 0.01f..0.25f
+                                                valueRange = 0.01f..0.25f,
+                                                modifier = Modifier.sliderSemantics(
+                                                    stringResource(R.string.param_thickness),
+                                                    app.revela.core.ParamFormat.percentValue((cur.widthPct * 100).toInt())
+                                                )
                                             )
                                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                                 OutlinedButton(onClick = { resetTool(Tool.FRAME) }) { Text(stringResource(R.string.reset)) }

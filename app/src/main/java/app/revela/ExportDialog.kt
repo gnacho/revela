@@ -71,7 +71,10 @@ fun ExportDialog(
                     Slider(
                         value = quality.toFloat(),
                         onValueChange = { quality = it.toInt() },
-                        valueRange = 60f..100f
+                        valueRange = 60f..100f,
+                        modifier = Modifier.sliderSemantics(
+                            stringResource(R.string.param_quality), quality.toString()
+                        )
                     )
                 }
                 Text(stringResource(R.string.export_size), fontSize = 13.sp)
