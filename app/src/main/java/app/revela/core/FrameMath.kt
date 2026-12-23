@@ -531,9 +531,10 @@ object FrameMath {
         h: Int,
         strength: Float,
         grain: Float,
-        style: String
+        style: String,
+        grainAlone: Boolean = false
     ) {
-        if (strength <= 0f) return
+        if (strength <= 0f && (!grainAlone || grain <= 0f)) return
         val sp = GrainyFilmStyle.spec(style)
         val t = strength.coerceIn(0f, 1f)
         val adj = ColorMath.Adjustments(
@@ -542,8 +543,11 @@ object FrameMath {
         )
         ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
         applyToneCast(pixels, sp.shadows, sp.mids, sp.highs, sp.fade, t)
+        // Con grainAlone el grano no depende de la intensidad, como en Snapseed: a 0 "no
+        // additional style is added, allowing only grain to be applied" (#399).
+        val g = grain.coerceIn(0f, 1f) * (if (grainAlone) 1f else t)
         applyGrain(
-            pixels, w, h, (grain.coerceIn(0f, 1f) * sp.grainScale * t).coerceIn(0f, 1f), sp.grainSize,
+            pixels, w, h, (g * sp.grainScale).coerceIn(0f, 1f), sp.grainSize,
             colour = sp.colourGrain, modulate = true
         )
     }

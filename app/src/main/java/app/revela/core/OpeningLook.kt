@@ -67,7 +67,9 @@ object OpeningLook {
 
     fun grain() = Edit.Grain(strength = STRENGTH)
 
-    fun grainyFilm() = Edit.GrainyFilm(strength = STRENGTH)
+    // Grano independiente (#399), abierto con el que salia antes a esta intensidad: la
+    // herramienta ensena lo mismo de siempre.
+    fun grainyFilm() = Edit.GrainyFilm(strength = STRENGTH).upgraded()
 
     fun drama() = Edit.Drama(strength = STRENGTH)
 

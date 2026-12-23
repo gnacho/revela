@@ -285,10 +285,24 @@ sealed interface Edit {
     @SerialName("grainyFilm")
     data class GrainyFilm(
         val strength: Float = 0f,   // 0..1
-        val grain: Float = GrainyFilmStyle.BASE_GRAIN, // 0..1, escalado por la fuerza
-        val style: String = GrainyFilmStyle.DEFAULT
+        val grain: Float = GrainyFilmStyle.BASE_GRAIN, // 0..1
+        val style: String = GrainyFilmStyle.DEFAULT,
+        /**
+         * Grano independiente de la intensidad, como en Snapseed (#399): a intensidad 0 queda
+         * solo el grano. Falso = la cuenta de antes (grano x intensidad, y nada a 0), que es
+         * como se siguen dibujando las capas guardadas antes de este campo.
+         */
+        val grainAlone: Boolean = false
     ) : Edit {
         override val toolId: String get() = Tool.GRAINY_FILM
+
+        /**
+         * La misma capa con el grano independiente y el MISMO render: el grano efectivo de
+         * antes era grano x intensidad. Se aplica al volver a editar una capa vieja.
+         */
+        fun upgraded(): GrainyFilm =
+            if (grainAlone) this
+            else copy(grain = grain * strength.coerceIn(0f, 1f), grainAlone = true)
     }
 
     /**

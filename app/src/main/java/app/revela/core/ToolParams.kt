@@ -113,10 +113,13 @@ object ToolParams {
             Bound(GRAIN_SIZE, 0f, 1f, edit.size) { edit.copy(size = it) }
         )
 
-        is Edit.GrainyFilm -> listOf(
-            Bound(INTENSITY, 0f, 1f, edit.strength) { edit.copy(strength = it) },
-            Bound(GRAIN, 0f, 1f, edit.grain) { edit.copy(grain = it) }
-        )
+        // Una capa vieja se pasa al grano independiente al tocarla (#399), con su mismo render.
+        is Edit.GrainyFilm -> edit.upgraded().let { e ->
+            listOf(
+                Bound(INTENSITY, 0f, 1f, e.strength) { e.copy(strength = it) },
+                Bound(GRAIN, 0f, 1f, e.grain) { e.copy(grain = it) }
+            )
+        }
 
         is Edit.Drama -> listOf(
             Bound(INTENSITY, 0f, 1f, edit.strength) { edit.copy(strength = it) },

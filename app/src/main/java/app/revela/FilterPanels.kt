@@ -127,11 +127,13 @@ fun VintagePanel(
 /** Pelicula granulada (#56). */
 @Composable
 fun GrainyFilmPanel(
-    cur: Edit.GrainyFilm,
+    capa: Edit.GrainyFilm,
     onEdit: (Edit.GrainyFilm) -> Unit,
     onReset: () -> Unit,
     onApply: () -> Unit
 ) {
+    // Una capa vieja se pasa al grano independiente al tocarla (#399), con su mismo render.
+    val cur = capa.upgraded()
     FilterPanel {
         StyleChips(
             ids = GrainyFilmStyle.ids,

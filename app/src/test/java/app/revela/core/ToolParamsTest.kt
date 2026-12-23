@@ -27,7 +27,7 @@ class ToolParamsTest {
         Edit.Hdr(strength = 0.4f, brightness = 0.2f, saturation = 0.3f, smoothing = 0.5f),
         Edit.Glow(strength = 0.4f, saturation = 0.2f, warmth = 0.3f),
         Edit.Grain(strength = 0.4f, size = 0.3f),
-        Edit.GrainyFilm(strength = 0.4f, grain = 0.3f),
+        Edit.GrainyFilm(strength = 0.4f, grain = 0.3f, grainAlone = true),
         Edit.Drama(strength = 0.4f, saturation = 0.2f),
         Edit.Vintage(strength = 0.4f, brightness = 0.2f, saturation = 0.3f, vignette = 0.5f),
         Edit.Retrolux(
@@ -109,6 +109,16 @@ class ToolParamsTest {
                 "${capa.javaClass.simpleName}: el gesto no llega a ${declarados - alcanzables}"
             )
         }
+    }
+
+    @Test
+    fun `el gesto sobre una pelicula vieja la pasa al grano independiente`() {
+        // #399: el grano efectivo de antes (grano x intensidad) pasa a ser el del campo.
+        val vieja = Edit.GrainyFilm(strength = 0.5f, grain = 0.6f)
+        val tocada = ToolParams.of(vieja).first().with(0.7f) as Edit.GrainyFilm
+        assertTrue(tocada.grainAlone)
+        assertEquals(0.3f, tocada.grain, 1e-6f)
+        assertEquals(0.7f, tocada.strength, 1e-6f)
     }
 
     @Test

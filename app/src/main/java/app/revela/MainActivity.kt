@@ -4995,7 +4995,7 @@ fun EditorScreen(
                                     )
 
                                     EditorTool.GRAINY_FILM -> GrainyFilmPanel(
-                                        cur = (workingEdit as? Edit.GrainyFilm)
+                                        capa = (workingEdit as? Edit.GrainyFilm)
                                             ?: stack.edits.filterIsInstance<Edit.GrainyFilm>().firstOrNull()
                                             ?: app.revela.core.OpeningLook.grainyFilm(),
                                         onEdit = { workingEdit = it },

@@ -200,7 +200,7 @@ object FramePipeline {
                     e.scratches, e.leaks, e.seed, e.style, window, contrast = e.contrast
                 )
                 is Edit.GrainyFilm ->
-                    FrameMath.applyGrainyFilm(pixels, w, h, e.strength, e.grain, e.style)
+                    FrameMath.applyGrainyFilm(pixels, w, h, e.strength, e.grain, e.style, e.grainAlone)
                 is Edit.Vintage -> FrameMath.applyVintage(
                     pixels, w, h, e.strength, e.brightness, e.saturation,
                     e.vignette, e.centerX, e.centerY, e.style, window
