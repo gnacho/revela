@@ -529,7 +529,10 @@
     <string name="backup_import">Importar</string>
     <string name="backup_exported">Guardado: %1$s y %2$s.</string>
     <string name="backup_export_failed">No se ha podido escribir la copia.</string>
-    <string name="backup_imported">Recuperado: %1$s y %2$s. Lo que ya tenías se ha quedado como estaba.</string>
+    <string name="backup_imported">Recuperado: %1$s. Lo que ya tenías se ha quedado como estaba.</string>
+    <string name="backup_part_settings">los ajustes</string>
+    <string name="backup_part_favourites">la barra de herramientas</string>
+    <string name="backup_part_hidden_layers">las capas ocultas</string>
     <string name="backup_import_nothing_new">Ahí no hay nada nuevo: ya lo tienes todo.</string>
     <string name="backup_import_restart">Al cerrar, la aplicación se recarga para que aparezca lo restaurado.</string>
     <string name="backup_not_a_backup">Ese fichero no es una copia de revela.</string>

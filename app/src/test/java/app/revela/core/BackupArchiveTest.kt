@@ -429,4 +429,57 @@ class BackupArchiveTest {
         )
         assertFalse(segunda.added.hiddenLayers, "las mismas capas ocultas no se recuperan dos veces")
     }
+
+    @Test
+    fun `el aviso nombra solo lo que ha vuelto`() {
+        // #342: una copia que solo traia los ajustes contestaba "0 sesiones y 0 estilos"
+        // mientras la calidad de exportacion cambiaba a la vista. Un cero no es informacion.
+        assertEquals(
+            listOf(BackupArchive.Part.SETTINGS),
+            BackupArchive.Contents(settings = true).parts,
+        )
+        assertEquals(
+            listOf(BackupArchive.Part.SESSIONS),
+            BackupArchive.Contents(sessions = 6).parts,
+        )
+        assertEquals(
+            listOf(BackupArchive.Part.FAVOURITES, BackupArchive.Part.HIDDEN_LAYERS),
+            BackupArchive.Contents(favourites = true, hiddenLayers = true).parts,
+        )
+    }
+
+    @Test
+    fun `las piezas salen en el orden del aviso`() {
+        // El orden no es el de llegada ni el alfabetico: primero lo que tiene numero, que es
+        // lo que el usuario fue a buscar, y detras lo que o esta o no esta.
+        assertEquals(
+            listOf(
+                BackupArchive.Part.SESSIONS,
+                BackupArchive.Part.LOOKS,
+                BackupArchive.Part.SETTINGS,
+                BackupArchive.Part.FAVOURITES,
+                BackupArchive.Part.HIDDEN_LAYERS,
+            ),
+            BackupArchive.Contents(2, 3, settings = true, favourites = true, hiddenLayers = true).parts,
+        )
+    }
+
+    @Test
+    fun `sin nada que decir la lista esta vacia y el aviso es el otro`() {
+        // La lista vacia y `isEmpty` tienen que ir juntas: si no, habria un aviso que dice
+        // "Recuperado:" y luego nada.
+        val nada = BackupArchive.Contents()
+        assertTrue(nada.isEmpty)
+        assertEquals(emptyList(), nada.parts)
+        for (algo in listOf(
+            BackupArchive.Contents(sessions = 1),
+            BackupArchive.Contents(looks = 1),
+            BackupArchive.Contents(settings = true),
+            BackupArchive.Contents(favourites = true),
+            BackupArchive.Contents(hiddenLayers = true),
+        )) {
+            assertFalse(algo.isEmpty)
+            assertEquals(1, algo.parts.size, "$algo")
+        }
+    }
 }
