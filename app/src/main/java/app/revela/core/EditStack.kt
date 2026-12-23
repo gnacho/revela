@@ -372,7 +372,12 @@ sealed interface Edit {
         val radius: Float = 0f,      // 0..1, zona nitida; 0 = sin zona nitida (render antiguo)
         val transition: Float = 1f,  // 0..1, ancho de la transicion
         val angleDeg: Float = 0f,    // orientacion de la elipse o de la banda lineal
-        val vignette: Float = 0f     // 0..1, oscurecido de los bordes que acompana al desenfoque
+        val vignette: Float = 0f,    // 0..1, oscurecido de los bordes que acompana al desenfoque
+        /**
+         * Forma de los brillos desenfocados ([HighlightShape]). Vacio = sin bokeh, el
+         * render de antes de #393, asi que las sesiones guardadas se ven igual.
+         */
+        val highlightShape: String = HighlightShape.NONE
     ) : Edit {
         override val toolId: String get() = Tool.LENS_BLUR
     }

@@ -299,6 +299,14 @@ fun glowStyleLabel(id: String): Int = when (id) {
     else -> R.string.glow_soft
 }
 
+/** Etiqueta de cada forma de los brillos del desenfoque de lente (#393). */
+@StringRes
+fun highlightShapeLabel(id: String): Int = when (id) {
+    app.revela.core.HighlightShape.DISC -> R.string.bokeh_disc
+    app.revela.core.HighlightShape.HEXAGON -> R.string.bokeh_hexagon
+    else -> R.string.bokeh_off
+}
+
 /** Etiqueta de cada forma de la zona nitida del desenfoque de lente. */
 @StringRes
 fun blurShapeLabel(id: String): Int = when (id) {

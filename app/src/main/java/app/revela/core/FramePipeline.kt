@@ -213,7 +213,7 @@ object FramePipeline {
                 )
                 is Edit.LensBlur -> FrameMath.applyLensBlur(
                     pixels, w, h, e.strength, e.shape, e.centerX, e.centerY,
-                    e.radius, e.transition, e.angleDeg, e.vignette, window
+                    e.radius, e.transition, e.angleDeg, e.vignette, window, e.highlightShape
                 )
                 is Edit.Selective -> FrameMath.applySelective(pixels, w, h, e.points)
                 is Edit.Vignette -> FrameMath.applyVignette(

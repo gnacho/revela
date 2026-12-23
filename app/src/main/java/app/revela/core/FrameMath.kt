@@ -1080,7 +1080,8 @@ object FrameMath {
         transition: Float = 1f,
         angleDeg: Float = 0f,
         vignette: Float = 0f,
-        window: FrameWindow? = null
+        window: FrameWindow? = null,
+        highlightShape: String = HighlightShape.NONE
     ) {
         if (strength <= 0f) {
             if (vignette > 0f) applyVignette(pixels, w, h, vignette, 0f, centerX, centerY, window)
@@ -1103,8 +1104,12 @@ object FrameMath {
         val sin = kotlin.math.sin(rad).toFloat()
         val maxR = max(2, min(w, h) / 12)
         val levels = 4
+        // Con forma de brillos los niveles son bokeh (#393); sin ella, la caja de siempre.
+        val bokeh = if (highlightShape == HighlightShape.NONE) null else BokehMath.levels(
+            pixels, w, h, IntArray(levels) { max(1, maxR * (it + 1) / levels) }, highlightShape
+        )
         val blurs = Array(levels + 1) { k ->
-            if (k == 0) pixels.copyOf() else boxBlur(pixels, w, h, max(1, maxR * k / levels))
+            if (k == 0) pixels.copyOf() else bokeh?.get(k - 1) ?: boxBlur(pixels, w, h, max(1, maxR * k / levels))
         }
         val step = maxR.toFloat() / levels
         for (y in 0 until h) {

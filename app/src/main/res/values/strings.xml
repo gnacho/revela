@@ -380,6 +380,9 @@
     <string name="glow_cool">Cool</string>
     <string name="blur_circular">Circle</string>
     <string name="blur_elliptical">Ellipse</string>
+    <string name="bokeh_off">No bokeh</string>
+    <string name="bokeh_disc">Round bokeh</string>
+    <string name="bokeh_hexagon">Hexagonal bokeh</string>
     <string name="blur_linear">Linear</string>
     <string name="blur_radius">Sharp area</string>
     <string name="blur_transition">Transition</string>

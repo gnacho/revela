@@ -4939,6 +4939,12 @@ fun EditorScreen(
                                             ParamSlider(stringResource(R.string.blur_vignette), cur.vignette) {
                                                 workingEdit = cur.copy(vignette = it)
                                             }
+                                            // Forma de los brillos, como en Snapseed (#393).
+                                            StyleChips(
+                                                ids = app.revela.core.HighlightShape.ids,
+                                                selected = cur.highlightShape,
+                                                label = { highlightShapeLabel(it) }
+                                            ) { workingEdit = cur.copy(highlightShape = it) }
                                             Text(
                                                 stringResource(R.string.blur_center_hint),
                                                 color = Ui.textDim,
