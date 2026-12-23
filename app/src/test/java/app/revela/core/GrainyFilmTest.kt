@@ -44,6 +44,84 @@ class GrainyFilmTest {
         val h = 32
         val px = foto(w, h)
         assertTrue(px.contentEquals(render(px, w, h, listOf(Edit.GrainyFilm()))))
+        assertTrue(px.contentEquals(render(px, w, h, listOf(Edit.GrainyFilm(grain = 0f, grainAlone = true)))))
+    }
+
+    private fun gris(w: Int, h: Int) = IntArray(w * h) { pixel(120, 120, 120) }
+
+    private fun media(arr: IntArray) = arr.sumOf { ((it ushr 16) and 0xFF).toDouble() } / arr.size
+
+    /** Varianza de lo que el grano anade encima del mismo render sin grano. */
+    private fun varGrano(con: IntArray, sin: IntArray): Double {
+        val d = DoubleArray(con.size) { (((con[it] ushr 16) and 0xFF) - ((sin[it] ushr 16) and 0xFF)).toDouble() }
+        val m = d.average()
+        return d.sumOf { (it - m) * (it - m) } / d.size
+    }
+
+    @Test
+    fun `a intensidad cero solo pone grano, como en Snapseed`() {
+        // "A value of 0 will ensure no additional style is added, allowing only grain" (#399).
+        val w = 64
+        val h = 64
+        val px = gris(w, h)
+        val out = render(px, w, h, listOf(Edit.GrainyFilm(strength = 0f, grain = 0.6f, grainAlone = true)))
+        assertTrue(varGrano(out, px) > 1.0, "sin grano a intensidad 0: ${varGrano(out, px)}")
+        // Ni contraste ni viraje: el tono medio se queda donde estaba.
+        assertEquals(120.0, media(out), 3.0)
+    }
+
+    @Test
+    fun `el grano no escala con la intensidad del estilo`() {
+        val w = 64
+        val h = 64
+        val px = gris(w, h)
+        fun v(t: Float) = varGrano(
+            render(px, w, h, listOf(Edit.GrainyFilm(strength = t, grain = 0.6f, grainAlone = true))),
+            render(px, w, h, listOf(Edit.GrainyFilm(strength = t, grain = 0f, grainAlone = true)))
+        )
+        val bajo = v(0.25f)
+        val alto = v(1f)
+        // Antes la amplitud iba x0,25 y la varianza x1/16.
+        assertTrue(bajo > alto * 0.6 && bajo < alto * 1.6, "a 0,25 $bajo contra a 1 $alto")
+    }
+
+    @Test
+    fun `la herramienta se abre con el grano que salia antes a esa intensidad`() {
+        val o = OpeningLook.grainyFilm()
+        assertEquals(GrainyFilmStyle.BASE_GRAIN * OpeningLook.STRENGTH, o.grain, 1e-6f)
+        assertEquals(OpeningLook.STRENGTH, o.strength, 0f)
+        assertTrue(o.grainAlone)
+        val w = 48
+        val h = 48
+        val px = foto(w, h)
+        val antes = render(px, w, h, listOf(Edit.GrainyFilm(strength = OpeningLook.STRENGTH)))
+        assertTrue(antes.contentEquals(render(px, w, h, listOf(o))), "la apertura cambio de aspecto")
+    }
+
+    @Test
+    fun `una capa vieja se dibuja igual antes y despues de pasarla al grano independiente`() {
+        val w = 48
+        val h = 48
+        val px = foto(w, h)
+        for (t in listOf(0f, 0.3f, 0.75f, 1f)) for (g in listOf(0f, 0.4f, 0.6f, 1f)) {
+            val vieja = Edit.GrainyFilm(strength = t, grain = g, style = GrainyFilmStyle.PUSHED)
+            val nueva = vieja.upgraded()
+            assertTrue(nueva.grainAlone)
+            assertTrue(
+                render(px, w, h, listOf(vieja)).contentEquals(render(px, w, h, listOf(nueva))),
+                "intensidad $t grano $g cambia al pasarla"
+            )
+        }
+    }
+
+    @Test
+    fun `una capa guardada sin el campo sigue con la cuenta antigua y la nueva lo guarda`() {
+        val vieja = EditStack().apply { apply(Edit.GrainyFilm(strength = 0.4f)) }
+        assertTrue(!vieja.toJson().contains("grainAlone"))
+        val leida = EditStack.fromJson(vieja.toJson()).edits.filterIsInstance<Edit.GrainyFilm>().single()
+        assertEquals(false, leida.grainAlone)
+        val nueva = EditStack().apply { apply(OpeningLook.grainyFilm()) }
+        assertTrue(nueva.toJson().contains("grainAlone"))
     }
 
     @Test
