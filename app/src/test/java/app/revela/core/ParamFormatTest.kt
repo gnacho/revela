@@ -170,4 +170,30 @@ class ParamFormatTest {
             assertTrue(paramId in lista, "$toolId no tiene el parametro $paramId")
         }
     }
+
+    @Test
+    fun `el valor suelto del lector lleva su unidad pegada`() {
+        // Sin unidad el lector diria "Brocha, 60" y 60 de que: el nombre va aparte y la
+        // unidad tiene que viajar con el numero (#334).
+        assertEquals("60%", ParamFormat.percentValue(60))
+        assertEquals("0%", ParamFormat.percentValue(0))
+        assertEquals("-40%", ParamFormat.percentValue(-40))
+        assertEquals("21\u00B0", ParamFormat.degreesValue(21))
+        assertEquals("0\u00B0", ParamFormat.degreesValue(0))
+        assertEquals("-30\u00B0", ParamFormat.degreesValue(-30))
+    }
+
+    @Test
+    fun `el valor suelto dice lo mismo que el panel`() {
+        // El panel escribe el numero con `toInt()` dentro de su cadena ("Brocha: %d%%"), asi
+        // que el del lector tiene que salir del mismo entero y no de un redondeo distinto:
+        // 0,129 es 12% en los dos sitios, no 12 en uno y 13 en el otro.
+        for (v in listOf(0.02f, 0.079f, 0.129f, 0.3f, 0.999f)) {
+            val delPanel = (v * 100).toInt()
+            assertEquals("$delPanel%", ParamFormat.percentValue((v * 100).toInt()))
+        }
+        for (deg in listOf(-44.9f, -30f, -0.4f, 0f, 29.6f, 45f)) {
+            assertEquals("${deg.toInt()}\u00B0", ParamFormat.degreesValue(deg.toInt()))
+        }
+    }
 }

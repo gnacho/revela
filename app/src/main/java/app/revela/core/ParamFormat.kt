@@ -102,6 +102,20 @@ object ParamFormat {
         return if (entero > 0) "+$entero\u00B0" else "$entero\u00B0"
     }
 
+    /**
+     * El valor suelto que oye el lector de pantalla en los deslizadores cuyo panel escribe
+     * el nombre y el valor en la misma linea (#334): "Brocha: 60%", "Horizontal 21 grados".
+     *
+     * Ahi la descripcion de accesibilidad lleva solo el nombre, asi que la unidad tiene que
+     * viajar con el valor o se pierde: sin ella, el lector diria "Brocha, 60" y 60 de que.
+     * Van aqui y no escritas en cada panel porque son 23 deslizadores y el formato tiene que
+     * ser el mismo en los 23.
+     */
+    fun percentValue(value: Int): String = "$value%"
+
+    /** El valor suelto en grados, para los deslizadores que ya trabajan en grados (#334). */
+    fun degreesValue(deg: Int): String = "$deg\u00B0"
+
     /** El formato de `ParamSlider`: porcentaje entero, con signo solo si puede ser negativo. */
     fun percent(min: Float, value: Float): String {
         val pct = (value * 100).toInt()

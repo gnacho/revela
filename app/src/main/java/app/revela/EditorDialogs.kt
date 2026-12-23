@@ -186,7 +186,10 @@ fun SettingsDialog(
                     Slider(
                         value = cfgQuality.toFloat(),
                         onValueChange = { cfgQuality = it.toInt() },
-                        valueRange = 60f..100f
+                        valueRange = 60f..100f,
+                        modifier = Modifier.sliderSemantics(
+                            stringResource(R.string.param_quality), cfgQuality.toString()
+                        )
                     )
                 }
                 Text(stringResource(R.string.export_size), fontSize = 13.sp)

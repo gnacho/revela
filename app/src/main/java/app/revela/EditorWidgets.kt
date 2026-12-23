@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,23 +113,42 @@ fun ValueReadout(
     }
 }
 
+/**
+ * Nombre y valor de un deslizador para el lector de pantalla (#334).
+ *
+ * El nombre del parametro vive en un [Text] aparte, encima de la barra, y el lector no
+ * tiene forma de saber que esa etiqueta es de ESE deslizador y no del siguiente: medido
+ * con uiautomator, el panel de Vinneta daba dos `SeekBar` con `content-desc` vacio y el
+ * texto `Inner brightness` colgando justo entre los dos. Quien se mueve con TalkBack
+ * aterrizaba en una barra anonima y podia cambiarla con las teclas de volumen sin que
+ * nadie le dijera que estaba moviendo.
+ *
+ * El valor va en `stateDescription` y no pegado al nombre: asi el lector dice el numero
+ * que dice el panel ("+21°", "-0,4") en vez del porcentaje crudo del rango 0..1, que es
+ * lo unico que un deslizador anuncia por su cuenta y que en Girar o en Perspectiva no se
+ * parece a lo que lee el que ve la pantalla.
+ */
+fun Modifier.sliderSemantics(name: String, state: String? = null): Modifier =
+    semantics {
+        contentDescription = name
+        if (state != null) stateDescription = state
+    }
+
 /** Deslizador de una zona tonal (-1..1) con etiqueta y valor legible. */
 @Composable
 fun TonalSlider(label: String, value: Float, onChange: (Float) -> Unit) {
+    val shown = app.revela.core.ParamFormat.decimal(value)
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {
             Text(label, color = Ui.text, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
-            Text(
-                if (value >= 0f) "+${"%.1f".format(value)}" else "%.1f".format(value),
-                color = Ui.textDim,
-                fontSize = 12.sp
-            )
+            Text(shown, color = Ui.textDim, fontSize = 12.sp)
         }
         Slider(
             value = value,
             onValueChange = onChange,
-            valueRange = -1f..1f
+            valueRange = -1f..1f,
+            modifier = Modifier.sliderSemantics(label, shown)
         )
     }
 }
@@ -147,21 +167,25 @@ fun ParamSlider(
     valueText: String? = null,
     onChange: (Float) -> Unit
 ) {
+    // El porcentaje es lo normal, pero hay parametros que no son un "cuanto":
+    // el angulo del desenfoque va en grados (#326). Quien lo sepa pasa el texto
+    // ya escrito, y lo escribe [app.revela.core.ParamFormat], el mismo que usa el
+    // indicador de la foto, para que los dos no puedan decir cosas distintas.
+    // Desde #334 ese mismo texto es el que oye el lector de pantalla, por la misma
+    // razon: tres sitios diciendo el valor y uno solo escribiendolo.
+    val shown = valueText ?: app.revela.core.ParamFormat.percent(range.start, value)
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {
             Text(label, color = Ui.text, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
-            Text(
-                // El porcentaje es lo normal, pero hay parametros que no son un "cuanto":
-                // el angulo del desenfoque va en grados (#326). Quien lo sepa pasa el texto
-                // ya escrito, y lo escribe [app.revela.core.ParamFormat], el mismo que usa el
-                // indicador de la foto, para que los dos no puedan decir cosas distintas.
-                valueText ?: app.revela.core.ParamFormat.percent(range.start, value),
-                color = Ui.textDim,
-                fontSize = 12.sp
-            )
+            Text(shown, color = Ui.textDim, fontSize = 12.sp)
         }
-        Slider(value = value, onValueChange = onChange, valueRange = range)
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = range,
+            modifier = Modifier.sliderSemantics(label, shown)
+        )
     }
 }
 
