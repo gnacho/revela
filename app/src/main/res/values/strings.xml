@@ -207,7 +207,7 @@
     <string name="no_image">No image</string>
     <string name="opacity_percent">Opacity: %1$d%%</string>
     <string name="scale_rotation_combo">Layer scale: %1$d%% | Rotation: %2$d degrees</string>
-    <string name="double_expo_hint">Drag the photo to move the 2nd layer</string>
+    <string name="double_expo_hint">Drag to move the 2nd layer, pinch to resize it, turn to tilt it</string>
 
     <!-- Text tool -->
     <string name="size_percent">Size: %1$d%%</string>
@@ -429,7 +429,7 @@
     <string name="text_outline_percent">Outline: %1$d%%</string>
     <string name="text_invert">Cut out</string>
     <string name="text_invert_hint">Cut out shows the photo through the letters instead of painting them.</string>
-    <string name="text_drag_hint">Drag the photo to move the text wherever it fits, and pinch to resize it.</string>
+    <string name="text_drag_hint">Drag the photo to move the text wherever it fits, pinch to resize it and turn two fingers to rotate it.</string>
     <string name="text_placed_hint">The text is where you dragged it. Tap a position above to send it back.</string>
     <string name="frame_solid">Solid</string>
     <string name="frame_inset">Inset</string>

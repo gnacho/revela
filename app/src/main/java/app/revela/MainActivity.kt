@@ -2935,19 +2935,40 @@ fun EditorScreen(
                             }
                         }
 
+                        // Doble exposicion: el dedo la mueve, el pellizco la agranda y el
+                        // giro la inclina (#317). Antes solo escuchaba el arrastre, asi que
+                        // un pellizco aqui no hacia NADA: ni tocaba la capa ni ampliaba la
+                        // vista, porque `allowsViewportPinch` ya excluye esta herramienta a
+                        // proposito. El tamano y la inclinacion solo se alcanzaban por los
+                        // dos deslizadores del panel, que siguen ahi y siguen mandando los
+                        // topes.
                         EditorTool.DOUBLE_EXPO -> {
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
                                     .pointerInput(Unit) {
-                                        detectDragGestures { change, amount ->
-                                            change.consume()
+                                        detectTransformGestures { _, pan, zoom, rotation ->
                                             val cur = (workingEdit as? Edit.DoubleExpo)
                                                 ?: Edit.DoubleExpo.layerIn(stack.edits)
                                                 ?: Edit.DoubleExpo()
+                                            val g = app.revela.core.OverlayGesture
+                                            val t = app.revela.core.OverlayGesture.DoubleExpo
                                             workingEdit = cur.copy(
-                                                offsetX = (cur.offsetX + amount.x / size.width).coerceIn(-0.5f, 0.5f),
-                                                offsetY = (cur.offsetY + amount.y / size.height).coerceIn(-0.5f, 0.5f)
+                                                offsetX = g.moved(
+                                                    cur.offsetX, pan.x, size.width.toFloat(),
+                                                    t.OFFSET_LIMIT
+                                                ),
+                                                offsetY = g.moved(
+                                                    cur.offsetY, pan.y, size.height.toFloat(),
+                                                    t.OFFSET_LIMIT
+                                                ),
+                                                scale = g.scaled(
+                                                    cur.scale, zoom, t.SCALE_MIN, t.SCALE_MAX
+                                                ),
+                                                rotationDeg = g.turnedClamped(
+                                                    cur.rotationDeg, rotation,
+                                                    t.ROTATION_MIN, t.ROTATION_MAX
+                                                )
                                             )
                                         }
                                     }
@@ -2970,7 +2991,7 @@ fun EditorScreen(
                                     modifier = Modifier
                                         .matchParentSize()
                                         .pointerInput(curT.content, photoBoxW, photoBoxH) {
-                                            detectTransformGestures { _, pan, zoom, _ ->
+                                            detectTransformGestures { _, pan, zoom, rotation ->
                                                 val b = (workingEdit as? Edit.TextOverlay)
                                                     ?: stack.edits
                                                         .filterIsInstance<Edit.TextOverlay>()
@@ -2990,14 +3011,22 @@ fun EditorScreen(
                                                         else -> 0.5f
                                                     }
                                                 }
-                                                val dx = if (photoBoxW > 0f) pan.x / photoBoxW else 0f
-                                                val dy = if (photoBoxH > 0f) pan.y / photoBoxH else 0f
+                                                val g = app.revela.core.OverlayGesture
+                                                val t = app.revela.core.OverlayGesture.Text
                                                 workingEdit = b.copy(
                                                     // Se deja siempre dentro del marco: fuera no
                                                     // habria forma de volver a agarrarlo.
-                                                    posX = (sx + dx).coerceIn(0.02f, 0.98f),
-                                                    posY = (sy + dy).coerceIn(0.02f, 0.98f),
-                                                    sizePct = (b.sizePct * zoom).coerceIn(0.02f, 0.6f)
+                                                    posX = g.movedInFrame(sx, pan.x, photoBoxW, t.MARGIN),
+                                                    posY = g.movedInFrame(sy, pan.y, photoBoxH, t.MARGIN),
+                                                    sizePct = g.scaled(
+                                                        b.sizePct, zoom, t.SIZE_MIN, t.SIZE_MAX
+                                                    ),
+                                                    // Girar con dos dedos, que es el tercer dato
+                                                    // que este mismo detector ya entregaba y se
+                                                    // tiraba (#316). Da la vuelta entera porque
+                                                    // el deslizador del panel cubre el circulo
+                                                    // completo, de -180 a 180.
+                                                    rotationDeg = g.turnedWrapping(b.rotationDeg, rotation)
                                                 )
                                             }
                                         }
