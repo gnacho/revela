@@ -149,6 +149,8 @@ import app.revela.core.Tool
 import app.revela.core.PortraitMath
 import app.revela.render.BaseImage
 import app.revela.core.EffectiveAdjustments
+import app.revela.core.ParamSwipe
+import app.revela.core.ToolParams
 import app.revela.core.HiddenLayers
 import app.revela.core.LayerList
 import app.revela.render.ExportProcessor
@@ -955,6 +957,29 @@ fun EditorScreen(
             ?: Edit.DoubleExpo()
 
     val cropWorking = if (activeTool == EditorTool.CROP) (workingGeometry ?: geometry) else null
+
+    /**
+     * La capa que esta tocando la herramienta [t] ahora mismo, con la MISMA regla que usa su
+     * panel: lo que haya en curso, si no lo que ya hubiera en la pila, y si no lo que la
+     * herramienta ensena al abrirse.
+     *
+     * El gesto de parametros (#318) tiene que escribir sobre exactamente la misma capa que
+     * los deslizadores, o uno de los dos escribiria en una copia y lo movido por el dedo se
+     * perderia al tocar el panel.
+     */
+    fun capaEnCurso(t: EditorTool?): Edit? {
+        if (t == null) return null
+        return workingEdit?.takeIf { it.toolId == t.id }
+            ?: stack.edits.firstOrNull { it.toolId == t.id }
+            ?: app.revela.core.OpeningLook.forTool(t.id)
+            // Las que no abren ensenando nada no estan en OpeningLook, asi que su punto de
+            // partida es la capa vacia, que es lo que el panel ensena a cero.
+            ?: when (t) {
+                EditorTool.BNW -> Edit.Bnw()
+                EditorTool.DETAILS -> Edit.Details()
+                else -> null
+            }
+    }
 
     /** Herramienta de color que esta tocando el gesto ahora mismo. */
     fun activeColourToolId(): String = when (val t = activeTool) {
@@ -3088,54 +3113,23 @@ fun EditorScreen(
                                         }
                                 )
                             }
+                            // Mientras el cuentagotas esta armado el dedo es suyo: un
+                            // arrastre ahi es una mano que busca el pixel neutro, no alguien
+                            // moviendo la temperatura.
+                            if (!wbPicking) {
+                                ParamSwipeOverlay(
+                                    toolId = Tool.WHITE_BALANCE,
+                                    params = ToolParams.ofWhiteBalance(effective()),
+                                    viewportWpx = viewportWpx,
+                                    onParam = { workingAdj = it }
+                                )
+                            }
                         }
 
                         EditorTool.VIGNETTE -> {
                             val curV = workingVignette
                                 ?: stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()
                                 ?: app.revela.core.OpeningLook.vignette()
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .pointerInput(g) {
-                                        detectTapGestures { pos ->
-                                            val (fx, fy) = app.revela.core.ViewportMath.normalized(
-
-                                                pos.x, pos.y, photoBoxW, photoBoxH,
-
-                                                g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
-
-                                            )
-                                            workingVignette = curV.copy(
-                                                centerX = fx.coerceIn(0f, 1f),
-                                                centerY = fy.coerceIn(0f, 1f)
-                                            )
-                                        }
-                                    }
-                                    // Pellizco para el tamano del centro (#303). Mismo
-                                    // bucle que el alcance de las marcas de Selectivo: mira
-                                    // sin consumir hasta que aparece el segundo dedo, para
-                                    // no tragarse el toque que mueve el centro.
-                                    .pointerInput(g) {
-                                        awaitEachGesture {
-                                            awaitFirstDown(requireUnconsumed = false)
-                                            var tam = -1f
-                                            while (true) {
-                                                val ev = awaitPointerEvent()
-                                                val abajo = ev.changes.filter { it.pressed }
-                                                if (abajo.size < 2) {
-                                                    if (abajo.isEmpty()) break else continue
-                                                }
-                                                if (tam < 0f) tam = curV.size
-                                                tam = app.revela.core.VignetteSize.scaled(
-                                                    tam, ev.calculateZoom()
-                                                )
-                                                workingVignette = curV.copy(size = tam)
-                                                ev.changes.forEach { it.consume() }
-                                            }
-                                        }
-                                    }
-                            )
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val cx = ((curV.centerX - g.cropLeft) / g.cropWidthNorm) * size.width
                                 val cy = ((curV.centerY - g.cropTop) / g.cropHeightNorm) * size.height
@@ -3156,6 +3150,37 @@ fun EditorScreen(
                                 drawCircle(Color.White, radius = 22f, center = Offset(cx, cy), style = Stroke(3f))
                                 drawCircle(Color.White, radius = 5f, center = Offset(cx, cy))
                             }
+                            // El tamano de la vineta sigue siendo del pellizco y el centro del
+                            // toque; lo que el gesto anade es el brillo de fuera y el de
+                            // dentro, que hasta ahora solo estaban en el panel (#318).
+                            //
+                            // El toque del centro se pasa AQUI y no en un detector aparte:
+                            // medido en el emulador, con los dos apilados el toque dejaba de
+                            // llegar (sin esta capa, tocar en (250,650) daba centerX 0.2088;
+                            // con ella, la pila salia sin centro).
+                            ParamSwipeOverlay(
+                                toolId = Tool.VIGNETTE,
+                                params = ToolParams.ofVignette(curV),
+                                viewportWpx = viewportWpx,
+                                onParam = { workingVignette = it },
+                                // Pellizco para el tamano del centro (#303), ahora dentro del
+                                // mismo detector que el resto del dedo (#318).
+                                pinch = ParamPinch(
+                                    start = { curV.size },
+                                    scale = { t, z -> app.revela.core.VignetteSize.scaled(t, z) },
+                                    write = { workingVignette = curV.copy(size = it) }
+                                ),
+                                onTap = { pos ->
+                                    val (fx, fy) = app.revela.core.ViewportMath.normalized(
+                                        pos.x, pos.y, photoBoxW, photoBoxH,
+                                        g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
+                                    )
+                                    workingVignette = curV.copy(
+                                        centerX = fx.coerceIn(0f, 1f),
+                                        centerY = fy.coerceIn(0f, 1f)
+                                    )
+                                }
+                            )
                         }
 
                         // Desenfoque de lente: el toque mueve la zona nitida, que es lo que
@@ -3164,31 +3189,31 @@ fun EditorScreen(
                             val curL = (workingEdit as? Edit.LensBlur)
                                 ?: stack.edits.filterIsInstance<Edit.LensBlur>().firstOrNull()
                                 ?: app.revela.core.OpeningLook.lensBlur()
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .pointerInput(g) {
-                                        detectTapGestures { pos ->
-                                            val (fx, fy) = app.revela.core.ViewportMath.normalized(
-
-                                                pos.x, pos.y, photoBoxW, photoBoxH,
-
-                                                g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
-
-                                            )
-                                            workingEdit = curL.copy(
-                                                centerX = fx.coerceIn(0f, 1f),
-                                                centerY = fy.coerceIn(0f, 1f)
-                                            )
-                                        }
-                                    }
-                            )
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val cx = ((curL.centerX - g.cropLeft) / g.cropWidthNorm) * size.width
                                 val cy = ((curL.centerY - g.cropTop) / g.cropHeightNorm) * size.height
                                 drawCircle(Color.White, radius = 22f, center = Offset(cx, cy), style = Stroke(3f))
                                 drawCircle(Color.White, radius = 5f, center = Offset(cx, cy))
                             }
+                            // El gesto de parametros y el toque que pone la zona nitida salen
+                            // del MISMO detector (#318): apilar dos se midio y el toque se
+                            // perdia por el camino.
+                            ParamSwipeOverlay(
+                                toolId = Tool.LENS_BLUR,
+                                params = ToolParams.of(curL),
+                                viewportWpx = viewportWpx,
+                                onParam = { workingEdit = it },
+                                onTap = { pos ->
+                                    val (fx, fy) = app.revela.core.ViewportMath.normalized(
+                                        pos.x, pos.y, photoBoxW, photoBoxH,
+                                        g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
+                                    )
+                                    workingEdit = curL.copy(
+                                        centerX = fx.coerceIn(0f, 1f),
+                                        centerY = fy.coerceIn(0f, 1f)
+                                    )
+                                }
+                            )
                         }
 
                         // Vintage: el centro de SU vineta, que no tiene por que coincidir
@@ -3197,22 +3222,6 @@ fun EditorScreen(
                             val curV = (workingEdit as? Edit.Vintage)
                                 ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
                                 ?: app.revela.core.OpeningLook.vintage()
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .pointerInput(g) {
-                                        detectTapGestures { pos ->
-                                            val (fx, fy) = app.revela.core.ViewportMath.normalized(
-                                                pos.x, pos.y, photoBoxW, photoBoxH,
-                                                g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
-                                            )
-                                            workingEdit = curV.copy(
-                                                centerX = fx.coerceIn(0f, 1f),
-                                                centerY = fy.coerceIn(0f, 1f)
-                                            )
-                                        }
-                                    }
-                            )
                             if (curV.vignette > 0f && curV.strength > 0f) {
                                 Canvas(modifier = Modifier.matchParentSize()) {
                                     val cx = ((curV.centerX - g.cropLeft) / g.cropWidthNorm) * size.width
@@ -3221,6 +3230,22 @@ fun EditorScreen(
                                     drawCircle(Color.White, radius = 5f, center = Offset(cx, cy))
                                 }
                             }
+                            ParamSwipeOverlay(
+                                toolId = Tool.VINTAGE,
+                                params = ToolParams.of(curV),
+                                viewportWpx = viewportWpx,
+                                onParam = { workingEdit = it },
+                                onTap = { pos ->
+                                    val (fx, fy) = app.revela.core.ViewportMath.normalized(
+                                        pos.x, pos.y, photoBoxW, photoBoxH,
+                                        g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
+                                    )
+                                    workingEdit = curV.copy(
+                                        centerX = fx.coerceIn(0f, 1f),
+                                        centerY = fy.coerceIn(0f, 1f)
+                                    )
+                                }
+                            )
                         }
 
                         EditorTool.CROP -> {
@@ -3262,16 +3287,28 @@ fun EditorScreen(
                                                 change.consume()
                                                 totalX += amount.x
                                                 totalY += amount.y
-                                                if (mode == 0 && (abs(totalX) > 28f || abs(totalY) > 28f)) {
-                                                    mode = if (abs(totalY) > abs(totalX)) 1 else 2
+                                                if (mode == 0) {
+                                                    // Las cuentas viven en `core` desde #318,
+                                                    // porque son las mismas que usan ahora las
+                                                    // otras quince herramientas: si aqui se
+                                                    // tocara el umbral o el paso, el gesto
+                                                    // dejaria de sentirse igual segun donde se
+                                                    // hiciera.
+                                                    mode = when (ParamSwipe.decide(totalX, totalY)) {
+                                                        ParamSwipe.Mode.UNDECIDED -> 0
+                                                        ParamSwipe.Mode.PARAM -> 1
+                                                        ParamSwipe.Mode.VALUE -> 2
+                                                    }
                                                     if (mode == 1) paramMenuVisible = true
                                                 }
                                                 when (mode) {
                                                     1 -> {
-                                                        val step = (totalY / 110f).toInt()
                                                         val entries = TuneParam.entries
-                                                        val idx = (paramAtStart.ordinal + step)
-                                                            .coerceIn(0, entries.size - 1)
+                                                        val idx = ParamSwipe.paramIndex(
+                                                            startIndex = paramAtStart.ordinal,
+                                                            totalYpx = totalY,
+                                                            count = entries.size
+                                                        )
                                                         if (entries[idx] != tuneParam) {
                                                             tuneParam = entries[idx]
                                                             dragValue = Float.NaN
@@ -3283,10 +3320,14 @@ fun EditorScreen(
                                                     2 -> {
                                                         val tp = tuneParam
                                                         val range = EffectiveAdjustments.rangeFor(tp.toolId)
-                                                        val span = range.endInclusive - range.start
                                                         if (dragValue.isNaN()) dragValue = startValue
-                                                        dragValue = (dragValue + amount.x / (viewportWpx * 1.8f) * span)
-                                                            .coerceIn(range.start, range.endInclusive)
+                                                        dragValue = ParamSwipe.nextValue(
+                                                            current = dragValue,
+                                                            dxPx = amount.x,
+                                                            viewportWpx = viewportWpx,
+                                                            min = range.start,
+                                                            max = range.endInclusive
+                                                        )
                                                         workingAdj = workingFor(tp, dragValue)
                                                     }
                                                 }
@@ -3338,7 +3379,32 @@ fun EditorScreen(
                             }
                         }
 
-                        else -> {}
+                        // El gesto de parametros, para todo lo demas (#318).
+                        //
+                        // Antes vivia solo en Ajustar imagen, asi que quien lo aprendia ahi
+                        // lo encontraba muerto en las otras quince herramientas con
+                        // parametros. Las ramas de arriba son las que ya tienen el dedo
+                        // ocupado en otra cosa (puntos, trazos, esquinas, el texto), y esas
+                        // se quedan como estaban: ahi el gesto seria un choque, no una
+                        // mejora.
+                        EditorTool.TONE -> ParamSwipeOverlay(
+                            toolId = Tool.TONAL,
+                            params = ToolParams.ofTone(effective()),
+                            viewportWpx = viewportWpx,
+                            onParam = { workingAdj = it }
+                        )
+
+                        else -> {
+                            val capa = capaEnCurso(toolNow)
+                            if (capa != null) {
+                                ParamSwipeOverlay(
+                                    toolId = capa.toolId,
+                                    params = ToolParams.of(capa),
+                                    viewportWpx = viewportWpx,
+                                    onParam = { workingEdit = it }
+                                )
+                            }
+                        }
                     }
                 }
 
