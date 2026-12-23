@@ -2928,7 +2928,7 @@ fun EditorScreen(
                                                     listOfNotNull(hpLeft, hpRight, hpMouth), g
                                                 )
                                             },
-                                            onDrag = { change, _ ->
+                                            onDrag = { change, dragAmount ->
                                                 change.consume()
                                                 if (dragIdx >= 0) {
                                                     // El dedo se acota a la caja ANTES de pasar
@@ -2944,6 +2944,22 @@ fun EditorScreen(
                                                         1 -> hpRight = ControlPoint(p.first, p.second)
                                                         2 -> hpMouth = ControlPoint(p.first, p.second)
                                                     }
+                                                    pushHeadPose()
+                                                } else if (hpLeft != null && hpRight != null && hpMouth != null) {
+                                                    // Fuera de los tres puntos el arrastre gira
+                                                    // la cabeza (#330): antes se perdia, y esta
+                                                    // es la herramienta con mas mandos de todas.
+                                                    //
+                                                    // Solo con los tres puestos: mientras se
+                                                    // estan colocando, girar no deformaria nada
+                                                    // (sin los tres el warp es la identidad) y
+                                                    // dejaria un giro escondido en la capa.
+                                                    hpYawDeg = app.revela.core.HeadPoseDrag.nextYaw(
+                                                        hpYawDeg, dragAmount.x, viewportWpx
+                                                    )
+                                                    hpPitchDeg = app.revela.core.HeadPoseDrag.nextPitch(
+                                                        hpPitchDeg, dragAmount.y, viewportWpx
+                                                    )
                                                     pushHeadPose()
                                                 }
                                             },
@@ -4095,7 +4111,11 @@ fun EditorScreen(
                                         Slider(
                                             value = hpYawDeg,
                                             onValueChange = { hpYawDeg = it; pushHeadPose() },
-                                            valueRange = -30f..30f
+                                            // El tope lo dice el nucleo, que es tambien donde
+                                            // para el gesto (#330): dos topes distintos dejarian
+                                            // el deslizador al final con la cabeza girando.
+                                            valueRange =
+                                                -app.revela.core.HeadPoseDrag.MAX_DEG..app.revela.core.HeadPoseDrag.MAX_DEG
                                         )
                                         Text(
                                             stringResource(R.string.vertical_rotation_degrees, hpPitchDeg.toInt()),
@@ -4104,7 +4124,8 @@ fun EditorScreen(
                                         Slider(
                                             value = hpPitchDeg,
                                             onValueChange = { hpPitchDeg = it; pushHeadPose() },
-                                            valueRange = -30f..30f
+                                            valueRange =
+                                                -app.revela.core.HeadPoseDrag.MAX_DEG..app.revela.core.HeadPoseDrag.MAX_DEG
                                         )
                                         // Los otros tres mandos de la herramienta (#264).
                                         // Van de -1 a 1 en el modelo y se ensenan de -100 a
