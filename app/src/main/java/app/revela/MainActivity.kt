@@ -1446,6 +1446,8 @@ fun EditorScreen(
     var relinkSession by remember { mutableStateOf<String?>(null) }
     // Si lo que falta es una foto que el usuario mando borrar desde aqui (#233).
     var relinkDeleted by remember { mutableStateOf(false) }
+    // La foto elegida ya tenia su propia sesion: no se ha tocado nada y se pide otra (#377).
+    var relinkTaken by remember { mutableStateOf(false) }
 
     val relinkPicker = rememberLauncherForActivityResult(OpenImageDocument()) { picked: Uri? ->
         val sessionId = relinkSession
@@ -1461,6 +1463,14 @@ fun EditorScreen(
             )
         }
         scope.launch {
+            val owner = withContext(Dispatchers.IO) {
+                SessionIndexStore.sessionOf(context.filesDir, picked.toString())
+            }
+            if (owner != null && owner != sessionId) {
+                relinkTaken = true
+                return@launch
+            }
+            relinkTaken = false
             val name = withContext(Dispatchers.IO) {
                 queryDisplayName(context, picked)
             }
@@ -1515,6 +1525,7 @@ fun EditorScreen(
                 relinkDeleted = withContext(Dispatchers.IO) {
                     SessionIndexStore.originalWasDeleted(context.filesDir, sessionId)
                 }
+                relinkTaken = false
                 relinkSession = sessionId
                 return@LaunchedEffect
             }
@@ -5769,11 +5780,20 @@ fun EditorScreen(
                 )
             },
             text = {
-                Text(
-                    stringResource(
-                        if (relinkDeleted) R.string.relink_deleted_body else R.string.relink_body
+                Column {
+                    Text(
+                        stringResource(
+                            if (relinkDeleted) R.string.relink_deleted_body else R.string.relink_body
+                        )
                     )
-                )
+                    if (relinkTaken) {
+                        Text(
+                            stringResource(R.string.relink_taken),
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
+                    }
+                }
             },
             confirmButton = {
                 Button(onClick = { relinkPicker.launch("image/*") }) {

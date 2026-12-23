@@ -135,18 +135,12 @@ object SessionIndexStore {
         }
     }
 
-    /**
-     * Apunta una sesion existente a otra foto, conservando ediciones, miniatura y nota.
-     *
-     * Hace falta porque Android no deja exportar los permisos de lectura de una URI: al
-     * restaurar una copia en una instalacion nueva, o tras un cambio de applicationId, las
-     * sesiones siguen ahi pero sus fotos ya no abren. Entonces el usuario vuelve a senalar la
-     * foto y la sesion se muda, en lugar de perderse.
-     *
-     * El id depende de la URI, asi que mudarse significa id nuevo. Devuelve ese id, o null si
-     * la sesion de origen no existe. Si el destino ya tenia sesion propia, la de origen se
-     * descarta sin tocarla: lo que el usuario tenia para esa foto manda sobre lo que arrastra.
-     */
+    /** Id de la sesion guardada que ya tiene esta foto, o null si no tiene ninguna (#377). */
+    fun sessionOf(dir: File, uri: String): String? {
+        val id = idFor(uri)
+        return SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists()).firstOrNull { it.id == id }?.id
+    }
+
     /**
      * Adopta la sesion que ya existe para esta misma foto abierta de otra manera.
      *
@@ -179,6 +173,19 @@ object SessionIndexStore {
         return relocate(dir, same.id, uri, now, resolvedName, takenAt)
     }
 
+    /**
+     * Apunta una sesion existente a otra foto, conservando ediciones, miniatura y nota.
+     *
+     * Hace falta porque Android no deja exportar los permisos de lectura de una URI: al
+     * restaurar una copia en una instalacion nueva, o tras un cambio de applicationId, las
+     * sesiones siguen ahi pero sus fotos ya no abren. Entonces el usuario vuelve a senalar la
+     * foto y la sesion se muda, en lugar de perderse.
+     *
+     * El id depende de la URI, asi que mudarse significa id nuevo. Devuelve ese id, o null si
+     * no se ha movido nada: la sesion de origen no existe, o el destino ya tiene sesion
+     * propia. En ese caso no se toca ninguna de las dos (#377); quien llama lo comprueba
+     * antes con [sessionOf] para poder explicarlo.
+     */
     fun relocate(
         dir: File,
         oldId: String,
@@ -197,10 +204,10 @@ object SessionIndexStore {
             delete(dir, oldId)
             return null
         }
-        if (entries.any { it.id == newId }) {
-            delete(dir, oldId)
-            return newId
-        }
+        // La foto ya tiene su sesion: no se mueve nada y no se borra nada (#377). Antes se
+        // descartaba la de origen, y un toque equivocado en el selector se llevaba el
+        // trabajo de esa sesion sin aviso y sin forma de deshacerlo.
+        if (entries.any { it.id == newId }) return null
 
         // La fecha de la tarjeta viaja con la sesion, como la miniatura y la nota: volver a
         // encontrar una foto no la hace de hoy (#243).

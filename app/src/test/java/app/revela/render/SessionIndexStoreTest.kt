@@ -367,13 +367,35 @@ class SessionIndexStoreTest {
             dir, "content://a/destino", EditStack(listOf(Edit.Contrast(0.7f))), GeometryModel(), now = 2000L
         )
 
-        assertEquals(destino, SessionIndexStore.relocate(dir, origen, "content://a/destino", now = 3000L))
+        assertNull(
+            SessionIndexStore.relocate(dir, origen, "content://a/destino", now = 3000L),
+            "no se mueve nada"
+        )
         assertEquals(
             EditStack(listOf(Edit.Contrast(0.7f))).toJson(),
             SessionIndexStore.load(dir, destino)?.first?.toJson(),
-            "lo que ya habia para esa foto manda"
+            "lo que ya habia para esa foto sigue igual"
         )
-        assertEquals(listOf(destino), SessionIndexStore.list(dir).map { it.id }, "y la de origen se va")
+        // #377: antes la de origen se borraba, y con ella el trabajo de un toque equivocado.
+        assertEquals(
+            stackWithExposure().toJson(),
+            SessionIndexStore.load(dir, origen)?.first?.toJson(),
+            "y la de origen conserva sus ediciones"
+        )
+        assertEquals(setOf(origen, destino), SessionIndexStore.list(dir).map { it.id }.toSet())
+    }
+
+    @Test
+    fun `sessionOf dice que sesion tiene ya una foto`() {
+        val dir = tmpDir()
+        val id = SessionIndexStore.upsert(dir, "content://a/tiene", stackWithExposure(), GeometryModel(), now = 1000L)
+        assertEquals(id, SessionIndexStore.sessionOf(dir, "content://a/tiene"))
+        assertNull(SessionIndexStore.sessionOf(dir, "content://a/otra"))
+    }
+
+    @Test
+    fun `sessionOf sin indice no encuentra nada`() {
+        assertNull(SessionIndexStore.sessionOf(tmpDir(), "content://a/1"))
     }
 
     @Test
