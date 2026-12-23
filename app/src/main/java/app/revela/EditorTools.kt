@@ -202,6 +202,16 @@ fun portraitStyleLabel(id: String): Int = when (id) {
     else -> R.string.portrait_natural
 }
 
+/** Etiqueta de cada tono de piel de Retrato (#398). */
+@StringRes
+fun skinToneLabel(id: String): Int = when (id) {
+    app.revela.core.PortraitStyle.SKIN_NONE -> R.string.skin_tone_none
+    app.revela.core.PortraitStyle.SKIN_ROSY -> R.string.skin_tone_rosy
+    app.revela.core.PortraitStyle.SKIN_WARM -> R.string.portrait_warm
+    app.revela.core.PortraitStyle.SKIN_COOL -> R.string.portrait_cool
+    else -> R.string.skin_tone_from_style
+}
+
 /** Etiqueta de cada preajuste de revelado del blanco y negro (#74). */
 @StringRes
 fun bnwStyleLabel(id: String): Int = when (id) {

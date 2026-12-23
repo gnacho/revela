@@ -509,6 +509,10 @@
     <string name="portrait_warm">Cálido</string>
     <string name="portrait_cool">Frío</string>
     <string name="portrait_studio">Estudio</string>
+    <string name="skin_tone">Tono de piel</string>
+    <string name="skin_tone_from_style">Del estilo</string>
+    <string name="skin_tone_none">Ninguno</string>
+    <string name="skin_tone_rosy">Rosado</string>
     <string name="skin_smoothing">Alisado de piel</string>
     <string name="eye_clarity">Claridad de ojos</string>
     <string name="face_spotlight">Foco de cara</string>
