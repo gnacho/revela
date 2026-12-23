@@ -400,7 +400,7 @@ fun HomeScreen(
                             if (entry.note.isNotBlank()) {
                                 Text(
                                     entry.note,
-                                    color = Ui.accent,
+                                    color = Ui.accentText,
                                     fontSize = 12.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -491,7 +491,7 @@ fun HomeScreen(
                         if (entry.note.isNotBlank()) {
                             Text(
                                 entry.note,
-                                color = Ui.accent,
+                                color = Ui.accentText,
                                 fontSize = 10.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
