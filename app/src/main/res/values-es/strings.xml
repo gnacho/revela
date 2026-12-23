@@ -435,11 +435,11 @@
     <string name="frame_double">Doble</string>
     <string name="frame_rounded">Redondeado</string>
     <string name="frame_corners">Esquinas</string>
-    <string name="frame_film">Pelicula</string>
-    <string name="frame_polaroid">Instantanea</string>
+    <string name="frame_film">Película</string>
+    <string name="frame_polaroid">Instantánea</string>
     <string name="frame_hairline">Filete</string>
     <string name="smart_fill">Relleno inteligente</string>
-    <string name="smart_fill_hint">El relleno inteligente copia trozos de la propia foto, asi la textura sigue en vez de estirarse.</string>
+    <string name="smart_fill_hint">El relleno inteligente copia trozos de la propia foto, así la textura sigue en vez de estirarse.</string>
     <string name="drama_1">Drama 1</string>
     <string name="drama_2">Drama 2</string>
     <string name="drama_bright_1">Claro 1</string>
