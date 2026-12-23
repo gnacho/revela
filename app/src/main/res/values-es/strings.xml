@@ -142,9 +142,6 @@
     <string name="head_pose_adjust">Arrastra la foto para girar la cabeza, o los puntos azules para moverlos</string>
     <string name="horizontal_rotation_degrees">Giro horizontal: %1$s</string>
     <string name="vertical_rotation_degrees">Giro vertical: %1$s</string>
-    <string name="pupil_size">Tamaño de pupila %1$d</string>
-    <string name="smile_amount">Sonrisa %1$d</string>
-    <string name="focal_length">Distancia focal %1$d</string>
     <string name="reset_points">Reiniciar puntos</string>
 
     <!-- Rotate -->

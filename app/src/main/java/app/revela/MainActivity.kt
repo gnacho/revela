@@ -4166,46 +4166,27 @@ fun EditorScreen(
                                         )
                                         // Los otros tres mandos de la herramienta (#264).
                                         // Van de -1 a 1 en el modelo y se ensenan de -100 a
-                                        // 100, como el resto de la aplicacion.
-                                        Text(
-                                            stringResource(R.string.pupil_size, (hpPupil * 100).toInt()),
-                                            color = Ui.text, fontSize = 12.sp
-                                        )
-                                        Slider(
-                                            value = hpPupil,
-                                            onValueChange = { hpPupil = it; pushHeadPose() },
-                                            valueRange = -1f..1f,
-                                            modifier = Modifier.sliderSemantics(
-                                                stringResource(R.string.param_pupil_size),
-                                                (hpPupil * 100).toInt().toString()
-                                            )
-                                        )
-                                        Text(
-                                            stringResource(R.string.smile_amount, (hpSmile * 100).toInt()),
-                                            color = Ui.text, fontSize = 12.sp
-                                        )
-                                        Slider(
-                                            value = hpSmile,
-                                            onValueChange = { hpSmile = it; pushHeadPose() },
-                                            valueRange = -1f..1f,
-                                            modifier = Modifier.sliderSemantics(
-                                                stringResource(R.string.param_smile),
-                                                (hpSmile * 100).toInt().toString()
-                                            )
-                                        )
-                                        Text(
-                                            stringResource(R.string.focal_length, (hpFocal * 100).toInt()),
-                                            color = Ui.text, fontSize = 12.sp
-                                        )
-                                        Slider(
-                                            value = hpFocal,
-                                            onValueChange = { hpFocal = it; pushHeadPose() },
-                                            valueRange = -1f..1f,
-                                            modifier = Modifier.sliderSemantics(
-                                                stringResource(R.string.param_focal_length),
-                                                (hpFocal * 100).toInt().toString()
-                                            )
-                                        )
+                                        // 100. Lo escribe `ParamSlider` y no una cadena de
+                                        // aqui (#349): escrito a mano el numero salia sin
+                                        // signo ("Tamano de pupila 35"), y el signo es la
+                                        // mitad del dato, porque dice si la pupila crece o
+                                        // mengua. Son los mismos deslizadores que Blanco y
+                                        // negro, asi que el mismo componente.
+                                        ParamSlider(
+                                            stringResource(R.string.param_pupil_size),
+                                            hpPupil,
+                                            range = -1f..1f
+                                        ) { hpPupil = it; pushHeadPose() }
+                                        ParamSlider(
+                                            stringResource(R.string.param_smile),
+                                            hpSmile,
+                                            range = -1f..1f
+                                        ) { hpSmile = it; pushHeadPose() }
+                                        ParamSlider(
+                                            stringResource(R.string.param_focal_length),
+                                            hpFocal,
+                                            range = -1f..1f
+                                        ) { hpFocal = it; pushHeadPose() }
                                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             OutlinedButton(onClick = {
                                                 hpLeft = null; hpRight = null; hpMouth = null
