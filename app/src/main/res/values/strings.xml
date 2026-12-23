@@ -31,7 +31,6 @@
     <string name="delete">Delete</string>
     <string name="close">Close</string>
     <string name="remove">Remove</string>
-    <string name="add">Add</string>
     <string name="ok">OK</string>
 
     <!-- Tool labels (tools grid / favorites bar) -->
