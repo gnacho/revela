@@ -14,6 +14,7 @@
     <string name="undo">Undo</string>
     <string name="redo">Redo</string>
     <string name="compare_original">Compare with original</string>
+    <string name="compare_before_tool">Compare with before this tool</string>
     <string name="menu">Menu</string>
     <string name="close_tool">Close tool</string>
     <string name="done">Done</string>

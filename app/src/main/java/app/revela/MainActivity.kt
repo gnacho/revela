@@ -150,6 +150,7 @@ import app.revela.core.Tool
 import app.revela.core.PortraitMath
 import app.revela.render.BaseImage
 import app.revela.core.EffectiveAdjustments
+import app.revela.core.ToolCompare
 import app.revela.core.ParamSwipe
 import app.revela.core.ToolParams
 import app.revela.core.HiddenLayers
@@ -572,6 +573,11 @@ fun EditorScreen(
     val geometryState = remember { mutableStateOf(GeometryModel()) }
     val geometry by geometryState
     var activeTool by remember { mutableStateOf<EditorTool?>(null) }
+    // Pila y mascaras tal como estaban al abrir la herramienta, y si se esta pulsando el
+    // ojo de la barra de herramienta para verlas (#370). Ver ToolCompare.
+    var toolOpenEdits by remember { mutableStateOf<List<Edit>?>(null) }
+    var toolOpenMasks by remember { mutableStateOf<Map<String, app.revela.core.LayerMask>?>(null) }
+    var comparingTool by remember { mutableStateOf(false) }
     var workingAdj by remember { mutableStateOf<app.revela.core.ColorMath.Adjustments?>(null) }
     var showOriginal by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(Float.NaN) }
@@ -1019,6 +1025,9 @@ fun EditorScreen(
     fun openTool(t: EditorTool) {
         tuneTouched = emptySet()
         workingAdj = null
+        toolOpenEdits = stack.edits
+        toolOpenMasks = stack.masks
+        comparingTool = false
         activeTool = t
         bottomTab = BottomTab.NONE
     }
@@ -1608,11 +1617,15 @@ fun EditorScreen(
     // `detectedFace` esta entre las claves porque la busqueda tarda y termina DESPUES del
     // primer render: sin ella, un look con capa de Retrato se quedaba pintado con el ovalo
     // de apano hasta que el usuario tocase cualquier otra cosa (#172).
-    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImage, maskTarget, maskInverted, maskStrokes, windowKey, detectedFace) {
+    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImage, maskTarget, maskInverted, maskStrokes, windowKey, detectedFace, comparingTool) {
         val b = base ?: return@LaunchedEffect
         renderJob?.cancel()
-        val snapshotEdits = effectiveEdits()
-        val snapshotMasks = effectiveMasks()
+        // Con el ojo de la herramienta pulsado, la pila de antes de abrirla (#370). Exige
+        // herramienta abierta: el flag podria quedarse en true si la barra desaparece con
+        // el dedo encima, y fuera de una herramienta el ojo es el otro, el del original.
+        val comparandoHerramienta = comparingTool && ToolCompare.offered(activeTool?.id)
+        val snapshotEdits = ToolCompare.edits(effectiveEdits(), toolOpenEdits, comparandoHerramienta, hiddenLayers)
+        val snapshotMasks = ToolCompare.masks(effectiveMasks(), toolOpenMasks, comparandoHerramienta)
         val quarter = renderTurns
         val snapshotGeometry = geometry.copy(quarterTurns = quarter)
         renderJob = scope.launch(Dispatchers.Default) {
@@ -5588,6 +5601,18 @@ fun EditorScreen(
                 IconButton(onClick = { showTip = activeTip }) {
                     Icon(Icons.Outlined.HelpOutline, stringResource(R.string.tool_tip), tint = Ui.icon)
                 }
+            }
+            // Mismo patron que el ojo del editor (#145): el press sale de la fuente de
+            // interaccion del boton. Aqui compara con la foto de ANTES de abrir la
+            // herramienta, que es la pregunta que uno se hace con el deslizador en la mano.
+            if (ToolCompare.offered(activeTool?.id)) {
+                val toolCompareInteraction = remember { MutableInteractionSource() }
+                val pressingTool by toolCompareInteraction.collectIsPressedAsState()
+                LaunchedEffect(pressingTool) { comparingTool = pressingTool }
+                IconButton(
+                    onClick = {},
+                    interactionSource = toolCompareInteraction
+                ) { Icon(Icons.Outlined.Visibility, stringResource(R.string.compare_before_tool), tint = Ui.icon) }
             }
             IconButton(onClick = { closeTool() }) { Icon(Icons.Outlined.Close, stringResource(R.string.close_tool), tint = Ui.icon) }
             IconButton(onClick = {

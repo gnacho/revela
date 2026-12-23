@@ -14,6 +14,7 @@
     <string name="undo">Deshacer</string>
     <string name="redo">Rehacer</string>
     <string name="compare_original">Comparar con el original</string>
+    <string name="compare_before_tool">Comparar con antes de la herramienta</string>
     <string name="menu">Menú</string>
     <string name="close_tool">Cerrar herramienta</string>
     <string name="done">Listo</string>
