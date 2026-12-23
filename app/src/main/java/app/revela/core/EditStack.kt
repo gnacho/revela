@@ -248,6 +248,7 @@ sealed interface Edit {
         val brightness: Float = 0f,  // -1..1, en paradas
         val contrast: Float = 0f,    // -1..1, encima del del estilo
         val texture: Float = 0f,     // 0..1
+        val saturation: Float = 0f,  // -1..1, encima de la del estilo (#378)
         val blur: Float = 0f,        // 0..1
         val seed: Int = 1,
         val style: String = GrungeStyle.DEFAULT
@@ -268,6 +269,7 @@ sealed interface Edit {
         val strength: Float = 0f,     // 0..1
         val brightness: Float = 0f,   // -1..1, en paradas
         val saturation: Float = 0f,   // -1..1, encima de la del estilo
+        val contrast: Float = 0f,     // -1..1, encima del del estilo (#378)
         val scratches: Float = 0f,    // 0..1
         val leaks: Float = 0f,        // 0..1
         val seed: Int = 1,

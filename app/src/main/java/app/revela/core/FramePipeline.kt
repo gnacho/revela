@@ -193,11 +193,11 @@ object FramePipeline {
                 )
                 is Edit.Grunge -> FrameMath.applyGrunge(
                     pixels, w, h, e.strength, e.brightness, e.contrast,
-                    e.texture, e.blur, e.seed, e.style
+                    e.texture, e.blur, e.seed, e.style, saturation = e.saturation
                 )
                 is Edit.Retrolux -> FrameMath.applyRetrolux(
                     pixels, w, h, e.strength, e.brightness, e.saturation,
-                    e.scratches, e.leaks, e.seed, e.style, window
+                    e.scratches, e.leaks, e.seed, e.style, window, contrast = e.contrast
                 )
                 is Edit.GrainyFilm ->
                     FrameMath.applyGrainyFilm(pixels, w, h, e.strength, e.grain, e.style)
