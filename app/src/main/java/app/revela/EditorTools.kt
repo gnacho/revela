@@ -50,6 +50,29 @@ fun toolLabelRes(toolId: String): Int = when (toolId.substringBefore(':')) {
 }
 
 /**
+ * Nombre del parametro que distingue una capa de sus hermanas de la misma herramienta, o 0
+ * si la herramienta solo deja una capa.
+ *
+ * Ajustar imagen y Pincel escriben una capa POR PARAMETRO (`ambiance`, `brush:saturation`),
+ * y [toolLabelRes] les da a todas el nombre de la herramienta. Con dos parametros tocados
+ * la hoja enseñaba dos filas "Ajustar imagen" iguales, cada una con su papelera, su ojo y
+ * su mascara actuando sobre un parametro distinto, y nada decia cual era cual (#368).
+ *
+ * `whiteBalance` se queda fuera a proposito: Temperatura y Matiz escriben la MISMA capa, que
+ * ya se llama "Balance de blancos", y ponerle uno de los dos nombres seria mentir sobre el otro.
+ */
+@StringRes
+fun layerParamLabelRes(toolId: String): Int {
+    val base = toolId.substringBefore(':')
+    if (base == Tool.BRUSH) {
+        val param = toolId.substringAfter(':', "")
+        return app.revela.core.BrushMath.PARAMS.firstOrNull { it.first == param }?.second ?: 0
+    }
+    if (base == Tool.WHITE_BALANCE) return 0
+    return TuneParam.entries.firstOrNull { it.toolId == base }?.labelRes ?: 0
+}
+
+/**
  * Herramienta que reabre una capa ("brush:temperature" -> BRUSH), o null si esa capa no se
  * reabre con una herramienta.
  *
