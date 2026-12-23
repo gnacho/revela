@@ -105,7 +105,7 @@ Requirements: Android 10 (API 29) or newer.
 
 From then on the app tells you when a newer release is out and can install it for you (see [Privacy and updates](#privacy-and-updates)).
 
-**If you already have 0.1.11 or older, the next release needs a hand.** Its application ID changed, because the old one reversed to a domain somebody else owns, so Android sees it as a different app: it installs beside the one you have and you end up with two identical icons. Install the new one, check it opens, then uninstall the old revela. Your photos are untouched, since the app never writes to them, but edit sessions and saved looks live in the old app's private storage and do not come across. So before you uninstall the old one, open its Settings and export a backup: the new app can import it and your work comes across.
+**If you already have 0.1.11 or older, 0.2.0 needs a hand.** Its application ID changed, because the old one reversed to a domain somebody else owns, so Android sees it as a different app: it installs beside the one you have and you end up with two identical icons. Install the new one, check it opens, then uninstall the old revela. Your photos are untouched, since the app never writes to them, but edit sessions and saved looks live in the old app's private storage and do not come across. So before you uninstall the old one, open its Settings and export a backup: the new app can import it and your work comes across.
 
 <details>
 <summary><strong>Build it yourself</strong></summary>
