@@ -207,7 +207,7 @@
     <string name="no_image">Sin imagen</string>
     <string name="opacity_percent">Opacidad: %1$d%%</string>
     <string name="scale_rotation_combo">Escala capa: %1$d%% | Rotación: %2$d grados</string>
-    <string name="double_expo_hint">Arrastra la foto para mover la 2ª capa</string>
+    <string name="double_expo_hint">Arrastra para mover la 2ª capa, pellizca para agrandarla y gira para inclinarla</string>
 
     <!-- Text tool -->
     <string name="size_percent">Tamaño: %1$d%%</string>
@@ -428,7 +428,7 @@
     <string name="text_rotation_deg">Giro: %1$d\u00b0</string>
     <string name="text_outline_percent">Contorno: %1$d%%</string>
     <string name="text_invert">Recortar</string>
-    <string name="text_drag_hint">Arrastra sobre la foto para llevar el texto donde quepa, y pellizca para cambiarle el tamaño.</string>
+    <string name="text_drag_hint">Arrastra sobre la foto para llevar el texto donde quepa, pellizca para cambiarle el tamaño y gira con dos dedos para inclinarlo.</string>
     <string name="text_placed_hint">El texto está donde lo dejaste. Toca una posición de arriba para devolverlo.</string>
     <string name="text_invert_hint">Recortar ensena la foto por dentro de las letras en vez de pintarlas.</string>
     <string name="frame_solid">Recto</string>

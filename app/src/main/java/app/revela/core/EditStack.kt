@@ -396,6 +396,18 @@ sealed interface Edit {
     ) : Edit {
         override val toolId: String get() = Tool.DOUBLE_EXPO
 
+        /**
+         * Sin segunda foto no hay nada que mezclar, asi que la capa no pinta un solo pixel
+         * (#319). Tocar la foto con el panel diciendo "Sin imagen" creaba la capa igual, y
+         * confirmar la dejaba en la pila: un paso de deshacer y una capa que el editor
+         * seguia ofreciendo enmascarar y ocultar, encima de una foto sin tocar.
+         *
+         * Con la segunda foto puesta compromete siempre, aunque la opacidad siga en la
+         * mitad de fabrica, porque entonces la herramienta SI esta ensenando su efecto y
+         * confirmarla es una decision.
+         */
+        override val hasVisibleEffect: Boolean get() = uri != null
+
         companion object {
             /**
              * Que segunda foto le toca a una pila: la de su PRIMERA capa de doble exposicion.

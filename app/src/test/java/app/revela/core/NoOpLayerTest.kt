@@ -119,4 +119,40 @@ class NoOpLayerTest {
         s.apply(Edit.Perspective(corners = PerspectiveCorners(tlX = 0.3f)))
         assertEquals(1, s.edits.size)
     }
+
+    @Test
+    fun `una doble exposicion sin segunda foto no entra en la pila`() {
+        // #319: con el panel diciendo "Sin imagen", tocar la foto creaba la capa igual y
+        // confirmarla la dejaba en la pila. Sin uri no hay nada que mezclar.
+        val s = EditStack()
+        assertFalse(s.apply(Edit.DoubleExpo()))
+        assertEquals(emptyList(), s.edits)
+        assertFalse(s.canUndo)
+    }
+
+    @Test
+    fun `una doble exposicion sin foto no entra ni movida ni agrandada`() {
+        // El gesto escribe desplazamiento, escala y giro; ninguno de los tres pinta nada
+        // mientras no haya una segunda foto.
+        val s = EditStack()
+        assertFalse(
+            s.apply(Edit.DoubleExpo(offsetX = 0.3f, scale = 2f, rotationDeg = 30f))
+        )
+        assertEquals(emptyList(), s.edits)
+    }
+
+    @Test
+    fun `con segunda foto SI entra, aunque todo lo demas sea de fabrica`() {
+        val s = EditStack()
+        assertTrue(s.apply(Edit.DoubleExpo(uri = "content://x/1")))
+        assertEquals(1, s.edits.size)
+    }
+
+    @Test
+    fun `quitar la segunda foto QUITA la capa que ya habia`() {
+        val s = EditStack()
+        assertTrue(s.apply(Edit.DoubleExpo(uri = "content://x/1", opacity = 0.8f)))
+        assertTrue(s.apply(Edit.DoubleExpo(opacity = 0.8f)))
+        assertEquals(emptyList(), s.edits, "la capa vacia tiene que irse, no quedarse")
+    }
 }
