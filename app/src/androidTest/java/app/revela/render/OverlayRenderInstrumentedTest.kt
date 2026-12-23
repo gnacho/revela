@@ -60,6 +60,28 @@ class OverlayRenderInstrumentedTest {
     }
 
     @Test
+    fun el_marco_de_apertura_pinta_algo() {
+        // El gemelo de `ninguna herramienta abre sin hacer nada` (OpeningLookTest) para las
+        // que pinta el Canvas y no FramePipeline, que en la JVM saldrian siempre a cero.
+        // #314: Marcos abria diciendo "Grosor: 2 %" encima de una foto sin marco.
+        app.revela.core.OpeningLook.canvasOnly().forEach { inicial ->
+            val bmp = render(inicial)
+            assertTrue(
+                pintados(bmp) > 0,
+                "${inicial.toolId} abre sin pintar nada, asi que el panel miente"
+            )
+            assertEquals(
+                Color.WHITE, bmp.getPixel(0, 0),
+                "${inicial.toolId}: la esquina tiene que llevar el marco de apertura"
+            )
+            assertEquals(
+                Color.BLACK, bmp.getPixel(100, 100),
+                "${inicial.toolId}: el centro de la foto se queda como estaba"
+            )
+        }
+    }
+
+    @Test
     fun el_texto_y_el_marco_conviven() {
         val bmp = render(
             Edit.TextOverlay(content = "AB", sizePct = 0.3f),

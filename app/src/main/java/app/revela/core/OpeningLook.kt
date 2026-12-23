@@ -85,15 +85,37 @@ object OpeningLook {
         transition = LENS_SHARP
     )
 
+    /**
+     * El marco con el que abre Marcos (#314): el blanco recto del 2 %%, que es justo lo que
+     * el panel ya dice al abrirse.
+     *
+     * Aqui no hace falta elegir numeros nuevos, porque los de [Edit.Frame] ya son los del
+     * panel: el deslizador arrancaba en "Grosor: 2 %%" y el estilo en el borde recto encima
+     * de una foto SIN marco, y el boton `Aplicar` pintaba ese mismo marco. O sea que el
+     * valor estaba bien y lo unico que faltaba era ensenarlo.
+     */
+    fun frame() = Edit.Frame()
+
     /** El efecto de apertura de una herramienta, o null si no tiene (geometria, texto, color). */
-    fun forTool(toolId: String): Edit? = all().firstOrNull { it.toolId == toolId }
+    fun forTool(toolId: String): Edit? =
+        (all() + canvasOnly()).firstOrNull { it.toolId == toolId }
 
     /**
      * Las herramientas que abren con algo puesto, para poder comprobar de una sola pasada
      * que ninguna se queda en cero.
+     *
+     * Solo las que pinta [FramePipeline], que es lo que se puede medir pixel a pixel en la
+     * JVM. Las que pinta el Canvas de Android van en [canvasOnly].
      */
     fun all(): List<Edit> = listOf(
         portrait(), noir(), hdr(), glow(), grain(), grainyFilm(),
         drama(), vintage(), retrolux(), grunge(), vignette(), lensBlur()
     )
+
+    /**
+     * Lo mismo que [all], pero para las que no pasan por [FramePipeline] sino por el
+     * compositor de Canvas, asi que su "aqui pasa algo" se comprueba en un test
+     * instrumentado y no en uno de JVM.
+     */
+    fun canvasOnly(): List<Edit> = listOf(frame())
 }

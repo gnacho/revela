@@ -856,6 +856,10 @@ fun EditorScreen(
             EditorTool.RETROLUX -> abrirCon(app.revela.core.OpeningLook.retrolux())
             EditorTool.GRUNGE -> abrirCon(app.revela.core.OpeningLook.grunge())
             EditorTool.LENS_BLUR -> abrirCon(app.revela.core.OpeningLook.lensBlur())
+            // Marcos abria con el panel diciendo "Grosor: 2 %" encima de una foto sin marco
+            // (#314): el marco solo aparecia al tocar algo, y `Aplicar` sin tocar nada
+            // pintaba el blanco del 2 % que nunca se habia visto. Mismo caso que #156.
+            EditorTool.FRAME -> abrirCon(app.revela.core.OpeningLook.frame())
 
             // La vineta lleva su propio estado de trabajo, que es el que mira la vista previa.
             EditorTool.VIGNETTE -> {
