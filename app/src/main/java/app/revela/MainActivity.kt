@@ -715,6 +715,10 @@ fun EditorScreen(
 
     // Sanar
     var brushSize by remember { mutableFloatStateOf(0.05f) }
+    // Radio del trazo pendiente, congelado en su primer punto: el deslizador es el tamano en
+    // pantalla y ampliar lo hace mas fino, como en Snapseed (#386). Si se calculase al
+    // aplicar, una ampliacion entre medias cambiaria lo que ya se ha pintado.
+    var pendingRadius by remember { mutableFloatStateOf(0.05f) }
     val strokeX = remember { mutableStateListOf<Float>() }
     val strokeY = remember { mutableStateListOf<Float>() }
 
@@ -1215,7 +1219,7 @@ fun EditorScreen(
         val target = maskTarget ?: return stack.masks
         if (activeTool != EditorTool.MASK) return stack.masks
         val pending = if (strokeX.isEmpty()) maskStrokes
-        else maskStrokes + app.revela.core.HealStroke(brushSize, strokeX.toList(), strokeY.toList())
+        else maskStrokes + app.revela.core.HealStroke(pendingRadius, strokeX.toList(), strokeY.toList())
         return stack.masks + (target to app.revela.core.LayerMask(pending, maskInverted))
     }
 
@@ -2580,6 +2584,9 @@ fun EditorScreen(
                                     .pointerInput(Unit) {
                                         detectDragGestures(
                                             onDragStart = { pos ->
+                                                if (strokeX.isEmpty()) {
+                                                    pendingRadius = app.revela.core.ZoomNavigator.strokeRadius(brushSize, viewScale)
+                                                }
                                                 val c = app.revela.core.FrameTouch.toCanvas(
                                                     pos.x / photoBoxW, pos.y / photoBoxH, g
                                                 )
@@ -2600,7 +2607,7 @@ fun EditorScreen(
                                     }
                             )
                             Canvas(modifier = Modifier.matchParentSize()) {
-                                val r = brushSize * size.minDimension
+                                val r = pendingRadius * size.minDimension
                                 // El trazo se guarda en fracciones del LIENZO y esta caja es el
                                 // encuadre: hay que traerlo de vuelta para pintarlo bajo el dedo
                                 // (#292).
@@ -2750,6 +2757,9 @@ fun EditorScreen(
                                     .pointerInput(Unit) {
                                         detectDragGestures(
                                             onDragStart = { pos ->
+                                                if (strokeX.isEmpty()) {
+                                                    pendingRadius = app.revela.core.ZoomNavigator.strokeRadius(brushSize, viewScale)
+                                                }
                                                 val c = app.revela.core.FrameTouch.toCanvas(
                                                     pos.x / photoBoxW, pos.y / photoBoxH, g
                                                 )
@@ -2819,7 +2829,7 @@ fun EditorScreen(
                                         )
                                     )
                                 }
-                                val r = brushSize * size.minDimension
+                                val r = pendingRadius * size.minDimension
                                 for (i in strokeX.indices) {
                                     val f = app.revela.core.FrameTouch.toFrame(strokeX[i], strokeY[i], g)
                                     drawCircle(
@@ -2838,6 +2848,9 @@ fun EditorScreen(
                                     .pointerInput(Unit) {
                                         detectDragGestures(
                                             onDragStart = { pos ->
+                                                if (strokeX.isEmpty()) {
+                                                    pendingRadius = app.revela.core.ZoomNavigator.strokeRadius(brushSize, viewScale)
+                                                }
                                                 val c = app.revela.core.FrameTouch.toCanvas(
                                                     pos.x / photoBoxW, pos.y / photoBoxH, g
                                                 )
@@ -2859,7 +2872,7 @@ fun EditorScreen(
                                             onDragEnd = {
                                                 if (strokeX.isNotEmpty()) {
                                                     maskStrokes = maskStrokes + app.revela.core.HealStroke(
-                                                        radiusNorm = brushSize,
+                                                        radiusNorm = pendingRadius,
                                                         xs = strokeX.toList(),
                                                         ys = strokeY.toList()
                                                     )
@@ -2871,7 +2884,7 @@ fun EditorScreen(
                                     }
                             )
                             Canvas(modifier = Modifier.matchParentSize()) {
-                                val r = brushSize * size.minDimension
+                                val r = pendingRadius * size.minDimension
                                 // Verde para no confundirlo con el azul del pincel: aqui no se
                                 // esta aplicando un efecto, se esta delimitando una capa.
                                 val tint = Color(0xFF4CAF50).copy(alpha = 0.35f)
@@ -3767,7 +3780,7 @@ fun EditorScreen(
                                                     if (strokeX.isNotEmpty()) {
                                                         stack.applyHealStroke(
                                                             app.revela.core.HealStroke(
-                                                                radiusNorm = brushSize,
+                                                                radiusNorm = pendingRadius,
                                                                 xs = strokeX.toList(),
                                                                 ys = strokeY.toList()
                                                             )
@@ -4073,7 +4086,7 @@ fun EditorScreen(
                                                             previous = previa,
                                                             param = brushParam,
                                                             stroke = app.revela.core.HealStroke(
-                                                                radiusNorm = brushSize,
+                                                                radiusNorm = pendingRadius,
                                                                 xs = strokeX.toList(),
                                                                 ys = strokeY.toList()
                                                             ),
@@ -5679,7 +5692,7 @@ fun EditorScreen(
                     EditorTool.MASK -> {
                         maskTarget?.let { id ->
                             val strokes = if (strokeX.isEmpty()) maskStrokes
-                            else maskStrokes + app.revela.core.HealStroke(brushSize, strokeX.toList(), strokeY.toList())
+                            else maskStrokes + app.revela.core.HealStroke(pendingRadius, strokeX.toList(), strokeY.toList())
                             stack.setMask(id, app.revela.core.LayerMask(strokes, maskInverted))
                             stackVersion++
                             persistSession()

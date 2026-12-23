@@ -63,6 +63,18 @@ object ZoomNavigator {
         else -> !ViewportMath.showsWholeCanvas(toolId)
     }
 
+    /**
+     * Radio guardado de una pincelada, en fraccion del lado menor, para un pincel de
+     * [brushSize] visto a [scale] aumentos (#386).
+     *
+     * En Snapseed el pincel tiene un tamano fijo en PANTALLA: "Change the size of the brush
+     * by zooming in and out of the image". Asi que al ampliar pinta mas fino. A 1x el radio
+     * es el de siempre, y lo ya pintado guarda su propio radio, asi que nada cambia de lo
+     * anterior.
+     */
+    fun strokeRadius(brushSize: Float, scale: Float): Float =
+        brushSize / scale.coerceIn(MIN_SCALE, MAX_SCALE)
+
     /** Ampliacion acotada tras un pellizco de factor [zoom]. */
     fun scaled(current: Float, zoom: Float): Float {
         if (zoom <= 0f) return current.coerceIn(MIN_SCALE, MAX_SCALE)
