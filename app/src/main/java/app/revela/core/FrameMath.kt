@@ -567,14 +567,15 @@ object FrameMath {
         leaks: Float,
         seed: Int,
         style: String,
-        window: FrameWindow? = null
+        window: FrameWindow? = null,
+        contrast: Float = 0f
     ) {
-        if (strength <= 0f && brightness == 0f && saturation == 0f) return
+        if (strength <= 0f && brightness == 0f && saturation == 0f && contrast == 0f) return
         val sp = RetroluxStyle.spec(style)
         val t = strength.coerceIn(0f, 1f)
         val adj = ColorMath.Adjustments(
             exposureStops = brightness,
-            contrast = (RetroluxStyle.BASE_CONTRAST * sp.contrast * t).coerceIn(-1f, 1f),
+            contrast = (RetroluxStyle.BASE_CONTRAST * sp.contrast * t + contrast).coerceIn(-1f, 1f),
             temperature = (RetroluxStyle.BASE_TEMPERATURE * sp.temperature * t).coerceIn(-1f, 1f),
             saturation = (sp.saturation * t + saturation).coerceIn(-1f, 1f)
         )
@@ -607,15 +608,16 @@ object FrameMath {
         texture: Float,
         blur: Float,
         seed: Int,
-        style: String
+        style: String,
+        saturation: Float = 0f
     ) {
-        if (strength <= 0f && brightness == 0f && contrast == 0f && blur <= 0f) return
+        if (strength <= 0f && brightness == 0f && contrast == 0f && saturation == 0f && blur <= 0f) return
         val sp = GrungeStyle.spec(style)
         val t = strength.coerceIn(0f, 1f)
         val adj = ColorMath.Adjustments(
             exposureStops = brightness,
             contrast = (GrungeStyle.BASE_CONTRAST * sp.contrast * t + contrast).coerceIn(-1f, 1f),
-            saturation = (GrungeStyle.BASE_SATURATION * sp.saturation * t).coerceIn(-1f, 1f)
+            saturation = (GrungeStyle.BASE_SATURATION * sp.saturation * t + saturation).coerceIn(-1f, 1f)
         )
         ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
         applyToneCast(pixels, sp.shadows, sp.mids, sp.highs, sp.fade, t)

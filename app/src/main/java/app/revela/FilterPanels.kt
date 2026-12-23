@@ -240,6 +240,9 @@ fun GrungePanel(
         ParamSlider(stringResource(R.string.texture_strength), cur.texture) {
             onEdit(cur.copy(texture = it))
         }
+        ParamSlider(stringResource(R.string.saturation), cur.saturation, range = -1f..1f) {
+            onEdit(cur.copy(saturation = it))
+        }
         ParamSlider(stringResource(R.string.blur_amount), cur.blur) {
             onEdit(cur.copy(blur = it))
         }
@@ -273,6 +276,9 @@ fun RetroluxPanel(
         }
         ParamSlider(stringResource(R.string.saturation), cur.saturation, range = -1f..1f) {
             onEdit(cur.copy(saturation = it))
+        }
+        ParamSlider(stringResource(R.string.contrast), cur.contrast, range = -1f..1f) {
+            onEdit(cur.copy(contrast = it))
         }
         ParamSlider(stringResource(R.string.scratches), cur.scratches) {
             onEdit(cur.copy(scratches = it))

@@ -31,12 +31,12 @@ class ToolParamsTest {
         Edit.Drama(strength = 0.4f, saturation = 0.2f),
         Edit.Vintage(strength = 0.4f, brightness = 0.2f, saturation = 0.3f, vignette = 0.5f),
         Edit.Retrolux(
-            strength = 0.4f, brightness = 0.2f, saturation = 0.3f,
+            strength = 0.4f, brightness = 0.2f, saturation = 0.3f, contrast = 0.35f,
             scratches = 0.5f, leaks = 0.6f
         ),
         Edit.Grunge(
             strength = 0.4f, brightness = 0.2f, contrast = 0.3f,
-            texture = 0.5f, blur = 0.6f
+            texture = 0.5f, saturation = 0.45f, blur = 0.6f
         ),
         Edit.Bnw(brightness = 0.2f, contrast = 0.3f, grain = 0.5f),
         Edit.Details(structure = 0.2f, sharpening = 0.3f),
@@ -128,7 +128,7 @@ class ToolParamsTest {
         assertEquals(
             listOf(
                 ToolParams.INTENSITY, ToolParams.BRIGHTNESS, ToolParams.CONTRAST,
-                ToolParams.TEXTURE, ToolParams.BLUR
+                ToolParams.TEXTURE, ToolParams.SATURATION, ToolParams.BLUR
             ),
             ToolParams.of(Edit.Grunge()).map { it.id }
         )

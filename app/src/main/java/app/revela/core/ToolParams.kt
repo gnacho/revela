@@ -134,6 +134,7 @@ object ToolParams {
             Bound(INTENSITY, 0f, 1f, edit.strength) { edit.copy(strength = it) },
             Bound(BRIGHTNESS, -1f, 1f, edit.brightness) { edit.copy(brightness = it) },
             Bound(SATURATION, -1f, 1f, edit.saturation) { edit.copy(saturation = it) },
+            Bound(CONTRAST, -1f, 1f, edit.contrast) { edit.copy(contrast = it) },
             Bound(SCRATCHES, 0f, 1f, edit.scratches) { edit.copy(scratches = it) },
             Bound(LEAKS, 0f, 1f, edit.leaks) { edit.copy(leaks = it) }
         )
@@ -143,6 +144,7 @@ object ToolParams {
             Bound(BRIGHTNESS, -1f, 1f, edit.brightness) { edit.copy(brightness = it) },
             Bound(CONTRAST, -1f, 1f, edit.contrast) { edit.copy(contrast = it) },
             Bound(TEXTURE, 0f, 1f, edit.texture) { edit.copy(texture = it) },
+            Bound(SATURATION, -1f, 1f, edit.saturation) { edit.copy(saturation = it) },
             Bound(BLUR, 0f, 1f, edit.blur) { edit.copy(blur = it) }
         )
 
