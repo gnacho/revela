@@ -1,0 +1,1 @@
+Relinking a session to a photo that already has one of its own no longer deletes the session you were relinking: both stay, and you can pick another photo. Retrolux gains Contrast and Grunge gains Saturation, as in Snapseed. Retrolux scratches and light leaks now work at any style strength. Black & White adds the Darken sky style.
