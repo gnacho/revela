@@ -24,13 +24,36 @@ object Ui {
         private set
     var text = Color(0xFF424242)
         private set
-    var textDim = Color(0xFF8A8A8A)
+    /**
+     * El gris de las etiquetas y las fechas. En el tema claro era 8A8A8A, que son 2,69:1
+     * sobre [bg] y 3,45:1 sobre [card] MEDIDOS a pixeles, y esto colorea 41 `Text` de 10
+     * a 16 sp: texto pequeno, asi que el umbral es el 4,5:1 de WCAG 1.4.3 (#355).
+     *
+     * 656565 es el gris MAS CLARO que pasa sobre los cuatro fondos del tema claro (4,54:1
+     * en el peor, que es [bg]). Mas claro no llega; mas oscuro se acerca a [text] sin
+     * necesidad, y la jerarquia entre los dos es la que hace legible un panel.
+     */
+    var textDim = Color(0xFF656565)
         private set
     var icon = Color(0xFF616161)
         private set
     var line = Color(0xFFBDBDBD)
         private set
+
+    /** Azul de los seleccionados y de los iconos activos. Su umbral es el 3:1 de 1.4.11. */
     val accent = Color(0xFF1E88E5)
+
+    /**
+     * El mismo azul NO vale para texto: 3,68:1 en el tema claro y 3,59:1 en el oscuro, los
+     * dos por debajo de 4,5:1, porque se le pedia al mismo tono aguantar sobre casi blanco
+     * y sobre casi negro (#355).
+     *
+     * Son los dos unicos sitios donde el acento colorea un `Text` (la nota de la sesion, en
+     * la rejilla y en la lista). [accent] se queda como esta: tambien es el relleno de los
+     * seleccionados y de la estrella encendida, donde 1E88E5 si pasa su 3:1.
+     */
+    var accentText = Color(0xFF12529E)
+        private set
 
     /**
      * Opacidad de los graficos dibujados con [text] sobre [panel] (histograma).
@@ -52,15 +75,19 @@ object Ui {
             textDim = Color(0xFF9E9E9E)
             icon = Color(0xFFBDBDBD)
             line = Color(0xFF4A4A4A)
+            // Sobre los fondos oscuros el acento tiene que ACLARARSE, no oscurecerse: 42A5F5
+            // da 4,99:1 en el peor de los cuatro ([card]), donde 1E88E5 daba 3,59:1.
+            accentText = Color(0xFF42A5F5)
         } else {
             bg = Color(0xFFE3E3E3)
             panel = Color(0xFFF4F4F4)
             sheet = Color(0xFFFAFAFA)
             card = Color.White
             text = Color(0xFF424242)
-            textDim = Color(0xFF8A8A8A)
+            textDim = Color(0xFF656565)
             icon = Color(0xFF616161)
             line = Color(0xFFBDBDBD)
+            accentText = Color(0xFF12529E)
         }
     }
 }

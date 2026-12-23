@@ -77,6 +77,74 @@ class UiContrastTest {
         )
     }
 
+    /** Los cuatro fondos sobre los que se escribe. Un token de texto tiene que valer en todos. */
+    private fun fondos() = mapOf("bg" to Ui.bg, "panel" to Ui.panel, "sheet" to Ui.sheet, "card" to Ui.card)
+
+    /**
+     * [Ui.textDim] colorea 41 `Text` de 10 a 16 sp. Nada de eso llega a los 18 pt que WCAG
+     * llama texto grande, asi que el umbral es 4,5:1 y no el 3:1 de los graficos de arriba.
+     *
+     * Con el 8A8A8A de antes esto daba 2,69:1 sobre [Ui.bg] y 3,45:1 sobre [Ui.card], MEDIDOS
+     * a pixeles en el emulador sobre las etiquetas de la rejilla y las fechas de la
+     * biblioteca (#355). El tema oscuro ya pasaba; el claro no pasaba en ningun fondo.
+     */
+    @Test
+    fun `el texto atenuado se lee sobre los cuatro fondos`() = porTema { tema ->
+        fondos().forEach { (nombre, fondo) ->
+            val ratio = contrast(Ui.textDim, fondo)
+            assertTrue(ratio >= 4.5, "textDim sobre %s en tema %s: %.2f:1".format(nombre, tema, ratio))
+        }
+    }
+
+    /** Y el texto normal, que si pasaba, para que nadie lo aclare sin darse cuenta. */
+    @Test
+    fun `el texto normal se lee sobre los cuatro fondos`() = porTema { tema ->
+        fondos().forEach { (nombre, fondo) ->
+            val ratio = contrast(Ui.text, fondo)
+            assertTrue(ratio >= 4.5, "text sobre %s en tema %s: %.2f:1".format(nombre, tema, ratio))
+        }
+    }
+
+    /**
+     * La nota de la sesion va en azul, y el azul de los seleccionados no sirve para escribir:
+     * 3,68:1 en claro y 3,59:1 en oscuro (#355). Por eso hay un token aparte.
+     */
+    @Test
+    fun `la nota en azul se lee sobre los cuatro fondos`() = porTema { tema ->
+        fondos().forEach { (nombre, fondo) ->
+            val ratio = contrast(Ui.accentText, fondo)
+            assertTrue(ratio >= 4.5, "accentText sobre %s en tema %s: %.2f:1".format(nombre, tema, ratio))
+        }
+    }
+
+    /**
+     * Y el acento se queda donde estaba. Si alguien "simplifica" juntando los dos tokens, o
+     * el azul de escribir se vuelve el de rellenar, este test se cae: [Ui.accent] pinta la
+     * estrella encendida y el borde del estilo elegido, que son graficos con umbral 3:1, y
+     * oscurecerlos hasta 4,5:1 apaga la UI entera sin ninguna razon.
+     */
+    @Test
+    fun `el acento de los seleccionados no es el de escribir`() = porTema { tema ->
+        assertTrue(Ui.accent != Ui.accentText, "en tema $tema el acento y el texto en azul son el mismo color")
+        val ratio = contrast(Ui.accent, Ui.sheet)
+        assertTrue(ratio >= 3.0, "acento sobre sheet en tema $tema: %.2f:1".format(ratio))
+    }
+
+    /**
+     * Subir el contraste de [Ui.textDim] no puede comerse la jerarquia: lo atenuado se tiene
+     * que seguir leyendo como atenuado, o un panel se convierte en un muro de texto igual.
+     */
+    @Test
+    fun `lo atenuado sigue siendo mas flojo que lo normal`() = porTema { tema ->
+        val normal = contrast(Ui.text, Ui.panel)
+        val atenuado = contrast(Ui.textDim, Ui.panel)
+        assertTrue(
+            normal > atenuado,
+            "en tema %s lo atenuado (%.2f:1) no puede leerse mejor que lo normal (%.2f:1)"
+                .format(tema, atenuado, normal)
+        )
+    }
+
     @Test
     fun `cada canal cambia de tinte con el tema`() {
         CurveChannel.entries.forEach { c ->
