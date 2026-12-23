@@ -295,4 +295,24 @@ class ZoomNavigatorTest {
         // Y subida, el navegador sube lo mismo.
         assertEquals(-150f, conPanel.second - (-600f * 0.7f / 2f + 66f + 20f), 1e-4f)
     }
+
+    @Test
+    fun `a 1x el pincel guarda el radio de siempre`() {
+        // #386: lo pintado antes y lo pintado sin ampliar tiene que salir igual.
+        assertEquals(0.05f, ZoomNavigator.strokeRadius(0.05f, 1f), 0f)
+    }
+
+    @Test
+    fun `ampliar hace el pincel mas fino, como en Snapseed`() {
+        // Tamano fijo en pantalla: a 2x cubre la mitad de foto, a 4x la cuarta parte.
+        assertEquals(0.025f, ZoomNavigator.strokeRadius(0.05f, 2f), 1e-6f)
+        assertEquals(0.0125f, ZoomNavigator.strokeRadius(0.05f, 4f), 1e-6f)
+    }
+
+    @Test
+    fun `una escala fuera de rango no dispara el radio`() {
+        // Ni dividir por cero ni un pincel mas gordo que el deslizador.
+        assertEquals(0.05f, ZoomNavigator.strokeRadius(0.05f, 0f), 0f)
+        assertEquals(0.05f / ZoomNavigator.MAX_SCALE, ZoomNavigator.strokeRadius(0.05f, 100f), 1e-7f)
+    }
 }
