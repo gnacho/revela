@@ -188,8 +188,13 @@ object BackupArchive {
         var settings = false
         var favourites = false
         var hidden = false
-        files["revela_settings.json"]?.let { File(dir, "revela_settings.json").writeBytes(it); settings = true }
-        files["revela_favoritos.json"]?.let { File(dir, "revela_favoritos.json").writeBytes(it); favourites = true }
+        // `settings` y `favourites` cuentan lo que la copia APORTA, no lo que se escribe: toda
+        // copia de revela trae estos dos ficheros, asi que marcarlos por su mera presencia dejaba
+        // `Contents.isEmpty` en falso siempre y el aviso de "no hay nada nuevo" sin salir nunca
+        // (#340). Reimportar la misma copia respondia "0 sesiones y 0 estilos", que con la palabra
+        // "recuperado" delante parece un fallo.
+        files["revela_settings.json"]?.let { settings = overwriteIfDifferent(File(dir, "revela_settings.json"), it) }
+        files["revela_favoritos.json"]?.let { favourites = overwriteIfDifferent(File(dir, "revela_favoritos.json"), it) }
         // Las capas ocultas NO son una preferencia: van por sesion, y las sesiones se fusionan
         // sin pisar. Escribir el fichero entero borraria la ocultacion de sesiones que la
         // importacion ha dejado a proposito como estaban.
@@ -197,8 +202,11 @@ object BackupArchive {
             val incoming = HiddenLayers.decode(String(bytes))
             val mine = HiddenLayers.loadAll(dir)
             val merged = incoming + mine
-            if (merged != mine) File(dir, "revela_ocultas.json").writeText(HiddenLayers.encode(merged))
-            hidden = incoming.isNotEmpty()
+            val cambia = merged != mine
+            if (cambia) File(dir, "revela_ocultas.json").writeText(HiddenLayers.encode(merged))
+            // Lo que aporta, no lo que trae: si las capas ocultas de la copia ya estaban todas
+            // aqui, no se ha recuperado nada (#340).
+            hidden = cambia
         }
 
         return ImportResult.Imported(
@@ -206,6 +214,17 @@ object BackupArchive {
             skippedSessions = sessionMerge.skipped,
             skippedLooks = looksSkipped,
         )
+    }
+
+    /**
+     * Deja [bytes] en [file] y dice si eso ha cambiado algo. Cuando el contenido ya es ese, no se
+     * reescribe: el resultado en disco es el mismo y asi la fecha del fichero no miente sobre
+     * cuando se toco por ultima vez.
+     */
+    private fun overwriteIfDifferent(file: File, bytes: ByteArray): Boolean {
+        if (file.isFile && file.readBytes().contentEquals(bytes)) return false
+        file.writeBytes(bytes)
+        return true
     }
 
     private data class SessionMerge(val added: Int, val skipped: Int)

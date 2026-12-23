@@ -363,4 +363,70 @@ class BackupArchiveTest {
             "y la de la copia se suma"
         )
     }
+
+    @Test
+    fun `reimportar la misma copia no recupera nada`() {
+        // Lo que hace cualquiera que dude de si la importacion anterior entro: volver a darle.
+        // La respuesta tiene que ser que no hay nada nuevo, no un recuento de cero (#340).
+        val source = tmpDir()
+        populate(source)
+        val bytes = exportToBytes(source)
+
+        val target = tmpDir()
+        val primera = assertIs<BackupArchive.ImportResult.Imported>(
+            BackupArchive.import(target, ByteArrayInputStream(bytes))
+        )
+        assertFalse(primera.added.isEmpty, "la primera si trae cosas")
+
+        val segunda = assertIs<BackupArchive.ImportResult.Imported>(
+            BackupArchive.import(target, ByteArrayInputStream(bytes))
+        )
+        assertEquals(0, segunda.added.sessions, "ninguna sesion nueva")
+        assertEquals(0, segunda.added.looks, "ningun estilo nuevo")
+        assertFalse(segunda.added.settings, "los ajustes ya eran esos")
+        assertFalse(segunda.added.favourites, "los favoritos ya eran esos")
+        assertTrue(segunda.added.isEmpty, "la copia no aporta nada")
+    }
+
+    @Test
+    fun `una copia con otros ajustes si los recupera`() {
+        // El contrapeso del test de arriba: lo que no se puede es dejar de contar un cambio real
+        // por no reescribir un fichero identico.
+        val source = tmpDir()
+        populate(source)
+        val target = tmpDir()
+        populate(target)
+        File(target, "revela_settings.json").writeText("""{"exportPng":false,"exportQuality":40}""")
+        FavoritesStore.save(target, listOf("glow"))
+
+        val result = assertIs<BackupArchive.ImportResult.Imported>(
+            BackupArchive.import(target, ByteArrayInputStream(exportToBytes(source)))
+        )
+        assertTrue(result.added.settings, "los ajustes eran otros")
+        assertTrue(result.added.favourites, "los favoritos eran otros")
+        assertEquals(
+            File(source, "revela_settings.json").readText(),
+            File(target, "revela_settings.json").readText(),
+            "y se han escrito los de la copia",
+        )
+    }
+
+    @Test
+    fun `unas capas ocultas que ya estaban aqui no cuentan como recuperadas`() {
+        val source = tmpDir()
+        val id = SessionIndexStore.upsert(
+            source, "content://media/external/images/media/9",
+            EditStack(listOf(Edit.Exposure(0.2f))), GeometryModel(),
+            now = 10L, resolvedName = "y.jpg",
+        )
+        HiddenLayers.save(source, id, setOf(Tool.EXPOSURE))
+        val bytes = exportToBytes(source)
+
+        val target = tmpDir()
+        BackupArchive.import(target, ByteArrayInputStream(bytes))
+        val segunda = assertIs<BackupArchive.ImportResult.Imported>(
+            BackupArchive.import(target, ByteArrayInputStream(bytes))
+        )
+        assertFalse(segunda.added.hiddenLayers, "las mismas capas ocultas no se recuperan dos veces")
+    }
 }
