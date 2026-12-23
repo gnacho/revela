@@ -3,7 +3,9 @@ package app.revela
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -87,8 +89,29 @@ fun ExportDialog(
                         )
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = share, onCheckedChange = { share = it })
+                // La fila entera enciende la casilla (#332). Antes solo respondia el cuadrito,
+                // que es mas pequeno de lo que un dedo tiene derecho a tocar, con la etiqueta
+                // al lado haciendo de senuelo. Los chips del tamano de arriba ya se tocan
+                // enteros, asi que dentro del mismo dialogo habia dos reglas distintas.
+                //
+                // La casilla deja de escuchar el toque (`onCheckedChange = null`). No es por
+                // el doble conteo: medido en el emulador, el hijo consume el gesto y la fila
+                // no lo recibe, asi que un toque encima alterna una sola vez igualmente. Es
+                // porque si lo escuchara quedarian DOS nodos enfocables uno dentro de otro
+                // (la fila de 714 px y el cuadrito de 126), y TalkBack leeria la casilla y el
+                // texto como dos cosas en vez de un ajuste con su estado. Eso lo da
+                // `Role.Checkbox` sobre la fila.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = share,
+                            onValueChange = { share = it },
+                            role = androidx.compose.ui.semantics.Role.Checkbox
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = share, onCheckedChange = null)
                     Text(stringResource(R.string.share_after_export), fontSize = 13.sp)
                 }
                 Text(

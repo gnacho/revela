@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -4677,17 +4678,26 @@ fun EditorScreen(
                                             ParamSlider(stringResource(R.string.grain_size), cur.size) {
                                                 workingEdit = cur.copy(size = it)
                                             }
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                            // La fila entera, no solo el interruptor (#332):
+                                            // el texto estaba al otro extremo de la fila y no
+                                            // hacia nada, que es el peor sitio para un senuelo.
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .toggleable(
+                                                        value = cur.colour,
+                                                        onValueChange = { workingEdit = cur.copy(colour = it) },
+                                                        role = androidx.compose.ui.semantics.Role.Switch
+                                                    ),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
                                                 Text(
                                                     stringResource(R.string.coloured_grain),
                                                     color = Ui.text,
                                                     fontSize = 12.sp
                                                 )
                                                 Spacer(Modifier.weight(1f))
-                                                Switch(
-                                                    checked = cur.colour,
-                                                    onCheckedChange = { workingEdit = cur.copy(colour = it) }
-                                                )
+                                                Switch(checked = cur.colour, onCheckedChange = null)
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                                 OutlinedButton(onClick = { resetTool(Tool.GRAIN) }) {
