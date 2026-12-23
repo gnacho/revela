@@ -766,7 +766,9 @@ object PortraitStyle {
  * boton daria un resultado distinto segun lo que se hubiera tocado antes.
  *
  * El filtro de color NO se toca aqui. Son dos preguntas distintas (con que cristal se
- * tomo y como se revelo), y se elige una de cada.
+ * tomo y como se revelo), y se elige una de cada. La unica excepcion es Cielo oscuro
+ * (#383): oscurecer el cielo es restar azul al pasar a gris, y eso solo lo hace el
+ * filtro. Pone el rojo, y la fila de filtros ensena lo que ha pasado.
  */
 object BnwStyle {
     const val NEUTRAL = "neutral"
@@ -774,10 +776,11 @@ object BnwStyle {
     const val BRIGHT = "bright"
     const val DARK = "dark"
     const val FILM = "film"
+    const val DARKEN_SKY = "darken_sky"
 
-    val ids = listOf(NEUTRAL, CONTRAST, BRIGHT, DARK, FILM)
+    val ids = listOf(NEUTRAL, CONTRAST, BRIGHT, DARK, FILM, DARKEN_SKY)
 
-    /** Devuelve el edit con el revelado del preajuste puesto; el filtro no se toca. */
+    /** Devuelve el edit con el revelado del preajuste puesto; el filtro solo lo toca Cielo oscuro. */
     fun applyTo(e: Edit.Bnw, id: String): Edit.Bnw = when (id) {
         CONTRAST -> e.copy(brightness = 0f, contrast = 0.45f, grain = 0f)
         BRIGHT -> e.copy(brightness = 0.3f, contrast = 0.15f, grain = 0f)
@@ -785,6 +788,9 @@ object BnwStyle {
         // Pelicula: el grano no es un extra, es lo que distingue una copia de papel de
         // un gris digital, asi que viene puesto.
         FILM -> e.copy(brightness = 0.05f, contrast = 0.25f, grain = 0.35f)
+        // Cielo oscuro, el sexto de Snapseed: filtro rojo, el clasico para hundir el azul,
+        // y algo de contraste para que las nubes se despeguen (#383).
+        DARKEN_SKY -> e.copy(filter = "red", brightness = 0f, contrast = 0.3f, grain = 0f)
         // Neutro: los valores de fabrica, que son el render anterior a #74.
         else -> e.copy(brightness = 0f, contrast = 0f, grain = 0f)
     }

@@ -209,6 +209,7 @@ fun bnwStyleLabel(id: String): Int = when (id) {
     app.revela.core.BnwStyle.BRIGHT -> R.string.bnw_style_bright
     app.revela.core.BnwStyle.DARK -> R.string.bnw_style_dark
     app.revela.core.BnwStyle.FILM -> R.string.bnw_style_film
+    app.revela.core.BnwStyle.DARKEN_SKY -> R.string.bnw_style_darken_sky
     else -> R.string.bnw_style_neutral
 }
 
