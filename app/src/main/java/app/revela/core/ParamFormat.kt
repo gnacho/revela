@@ -104,7 +104,7 @@ object ParamFormat {
 
     /**
      * El valor suelto que oye el lector de pantalla en los deslizadores cuyo panel escribe
-     * el nombre y el valor en la misma linea (#334): "Brocha: 60%", "Horizontal 21 grados".
+     * el nombre y el valor en la misma linea (#334): "Brocha: 60%", "Horizontal: +21°".
      *
      * Ahi la descripcion de accesibilidad lleva solo el nombre, asi que la unidad tiene que
      * viajar con el valor o se pierde: sin ella, el lector diria "Brocha, 60" y 60 de que.
@@ -113,8 +113,9 @@ object ParamFormat {
      */
     fun percentValue(value: Int): String = "$value%"
 
-    /** El valor suelto en grados, para los deslizadores que ya trabajan en grados (#334). */
-    fun degreesValue(deg: Int): String = "$deg\u00B0"
+    // El valor suelto en grados era `degreesValue`, sin signo. Desde #345 no existe: los
+    // angulos, en el panel y en el lector, pasan por [signedDegrees], que es el formato que
+    // ya usaban el enderezado y el indicador flotante. Un solo formato para los angulos.
 
     /** El formato de `ParamSlider`: porcentaje entero, con signo solo si puede ser negativo. */
     fun percent(min: Float, value: Float): String {

@@ -121,9 +121,9 @@
     <string name="scale">Escala</string>
     <string name="tilt">Inclinar</string>
     <string name="rotate">Rotar</string>
-    <string name="horizontal_degrees">Horizontal %1$d grados</string>
-    <string name="vertical_degrees">Vertical %1$d grados</string>
-    <string name="rotation_degrees">Rotación %1$d grados</string>
+    <string name="horizontal_degrees">Horizontal: %1$s</string>
+    <string name="vertical_degrees">Vertical: %1$s</string>
+    <string name="rotation_degrees">Rotación: %1$s</string>
 
     <!-- Expand -->
     <string name="expand_hint">Expandir: arrastra los puntos azules hacia fuera para ampliar el lienzo</string>
@@ -140,8 +140,8 @@
     <string name="head_pose_step2">Paso 2: toca el ojo derecho</string>
     <string name="head_pose_step3">Paso 3: toca la boca</string>
     <string name="head_pose_adjust">Arrastra la foto para girar la cabeza, o los puntos azules para moverlos</string>
-    <string name="horizontal_rotation_degrees">Giro horizontal %1$d grados</string>
-    <string name="vertical_rotation_degrees">Giro vertical %1$d grados</string>
+    <string name="horizontal_rotation_degrees">Giro horizontal: %1$s</string>
+    <string name="vertical_rotation_degrees">Giro vertical: %1$s</string>
     <string name="pupil_size">Tamaño de pupila %1$d</string>
     <string name="smile_amount">Sonrisa %1$d</string>
     <string name="focal_length">Distancia focal %1$d</string>
@@ -205,7 +205,7 @@
     <string name="loaded">Cargada</string>
     <string name="no_image">Sin imagen</string>
     <string name="opacity_percent">Opacidad: %1$d%%</string>
-    <string name="scale_rotation_combo">Escala capa: %1$d%% | Rotación: %2$d grados</string>
+    <string name="scale_rotation_combo">Escala capa: %1$d%% | Rotación: %2$s</string>
     <string name="double_expo_hint">Arrastra para mover la 2ª capa, pellizca para agrandarla y gira para inclinarla</string>
 
     <!-- Text tool -->
@@ -424,7 +424,7 @@
     <string name="text_preset_stamp">Sello</string>
     <string name="text_preset_subtitle">Pie</string>
     <string name="text_opacity_percent">Opacidad: %1$d%%</string>
-    <string name="text_rotation_deg">Giro: %1$d\u00b0</string>
+    <string name="text_rotation_deg">Giro: %1$s</string>
     <string name="text_outline_percent">Contorno: %1$d%%</string>
     <string name="text_invert">Recortar</string>
     <string name="text_drag_hint">Arrastra sobre la foto para llevar el texto donde quepa, pellizca para cambiarle el tamaño y gira con dos dedos para inclinarlo.</string>

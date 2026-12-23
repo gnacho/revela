@@ -3862,7 +3862,7 @@ fun EditorScreen(
                                         }
                                         if (perspMode == "rotate") {
                                             Text(
-                                                stringResource(R.string.horizontal_degrees, perspYaw.toInt()),
+                                                stringResource(R.string.horizontal_degrees, app.revela.core.ParamFormat.signedDegrees(perspYaw)),
                                                 color = Ui.text, fontSize = 12.sp
                                             )
                                             Slider(
@@ -3878,11 +3878,11 @@ fun EditorScreen(
                                                 valueRange = -30f..30f,
                                                 modifier = Modifier.sliderSemantics(
                                                     stringResource(R.string.param_horizontal),
-                                                    app.revela.core.ParamFormat.degreesValue(perspYaw.toInt())
+                                                    app.revela.core.ParamFormat.signedDegrees(perspYaw)
                                                 )
                                             )
                                             Text(
-                                                stringResource(R.string.vertical_degrees, perspPitch.toInt()),
+                                                stringResource(R.string.vertical_degrees, app.revela.core.ParamFormat.signedDegrees(perspPitch)),
                                                 color = Ui.text, fontSize = 12.sp
                                             )
                                             Slider(
@@ -3898,11 +3898,11 @@ fun EditorScreen(
                                                 valueRange = -30f..30f,
                                                 modifier = Modifier.sliderSemantics(
                                                     stringResource(R.string.param_vertical),
-                                                    app.revela.core.ParamFormat.degreesValue(perspPitch.toInt())
+                                                    app.revela.core.ParamFormat.signedDegrees(perspPitch)
                                                 )
                                             )
                                             Text(
-                                                stringResource(R.string.rotation_degrees, perspRoll.toInt()),
+                                                stringResource(R.string.rotation_degrees, app.revela.core.ParamFormat.signedDegrees(perspRoll)),
                                                 color = Ui.text, fontSize = 12.sp
                                             )
                                             Slider(
@@ -3918,7 +3918,7 @@ fun EditorScreen(
                                                 valueRange = -20f..20f,
                                                 modifier = Modifier.sliderSemantics(
                                                     stringResource(R.string.param_rotation),
-                                                    app.revela.core.ParamFormat.degreesValue(perspRoll.toInt())
+                                                    app.revela.core.ParamFormat.signedDegrees(perspRoll)
                                                 )
                                             )
                                         }
@@ -4134,7 +4134,7 @@ fun EditorScreen(
                                             fontSize = 13.sp
                                         )
                                         Text(
-                                            stringResource(R.string.horizontal_rotation_degrees, hpYawDeg.toInt()),
+                                            stringResource(R.string.horizontal_rotation_degrees, app.revela.core.ParamFormat.signedDegrees(hpYawDeg)),
                                             color = Ui.text, fontSize = 12.sp
                                         )
                                         Slider(
@@ -4147,11 +4147,11 @@ fun EditorScreen(
                                                 -app.revela.core.HeadPoseDrag.MAX_DEG..app.revela.core.HeadPoseDrag.MAX_DEG,
                                             modifier = Modifier.sliderSemantics(
                                                 stringResource(R.string.param_horizontal_rotation),
-                                                app.revela.core.ParamFormat.degreesValue(hpYawDeg.toInt())
+                                                app.revela.core.ParamFormat.signedDegrees(hpYawDeg)
                                             )
                                         )
                                         Text(
-                                            stringResource(R.string.vertical_rotation_degrees, hpPitchDeg.toInt()),
+                                            stringResource(R.string.vertical_rotation_degrees, app.revela.core.ParamFormat.signedDegrees(hpPitchDeg)),
                                             color = Ui.text, fontSize = 12.sp
                                         )
                                         Slider(
@@ -4161,7 +4161,7 @@ fun EditorScreen(
                                                 -app.revela.core.HeadPoseDrag.MAX_DEG..app.revela.core.HeadPoseDrag.MAX_DEG,
                                             modifier = Modifier.sliderSemantics(
                                                 stringResource(R.string.param_vertical_rotation),
-                                                app.revela.core.ParamFormat.degreesValue(hpPitchDeg.toInt())
+                                                app.revela.core.ParamFormat.signedDegrees(hpPitchDeg)
                                             )
                                         )
                                         // Los otros tres mandos de la herramienta (#264).
@@ -5028,7 +5028,7 @@ fun EditorScreen(
                                                 )
                                             )
                                             Text(
-                                                stringResource(R.string.scale_rotation_combo, (cur.scale * 100).toInt(), cur.rotationDeg.toInt()),
+                                                stringResource(R.string.scale_rotation_combo, (cur.scale * 100).toInt(), app.revela.core.ParamFormat.signedDegrees(cur.rotationDeg)),
                                                 color = Ui.text, fontSize = 13.sp
                                             )
                                             Slider(
@@ -5046,7 +5046,7 @@ fun EditorScreen(
                                                 valueRange = -45f..45f,
                                                 modifier = Modifier.sliderSemantics(
                                                     stringResource(R.string.param_rotation),
-                                                    app.revela.core.ParamFormat.degreesValue(cur.rotationDeg.toInt())
+                                                    app.revela.core.ParamFormat.signedDegrees(cur.rotationDeg)
                                                 )
                                             )
                                             Text(
@@ -5140,7 +5140,7 @@ fun EditorScreen(
                                                 )
                                             )
                                             Text(
-                                                stringResource(R.string.text_rotation_deg, cur.rotationDeg.toInt()),
+                                                stringResource(R.string.text_rotation_deg, app.revela.core.ParamFormat.signedDegrees(cur.rotationDeg)),
                                                 color = Ui.text, fontSize = 13.sp
                                             )
                                             Slider(
@@ -5149,7 +5149,7 @@ fun EditorScreen(
                                                 valueRange = -180f..180f,
                                                 modifier = Modifier.sliderSemantics(
                                                     stringResource(R.string.param_rotation),
-                                                    app.revela.core.ParamFormat.degreesValue(cur.rotationDeg.toInt())
+                                                    app.revela.core.ParamFormat.signedDegrees(cur.rotationDeg)
                                                 )
                                             )
                                             Text(
