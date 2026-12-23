@@ -843,10 +843,14 @@ class EditStack(
     }
 
     /** Anade un trazo de sanado (fusiona en el edit Heal existente). */
-    fun applyHealStroke(stroke: HealStroke) {
+    fun applyHealStroke(stroke: HealStroke) = applyHealStrokes(listOf(stroke))
+
+    /** Varias pasadas de una vez, con un solo paso de deshacer (#391). */
+    fun applyHealStrokes(added: List<HealStroke>) {
+        if (added.isEmpty()) return
         pushUndo()
         val existing = current.filterIsInstance<Edit.Heal>().firstOrNull()
-        val strokes = existing?.strokes.orEmpty() + stroke
+        val strokes = existing?.strokes.orEmpty() + added
         current = current.filterNot { it.toolId == Tool.HEAL } + Edit.Heal(strokes)
     }
 

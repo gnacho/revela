@@ -724,6 +724,9 @@ fun EditorScreen(
     // aplicar, una ampliacion entre medias cambiaria lo que ya se ha pintado.
     var pendingRadius by remember { mutableFloatStateOf(0.05f) }
     val strokeX = remember { mutableStateListOf<Float>() }
+    // Donde empieza cada pasada pendiente a partir de la segunda: cada una es su propio
+    // trazo y no se une con la anterior (#391).
+    val strokeBreaks = remember { mutableStateListOf<Int>() }
     val strokeY = remember { mutableStateListOf<Float>() }
 
     // AUTO (mejorar foto) + histograma
@@ -899,7 +902,7 @@ fun EditorScreen(
                 if (existing == null) detectedFace?.let { sembrarCara(it) }
             }
             EditorTool.BRUSH -> {
-                strokeX.clear()
+                strokeX.clear(); strokeBreaks.clear()
                 strokeY.clear()
             }
             EditorTool.MASK -> {
@@ -908,7 +911,7 @@ fun EditorScreen(
                 val existing = maskTarget?.let { stack.maskFor(it) }
                 maskStrokes = existing?.strokes.orEmpty()
                 maskInverted = existing?.inverted ?: false
-                strokeX.clear()
+                strokeX.clear(); strokeBreaks.clear()
                 strokeY.clear()
             }
             else -> {}
@@ -1018,7 +1021,7 @@ fun EditorScreen(
         activePoint = -1
         dragValue = Float.NaN
         workingVignette = null
-        strokeX.clear()
+        strokeX.clear(); strokeBreaks.clear()
         strokeY.clear()
         workingEdit = null
         workingRemoval = null
@@ -1422,7 +1425,7 @@ fun EditorScreen(
                 workingGeometry = null
                 workingPoint = null
                 activePoint = -1
-                strokeX.clear()
+                strokeX.clear(); strokeBreaks.clear()
                 strokeY.clear()
                 workingEdit = null
                 workingRemoval = null
@@ -2660,11 +2663,29 @@ fun EditorScreen(
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
+                                    // Un toque tambien cura, como en Snapseed: "brush or tap
+                                    // unwanted spots" (#390). Es una pasada de un solo punto.
+                                    .pointerInput(Unit) {
+                                        detectTapGestures(onTap = { pos ->
+                                            if (strokeX.isEmpty()) {
+                                                pendingRadius = app.revela.core.ZoomNavigator.strokeRadius(brushSize, viewScale)
+                                            } else {
+                                                strokeBreaks.add(strokeX.size)
+                                            }
+                                            val c = app.revela.core.FrameTouch.toCanvas(
+                                                pos.x / photoBoxW, pos.y / photoBoxH, g
+                                            )
+                                            strokeX.add(c.first)
+                                            strokeY.add(c.second)
+                                        })
+                                    }
                                     .pointerInput(Unit) {
                                         detectDragGestures(
                                             onDragStart = { pos ->
                                                 if (strokeX.isEmpty()) {
                                                     pendingRadius = app.revela.core.ZoomNavigator.strokeRadius(brushSize, viewScale)
+                                                } else {
+                                                    strokeBreaks.add(strokeX.size)
                                                 }
                                                 val c = app.revela.core.FrameTouch.toCanvas(
                                                     pos.x / photoBoxW, pos.y / photoBoxH, g
@@ -2838,6 +2859,8 @@ fun EditorScreen(
                                             onDragStart = { pos ->
                                                 if (strokeX.isEmpty()) {
                                                     pendingRadius = app.revela.core.ZoomNavigator.strokeRadius(brushSize, viewScale)
+                                                } else {
+                                                    strokeBreaks.add(strokeX.size)
                                                 }
                                                 val c = app.revela.core.FrameTouch.toCanvas(
                                                     pos.x / photoBoxW, pos.y / photoBoxH, g
@@ -2929,6 +2952,8 @@ fun EditorScreen(
                                             onDragStart = { pos ->
                                                 if (strokeX.isEmpty()) {
                                                     pendingRadius = app.revela.core.ZoomNavigator.strokeRadius(brushSize, viewScale)
+                                                } else {
+                                                    strokeBreaks.add(strokeX.size)
                                                 }
                                                 val c = app.revela.core.FrameTouch.toCanvas(
                                                     pos.x / photoBoxW, pos.y / photoBoxH, g
@@ -2955,7 +2980,7 @@ fun EditorScreen(
                                                         xs = strokeX.toList(),
                                                         ys = strokeY.toList()
                                                     )
-                                                    strokeX.clear()
+                                                    strokeX.clear(); strokeBreaks.clear()
                                                     strokeY.clear()
                                                 }
                                             }
@@ -3857,15 +3882,13 @@ fun EditorScreen(
                                             Button(
                                                 onClick = {
                                                     if (strokeX.isNotEmpty()) {
-                                                        stack.applyHealStroke(
-                                                            app.revela.core.HealStroke(
-                                                                radiusNorm = pendingRadius,
-                                                                xs = strokeX.toList(),
-                                                                ys = strokeY.toList()
+                                                        stack.applyHealStrokes(
+                                                            app.revela.core.PendingStrokes.split(
+                                                                strokeX, strokeY, strokeBreaks, pendingRadius
                                                             )
                                                         )
                                                         stackVersion++
-                                                        strokeX.clear()
+                                                        strokeX.clear(); strokeBreaks.clear()
                                                         strokeY.clear()
                                                         persistSession()
                                                     }
@@ -3873,7 +3896,7 @@ fun EditorScreen(
                                                 enabled = strokeX.isNotEmpty()
                                             ) { Text(stringResource(R.string.heal_area)) }
                                             OutlinedButton(onClick = {
-                                                strokeX.clear()
+                                                strokeX.clear(); strokeBreaks.clear()
                                                 strokeY.clear()
                                             }) { Text(stringResource(R.string.discard_stroke)) }
                                         }
@@ -4096,7 +4119,7 @@ fun EditorScreen(
                                             OutlinedButton(
                                                 onClick = {
                                                     maskStrokes = emptyList()
-                                                    strokeX.clear()
+                                                    strokeX.clear(); strokeBreaks.clear()
                                                     strokeY.clear()
                                                 },
                                                 enabled = maskStrokes.isNotEmpty() || strokeX.isNotEmpty()
@@ -4161,16 +4184,20 @@ fun EditorScreen(
                                                         val previa = stack.edits
                                                             .filterIsInstance<Edit.Brush>()
                                                             .lastOrNull { it.param == brushParam }
-                                                        val capa = app.revela.core.BrushStrokes.with(
-                                                            previous = previa,
-                                                            param = brushParam,
-                                                            stroke = app.revela.core.HealStroke(
-                                                                radiusNorm = pendingRadius,
-                                                                xs = strokeX.toList(),
-                                                                ys = strokeY.toList()
-                                                            ),
-                                                            amount = brushAmount
+                                                        // Una pincelada por pasada (#391).
+                                                        val pasadas = app.revela.core.PendingStrokes.split(
+                                                            strokeX, strokeY, strokeBreaks, pendingRadius
                                                         )
+                                                        val capa = pasadas.drop(1).fold(
+                                                            app.revela.core.BrushStrokes.with(
+                                                                previous = previa,
+                                                                param = brushParam,
+                                                                stroke = pasadas.first(),
+                                                                amount = brushAmount
+                                                            )
+                                                        ) { acc, st ->
+                                                            app.revela.core.BrushStrokes.with(acc, brushParam, st, brushAmount)
+                                                        }
                                                         // Borrar hasta dejarlo todo a cero quita
                                                         // la capa: si no, quedaria en la lista
                                                         // una capa que no pinta nada.
@@ -4180,7 +4207,7 @@ fun EditorScreen(
                                                             stack.apply(capa)
                                                         }
                                                         stackVersion++
-                                                        strokeX.clear()
+                                                        strokeX.clear(); strokeBreaks.clear()
                                                         strokeY.clear()
                                                         persistSession()
                                                     }
@@ -4188,7 +4215,7 @@ fun EditorScreen(
                                                 enabled = strokeX.isNotEmpty()
                                             ) { Text(stringResource(R.string.apply_stroke)) }
                                             OutlinedButton(onClick = {
-                                                strokeX.clear()
+                                                strokeX.clear(); strokeBreaks.clear()
                                                 strokeY.clear()
                                             }) { Text(stringResource(R.string.discard)) }
                                             // Ver lo ya pintado (#271). Es un interruptor de
@@ -5765,7 +5792,7 @@ fun EditorScreen(
                         }
                     }
                     EditorTool.BRUSH -> {
-                        strokeX.clear()
+                        strokeX.clear(); strokeBreaks.clear()
                         strokeY.clear()
                     }
                     EditorTool.MASK -> {
@@ -5778,7 +5805,7 @@ fun EditorScreen(
                         }
                         maskTarget = null
                         maskStrokes = emptyList()
-                        strokeX.clear()
+                        strokeX.clear(); strokeBreaks.clear()
                         strokeY.clear()
                     }
                     // Confirmar es confirmar (#164). Antes esto era `else -> {}`, asi que el
