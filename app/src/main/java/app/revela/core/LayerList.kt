@@ -6,7 +6,8 @@ package app.revela.core
  * aparte (ver [HiddenLayers]) para no ensuciar la serializacion de las ediciones.
  */
 data class LayerRow(
-    val toolId: String,
+    /** Id de la capa ([EditStack.layerIds]): sobre el actuan ocultar, mascara y borrar. */
+    val layerId: String,
     val label: String,
     val hidden: Boolean,
     val tool: String,
@@ -42,22 +43,22 @@ object LayerList {
      * no tienen de donde sacar el texto traducido.
      */
     fun rows(
-        edits: List<Edit>,
+        stack: EditStack,
         hidden: Set<String>,
-        masks: Map<String, LayerMask> = emptyMap(),
         geometry: GeometryModel = GeometryModel(),
         geometryLabel: String = "",
         detailFor: (Edit) -> String = { "" },
         labelFor: (Edit) -> String
     ): List<LayerRow> =
         geometryRow(geometry, geometryLabel) +
-            edits.map { edit ->
+            stack.edits.mapIndexed { i, edit ->
+                val id = stack.layerIds[i]
                 LayerRow(
-                    toolId = edit.toolId,
+                    layerId = id,
                     label = labelFor(edit),
-                    hidden = edit.toolId in hidden,
+                    hidden = id in hidden,
                     tool = edit.toolId,
-                    masked = masks[edit.toolId]?.isEmpty == false,
+                    masked = stack.layerMasks[id]?.isEmpty == false,
                     maskable = FramePipeline.isMaskable(edit),
                     detail = detailFor(edit)
                 )
@@ -70,7 +71,7 @@ object LayerList {
         if (label.isEmpty() || geometry == GeometryModel()) emptyList()
         else listOf(
             LayerRow(
-                toolId = GEOMETRY_ROW,
+                layerId = GEOMETRY_ROW,
                 label = label,
                 hidden = false,
                 tool = GEOMETRY_ROW,
@@ -80,7 +81,12 @@ object LayerList {
             )
         )
 
-    /** Edits que se deben renderizar: los que no estan ocultos y no son de valor neutro. */
+    /**
+     * Edits que se deben renderizar: los que no estan ocultos y no son de valor neutro.
+     *
+     * [hidden] va por HERRAMIENTA, como todo el lado del render; las ocultas por capa se
+     * traducen antes con [EditStack.toolIdsOf].
+     */
     fun visibleEdits(edits: List<Edit>, hidden: Set<String>): List<Edit> =
         edits.filterNot { it.toolId in hidden }
 
@@ -90,6 +96,8 @@ object LayerList {
      * Ocultar una capa es como se compara con y sin un ajuste, asi que lo que se pinta es
      * esto y lo que se guarda en el fichero tambien. Las capas ocultas siguen en la pila
      * que se persiste, que es justo lo que permite volver a mostrarlas con sus valores.
+     *
+     * [hidden] va por herramienta, como en [visibleEdits].
      */
     fun visibleStack(stack: EditStack, hidden: Set<String>): EditStack =
         if (hidden.isEmpty()) stack
@@ -107,9 +115,9 @@ object LayerList {
      * que evita que deshacer, revertir o aplicar un estilo dejen atras la ocultacion de la
      * pila anterior y la siguiente capa de esa herramienta nazca oculta (#118).
      */
-    fun prunedHidden(edits: List<Edit>, hidden: Set<String>): Set<String> {
+    fun prunedHidden(layerIds: List<String>, hidden: Set<String>): Set<String> {
         if (hidden.isEmpty()) return hidden
-        val present = edits.mapTo(HashSet()) { it.toolId }
+        val present = layerIds.toHashSet()
         return if (hidden.all { it in present }) hidden else hidden.filterTo(HashSet()) { it in present }
     }
 }

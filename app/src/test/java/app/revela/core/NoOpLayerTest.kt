@@ -63,13 +63,15 @@ class NoOpLayerTest {
     fun `al quitar la perspectiva se va tambien su mascara`() {
         val s = EditStack()
         s.apply(Edit.Perspective(corners = deformada))
+        val id = s.layerIds.single()
         s.setMask(
-            Tool.PERSPECTIVE,
+            id,
             LayerMask(strokes = listOf(HealStroke(radiusNorm = 0.1f, xs = listOf(0.5f), ys = listOf(0.5f))))
         )
-        assertTrue(s.maskFor(Tool.PERSPECTIVE) != null)
+        assertTrue(s.maskFor(id) != null)
         s.apply(Edit.Perspective())
-        assertEquals(null, s.maskFor(Tool.PERSPECTIVE))
+        assertEquals(null, s.maskFor(id))
+        assertTrue(s.layerMasks.isEmpty())
     }
 
     @Test

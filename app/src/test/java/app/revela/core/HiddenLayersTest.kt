@@ -65,7 +65,7 @@ class HiddenLayersTest {
     @Test
     fun rowsKeepStackOrderAndFlagHidden() {
         val edits = listOf(Edit.Exposure(0.5f), Edit.Vignette(0.4f), Edit.Grain(0.3f))
-        val rows = LayerList.rows(edits, setOf(Tool.VIGNETTE)) { it.toolId.uppercase() }
+        val rows = LayerList.rows(EditStack(edits), setOf(Tool.VIGNETTE)) { it.toolId.uppercase() }
         assertEquals(listOf("EXPOSURE", "VIGNETTE", "GRAIN"), rows.map { it.label })
         assertFalse(rows[0].hidden)
         assertTrue(rows[1].hidden)
@@ -78,7 +78,7 @@ class HiddenLayersTest {
             Edit.Brush("exposure", 0.5f),
             Edit.Brush("temperature", 0.2f)
         )
-        val rows = LayerList.rows(edits, setOf("brush:exposure")) { it.toolId }
+        val rows = LayerList.rows(EditStack(edits), setOf("brush:exposure")) { it.toolId }
         assertEquals(2, rows.size)
         assertTrue(rows[0].hidden)
         assertFalse(rows[1].hidden)
@@ -155,11 +155,10 @@ class HiddenLayersTest {
 
     @Test
     fun prunedHiddenDropsLayersThatNoLongerExist() {
-        // Deshacer, revertir o aplicar un estilo cambian la pila por otra. La clave de la
-        // ocultacion es la herramienta, no esa capa, asi que lo que sobra no se queda
-        // quieto: se pega a la siguiente capa de la misma herramienta.
+        // Deshacer, revertir o aplicar un estilo cambian la pila por otra, y lo que sobra
+        // no se queda quieto. Los ids son los de una sesion vieja (id = herramienta).
         val pruned = LayerList.prunedHidden(
-            listOf(Edit.Exposure(0.5f)), setOf(Tool.EXPOSURE, Tool.LOOK)
+            EditStack(listOf(Edit.Exposure(0.5f))).layerIds, setOf(Tool.EXPOSURE, Tool.LOOK)
         )
 
         assertEquals(setOf(Tool.EXPOSURE), pruned, "el look ya no esta en la pila")
@@ -171,7 +170,7 @@ class HiddenLayersTest {
         val edits = listOf(Edit.Exposure(0.5f), Edit.Vignette(0.3f))
 
         assertSame(
-            hidden, LayerList.prunedHidden(edits, hidden),
+            hidden, LayerList.prunedHidden(EditStack(edits).layerIds, hidden),
             "si no sobra nada no hace falta ni copiar el conjunto"
         )
     }
@@ -187,7 +186,7 @@ class HiddenLayersTest {
     @Test
     fun prunedHiddenWithNothingHiddenIsNotAProblem() {
         assertEquals(
-            emptySet(), LayerList.prunedHidden(listOf(Edit.Exposure(0.5f)), emptySet())
+            emptySet(), LayerList.prunedHidden(listOf(Tool.EXPOSURE), emptySet())
         )
     }
 }

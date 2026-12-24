@@ -107,7 +107,7 @@ object LookCodec {
                 id = java.util.UUID.randomUUID().toString(),
                 name = name,
                 editsJson = if (reusables.size == stack.edits.size) editsJson
-                else EditStack(reusables).toJson()
+                else EditStack.editsJson(reusables)
             )
         )
     }

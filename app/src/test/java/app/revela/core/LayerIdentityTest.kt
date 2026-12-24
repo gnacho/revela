@@ -4,7 +4,10 @@ import java.nio.ByteBuffer
 import java.util.zip.CRC32
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Identidad estable de las capas (#409, fase 1).
@@ -50,7 +53,7 @@ class LayerIdentityTest {
     private fun renderLegacy(session: String = legacySession, hiddenText: String = legacyHidden): Long {
         val stack = EditStack.fromJson(session)
         val hidden = HiddenLayers.decode(hiddenText)["s1"].orEmpty()
-        val visible = LookExpansion.expand(LayerList.visibleEdits(stack.edits, hidden))
+        val visible = LookExpansion.expand(LayerList.visibleEdits(stack.edits, stack.toolIdsOf(hidden)))
         val px = base()
         FramePipeline.apply(px, w, h, stack, visible, masks = stack.masks)
         return crc(px)
@@ -67,6 +70,131 @@ class LayerIdentityTest {
         assertNotEquals(GOLDEN_CRC, renderLegacy(session = sinMascara))
         assertNotEquals(GOLDEN_CRC, renderLegacy(hiddenText = "{}"))
         assertNotEquals(GOLDEN_CRC, renderLegacy(session = legacySession.replace("\"pop\"", "\"none\"")))
+    }
+
+    @Test
+    fun `una sesion vieja abre con id de capa igual a su herramienta`() {
+        val stack = EditStack.fromJson(legacySession)
+        assertEquals(stack.edits.map { it.toolId }, stack.layerIds)
+        assertEquals(setOf(Tool.EXPOSURE), stack.layerMasks.keys)
+        val hidden = HiddenLayers.decode(legacyHidden)["s1"].orEmpty()
+        val rows = LayerList.rows(stack, hidden) { it.toolId }
+        assertEquals(listOf(Tool.SATURATION), rows.filter { it.hidden }.map { it.tool })
+        assertEquals(listOf(Tool.EXPOSURE), rows.filter { it.masked }.map { it.tool })
+    }
+
+    @Test
+    fun `guardar y reabrir conserva ids mascaras y ocultas en su capa`() {
+        val stack = EditStack.fromJson(legacySession)
+        stack.apply(Edit.Grain(0.4f))
+        val grano = stack.layerIds.last()
+        stack.setMask(grano, LayerMask(listOf(HealStroke(0.2f, listOf(0.5f), listOf(0.5f)))))
+        val hidden = setOf(grano, Tool.SATURATION)
+
+        val vuelta = EditStack.fromJson(stack.toJson())
+        assertEquals(stack.layerIds, vuelta.layerIds)
+        assertEquals(stack.layerMasks, vuelta.layerMasks)
+        val rows = LayerList.rows(vuelta, HiddenLayers.decode(HiddenLayers.encode(mapOf("s1" to hidden)))["s1"]!!) { "" }
+        assertEquals(listOf(Tool.SATURATION, Tool.GRAIN), rows.filter { it.hidden }.map { it.tool })
+        assertEquals(listOf(Tool.EXPOSURE, Tool.GRAIN), rows.filter { it.masked }.map { it.tool })
+    }
+
+    @Test
+    fun `una capa nueva recibe un id que no es su herramienta`() {
+        val stack = EditStack()
+        stack.apply(Edit.Exposure(0.5f))
+        val id = stack.layerIds.single()
+        assertNotEquals(Tool.EXPOSURE, id)
+        assertEquals(id, EditStack.fromJson(stack.toJson()).layerIds.single())
+    }
+
+    @Test
+    fun `volver a aplicar una herramienta conserva su id y su mascara`() {
+        val stack = EditStack.fromJson(legacySession)
+        stack.apply(Edit.Exposure(0.9f))
+        assertEquals(Tool.EXPOSURE, stack.layerIds.last(), "se va al final con su id")
+        assertTrue(stack.maskFor(Tool.EXPOSURE) != null)
+        assertTrue(stack.masks[Tool.EXPOSURE] != null, "y el render la sigue encontrando")
+    }
+
+    @Test
+    fun `deshacer y rehacer devuelven los mismos ids con sus mascaras`() {
+        val stack = EditStack()
+        stack.applyAll(listOf(Edit.Exposure(0.5f), Edit.Vignette(0.4f), Edit.Grain(0.3f)))
+        val ids = stack.layerIds
+        val mask = LayerMask(listOf(HealStroke(0.2f, listOf(0.3f), listOf(0.3f))))
+
+        stack.setMask(ids[1], mask)
+        stack.removeLayer(ids[2])
+        stack.keepInPlace = setOf(ids[0])
+        stack.apply(Edit.Exposure(0.8f))
+        assertEquals(ids.take(2), stack.layerIds, "retocar en su sitio no cambia el id")
+
+        stack.undo()
+        assertEquals(ids.take(2), stack.layerIds)
+        stack.undo()
+        assertEquals(ids, stack.layerIds, "deshacer el borrado devuelve la capa con su id")
+        assertEquals(mask, stack.maskFor(ids[1]))
+        stack.undo()
+        assertNull(stack.maskFor(ids[1]))
+        stack.redo()
+        stack.redo()
+        assertEquals(ids.take(2), stack.layerIds)
+        assertEquals(mask, stack.maskFor(ids[1]))
+    }
+
+    @Test
+    fun `una doble exposicion sin foto se cae con su id`() {
+        val state = EditState(
+            edits = listOf(Edit.Exposure(0.5f), Edit.DoubleExpo(), Edit.Grain(0.3f)),
+            ids = listOf("a", "b", "c")
+        )
+        assertEquals(listOf("a", "c"), EditStack.fromState(state).layerIds)
+    }
+
+    @Test
+    fun `ids que no casan con las capas se ignoran`() {
+        val corto = EditState(listOf(Edit.Exposure(0.5f), Edit.Grain(0.3f)), ids = listOf("a"))
+        assertEquals(listOf(Tool.EXPOSURE, Tool.GRAIN), EditStack.fromState(corto).layerIds)
+        val repetidos = EditState(listOf(Edit.Exposure(0.5f), Edit.Grain(0.3f)), ids = listOf("a", "a"))
+        assertEquals(listOf(Tool.EXPOSURE, Tool.GRAIN), EditStack.fromState(repetidos).layerIds)
+    }
+
+    @Test
+    fun `estilos y codigos de look no llevan ids`() {
+        val stack = EditStack()
+        stack.applyAll(listOf(Edit.Exposure(0.5f), Edit.Heal(listOf(HealStroke(0.1f, listOf(0.5f), listOf(0.5f))))))
+        val estilo = StyleLayers.reusableJson(stack.toJson())
+        assertFalse("ids" in estilo, estilo)
+        val codigo = LookCodec.encode(CustomStyle("x", "n", stack.toJson()))
+        val ok = LookCodec.decode(codigo) as LookCodec.Result.Ok
+        assertFalse("ids" in ok.style.editsJson, ok.style.editsJson)
+    }
+
+    @Test
+    fun `quitar el ultimo punto selectivo se lleva la mascara de su capa`() {
+        val stack = EditStack()
+        stack.applySelectivePoint(ControlPoint(0.5f, 0.5f))
+        val id = stack.layerIds.single()
+        stack.setMask(id, LayerMask(listOf(HealStroke(0.2f, listOf(0.3f), listOf(0.3f)))))
+        stack.applySelectivePoint(ControlPoint(0.2f, 0.2f))
+        assertEquals(id, stack.layerIds.single(), "un punto mas no cambia la capa")
+        stack.removeSelectivePoint(0)
+        stack.removeSelectivePoint(0)
+        assertTrue(stack.layerIds.isEmpty())
+        assertTrue(stack.layerMasks.isEmpty())
+    }
+
+    @Test
+    fun `restablecer reutiliza el id de cada herramienta`() {
+        val stack = EditStack()
+        stack.applyAll(listOf(Edit.Exposure(0.5f), Edit.Grain(0.3f)))
+        val ids = stack.layerIds
+        stack.setMask(ids[0], LayerMask(listOf(HealStroke(0.2f, listOf(0.3f), listOf(0.3f)))))
+        stack.reset(listOf(Edit.Exposure(0.1f), Edit.Vignette(0.4f)))
+        assertEquals(ids[0], stack.layerIds[0])
+        assertFalse(stack.layerIds[1] in ids)
+        assertEquals(setOf(ids[0]), stack.layerMasks.keys)
     }
 
     private companion object {

@@ -315,7 +315,7 @@ class MirrorTest {
         // mascara no, el efecto se aplica a un lado y se enmascara por el otro.
         val stack = EditStack()
         stack.apply(Edit.Details(structure = 0.5f))
-        stack.setMask(Tool.DETAILS, LayerMask(strokes = listOf(
+        stack.setMask(stack.layerIds.single(), LayerMask(strokes = listOf(
             HealStroke(radiusNorm = 0.1f, xs = listOf(0.2f), ys = listOf(0.5f))
         )))
         stack.mirror()

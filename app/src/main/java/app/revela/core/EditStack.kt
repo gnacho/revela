@@ -591,13 +591,19 @@ sealed interface Edit {
 /**
  * Estado serializado de una sesion.
  *
- * [masks] va por id de herramienta y es opcional: las sesiones guardadas antes de las
- * mascaras se leen igual, simplemente sin ninguna.
+ * [masks] va por id de CAPA y es opcional: las sesiones guardadas antes de las mascaras se
+ * leen igual, simplemente sin ninguna.
+ *
+ * [ids] es el id estable de cada capa, en el orden de [edits] (#409). Una sesion de antes
+ * no lo trae y cada capa recibe como id su herramienta: como hasta ahora habia una capa por
+ * herramienta, son unicos, y las claves viejas de [masks] y las filas viejas de capas
+ * ocultas ya son ids validos sin reescribir nada.
  */
 @Serializable
 data class EditState(
     val edits: List<Edit> = emptyList(),
-    val masks: Map<String, LayerMask> = emptyMap()
+    val masks: Map<String, LayerMask> = emptyMap(),
+    val ids: List<String> = emptyList()
 )
 
 /**
@@ -606,7 +612,8 @@ data class EditState(
  */
 class EditStack(
     initialEdits: List<Edit> = emptyList(),
-    initialMasks: Map<String, LayerMask> = emptyMap()
+    initialMasks: Map<String, LayerMask> = emptyMap(),
+    initialIds: List<String>? = null
 ) {
 
     /**
@@ -615,11 +622,19 @@ class EditStack(
      */
     private data class Snapshot(
         val edits: List<Edit>,
+        val ids: List<String>,
         val masks: Map<String, LayerMask>,
         val geometry: GeometryModel
     )
 
     private var current: List<Edit> = initialEdits.toList()
+
+    /** Id de cada capa, alineado con [current]. Ids que no casan (tamano, repetidos) se ignoran. */
+    private var currentIds: List<String> =
+        initialIds?.takeIf { it.size == current.size && it.toSet().size == it.size }?.toList()
+            ?: current.map { it.toolId }
+
+    /** Mascaras por id de capa. */
     private var currentMasks: Map<String, LayerMask> = initialMasks.filterValues { !it.isEmpty }
     private val undoStack = ArrayDeque<Snapshot>()
     private val redoStack = ArrayDeque<Snapshot>()
@@ -636,8 +651,31 @@ class EditStack(
 
     val edits: List<Edit> get() = current
 
-    /** Mascaras por id de herramienta. Una capa sin entrada se aplica entera. */
-    val masks: Map<String, LayerMask> get() = currentMasks
+    /** Id estable de cada capa, en el orden de [edits] (#409). */
+    val layerIds: List<String> get() = currentIds
+
+    /** Mascaras por id de capa. Una capa sin entrada se aplica entera. */
+    val layerMasks: Map<String, LayerMask> get() = currentMasks
+
+    /**
+     * Mascaras por id de HERRAMIENTA, que es como las busca el render. Exacto mientras haya
+     * una capa por herramienta, que es lo que garantiza esta fase.
+     */
+    val masks: Map<String, LayerMask>
+        get() {
+            if (currentMasks.isEmpty()) return currentMasks
+            val out = HashMap<String, LayerMask>()
+            current.forEachIndexed { i, e -> currentMasks[currentIds[i]]?.let { out[e.toolId] = it } }
+            return out
+        }
+
+    /** Herramientas de las capas [layerIds], para filtrar ocultas en el render. */
+    fun toolIdsOf(layerIds: Set<String>): Set<String> {
+        if (layerIds.isEmpty()) return emptySet()
+        val out = HashSet<String>()
+        current.forEachIndexed { i, e -> if (currentIds[i] in layerIds) out.add(e.toolId) }
+        return out
+    }
 
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
@@ -662,7 +700,11 @@ class EditStack(
         // que es la regla que ya estaba escrita alli.
         if (!edit.hasVisibleEffect) return removeTool(edit.toolId)
         pushUndo()
-        current = placed(current, edit)
+        val edits = current.toMutableList()
+        val ids = currentIds.toMutableList()
+        place(edits, ids, edit)
+        current = edits
+        currentIds = ids
         return true
     }
 
@@ -671,14 +713,24 @@ class EditStack(
      * [apply] y [applyAll] las sustituyen EN SU SITIO, como hace Snapseed al modificar un
      * paso de la pila: lo que habia encima se sigue aplicando encima. Fuera de aqui, una capa
      * confirmada se va al final, que es lo que pasa al abrir la herramienta desde el menu.
+     *
+     * Son ids de capa ([layerIds]), no herramientas.
      */
     var keepInPlace: Set<String> = emptySet()
 
-    /** [list] con [edit] en el sitio de su capa si esta anclada, o al final si no. */
-    private fun placed(list: List<Edit>, edit: Edit): List<Edit> {
-        val i = if (edit.toolId in keepInPlace) list.indexOfFirst { it.toolId == edit.toolId } else -1
-        return if (i >= 0) list.toMutableList().apply { set(i, edit) }
-        else list.filterNot { it.toolId == edit.toolId } + edit
+    /**
+     * [edit] en el sitio de la capa de su herramienta si esta anclada, o al final si no. La
+     * capa sustituida conserva su id, y con el su mascara y su marca de oculta.
+     */
+    private fun place(edits: MutableList<Edit>, ids: MutableList<String>, edit: Edit) {
+        val i = edits.indexOfFirst { it.toolId == edit.toolId }
+        if (i >= 0 && ids[i] in keepInPlace) {
+            edits[i] = edit
+            return
+        }
+        val id = if (i >= 0) ids.removeAt(i).also { edits.removeAt(i) } else newId()
+        edits.add(edit)
+        ids.add(id)
     }
 
     /**
@@ -695,9 +747,11 @@ class EditStack(
     fun applyAll(edits: List<Edit>): Boolean {
         if (edits.isEmpty()) return false
         pushUndo()
-        var next = current
-        for (e in edits) next = placed(next, e)
+        val next = current.toMutableList()
+        val ids = currentIds.toMutableList()
+        for (e in edits) place(next, ids, e)
         current = next
+        currentIds = ids
         return true
     }
 
@@ -725,38 +779,57 @@ class EditStack(
      */
     fun applyStyle(styleEdits: List<Edit>, styleMasks: Map<String, LayerMask> = emptyMap()): Boolean {
         if (!applyAll(styleEdits)) return false
+        // Las mascaras del estilo vienen por herramienta (es su formato) y aqui pasan al id
+        // de la capa que ha quedado en la pila para esa herramienta.
         val tocadas = styleEdits.map { it.toolId }.toSet()
-        currentMasks = (currentMasks - tocadas) +
-            styleMasks.filterKeys { it in tocadas }.filterValues { !it.isEmpty }
+        val idsTocados = current.indices.filter { current[it].toolId in tocadas }
+        currentMasks = (currentMasks - idsTocados.map { currentIds[it] }.toSet()) +
+            idsTocados.mapNotNull { i ->
+                styleMasks[current[i].toolId]?.takeIf { !it.isEmpty }?.let { currentIds[i] to it }
+            }
         return true
     }
 
     /** Elimina el edit de una herramienta (equivale a restablecerla). Devuelve true si habia algo. */
     fun removeTool(toolId: String): Boolean {
         if (current.none { it.toolId == toolId }) return false
-        pushUndo()
-        current = current.filterNot { it.toolId == toolId }
-        // La mascara se va con la capa: dejarla huerfana reapareceria al volver a aplicar
-        // la herramienta, con un recorte que el usuario ya no recuerda haber pintado.
-        currentMasks = currentMasks - toolId
+        removeWhere { current[it].toolId == toolId }
         return true
     }
 
-    fun maskFor(toolId: String): LayerMask? = currentMasks[toolId]
+    /** Elimina la capa [layerId] con su mascara. Devuelve true si estaba. */
+    fun removeLayer(layerId: String): Boolean {
+        if (layerId !in currentIds) return false
+        removeWhere { currentIds[it] == layerId }
+        return true
+    }
 
-    /** Fija (o borra, si queda vacia) la mascara de una capa. */
-    fun setMask(toolId: String, mask: LayerMask?) {
+    private inline fun removeWhere(crossinline gone: (Int) -> Boolean) {
         pushUndo()
-        currentMasks = if (mask == null || mask.isEmpty) currentMasks - toolId
-        else currentMasks + (toolId to mask)
+        val quitar = current.indices.filter(gone)
+        val idsQuitados = quitar.map { currentIds[it] }.toSet()
+        current = current.filterIndexed { i, _ -> i !in quitar }
+        currentIds = currentIds.filterIndexed { i, _ -> i !in quitar }
+        // La mascara se va con la capa: dejarla huerfana reapareceria al volver a aplicar
+        // la herramienta, con un recorte que el usuario ya no recuerda haber pintado.
+        currentMasks = currentMasks - idsQuitados
+    }
+
+    fun maskFor(layerId: String): LayerMask? = currentMasks[layerId]
+
+    /** Fija (o borra, si queda vacia) la mascara de la capa [layerId]. */
+    fun setMask(layerId: String, mask: LayerMask?) {
+        pushUndo()
+        currentMasks = if (mask == null || mask.isEmpty) currentMasks - layerId
+        else currentMasks + (layerId to mask)
     }
 
     /**
-     * Sustituye el edit de una capa CONSERVANDO su posicion en la pila (a diferencia de apply,
-     * que la manda al final). Es lo que necesita el editor de capas al retocar una ya aplicada.
+     * Sustituye el edit de la capa [layerId] CONSERVANDO su posicion en la pila (a diferencia
+     * de apply, que la manda al final).
      */
-    fun replaceInPlace(edit: Edit): Boolean {
-        val index = current.indexOfFirst { it.toolId == edit.toolId }
+    fun replaceInPlace(layerId: String, edit: Edit): Boolean {
+        val index = currentIds.indexOf(layerId)
         if (index < 0) return false
         pushUndo()
         current = current.toMutableList().apply { set(index, edit) }
@@ -820,8 +893,9 @@ class EditStack(
 
     fun undo(): Boolean {
         val previous = undoStack.removeLastOrNull() ?: return false
-        redoStack.addLast(Snapshot(current, currentMasks, geometry))
+        redoStack.addLast(Snapshot(current, currentIds, currentMasks, geometry))
         current = previous.edits
+        currentIds = previous.ids
         currentMasks = previous.masks
         geometry = previous.geometry
         return true
@@ -829,8 +903,9 @@ class EditStack(
 
     fun redo(): Boolean {
         val next = redoStack.removeLastOrNull() ?: return false
-        undoStack.addLast(Snapshot(current, currentMasks, geometry))
+        undoStack.addLast(Snapshot(current, currentIds, currentMasks, geometry))
         current = next.edits
+        currentIds = next.ids
         currentMasks = next.masks
         geometry = next.geometry
         return true
@@ -839,12 +914,29 @@ class EditStack(
     /**
      * Deja la pila en [edits] y el encuadre en [geometry], en UN solo paso de deshacer: es
      * lo que necesita "Quitar todo", que por eso se puede deshacer entero (#120).
+     *
+     * Cada edit reutiliza el id de la capa de su herramienta, si la hay, y con el su mascara.
      */
     fun reset(edits: List<Edit>, geometry: GeometryModel = this.geometry) {
         pushUndo()
+        val usados = HashSet<String>()
+        val ids = edits.map { e ->
+            val i = current.indexOfFirst { it.toolId == e.toolId }
+            val id = if (i >= 0) currentIds[i] else newId()
+            if (usados.add(id)) id else newId().also { usados.add(it) }
+        }
         current = edits.toList()
-        currentMasks = currentMasks.filterKeys { key -> edits.any { it.toolId == key } }
+        currentIds = ids
+        currentMasks = currentMasks.filterKeys { it in usados }
         this.geometry = geometry
+    }
+
+    /** Lleva la capa de [toolId] al final con [edit] (o la crea), conservando su id. */
+    private fun moveToEnd(toolId: String, edit: Edit) {
+        val i = current.indexOfFirst { it.toolId == toolId }
+        val id = if (i >= 0) currentIds[i] else newId()
+        current = current.filterNot { it.toolId == toolId } + edit
+        currentIds = currentIds.filterIndexed { j, _ -> j != i } + id
     }
 
     /** Anade un punto de control selectivo (fusiona en el edit Selective existente). */
@@ -852,7 +944,7 @@ class EditStack(
         pushUndo()
         val existing = current.filterIsInstance<Edit.Selective>().firstOrNull()
         val points = existing?.points.orEmpty() + point
-        current = current.filterNot { it.toolId == Tool.SELECTIVE } + Edit.Selective(points)
+        moveToEnd(Tool.SELECTIVE, Edit.Selective(points))
     }
 
     /** Sustituye el punto de la posicion index. */
@@ -869,14 +961,19 @@ class EditStack(
 
     /** Elimina el punto de la posicion index. */
     fun removeSelectivePoint(index: Int) {
-        pushUndo()
-        current = current.mapNotNull { edit ->
-            if (edit is Edit.Selective) {
-                val pts = edit.points.toMutableList().apply { removeAt(index.coerceIn(0, size - 1)) }
-                if (pts.isEmpty()) null else Edit.Selective(pts)
-            } else {
-                edit
-            }
+        val i = current.indexOfFirst { it is Edit.Selective }
+        if (i < 0) {
+            pushUndo()
+            return
+        }
+        val edit = current[i] as Edit.Selective
+        val pts = edit.points.toMutableList().apply { removeAt(index.coerceIn(0, size - 1)) }
+        if (pts.isEmpty()) {
+            // Sin puntos la capa desaparece, y su mascara con ella, como en [removeTool].
+            removeWhere { it == i }
+        } else {
+            pushUndo()
+            current = current.toMutableList().apply { set(i, Edit.Selective(pts)) }
         }
     }
 
@@ -889,7 +986,7 @@ class EditStack(
         pushUndo()
         val existing = current.filterIsInstance<Edit.Heal>().firstOrNull()
         val strokes = existing?.strokes.orEmpty() + added
-        current = current.filterNot { it.toolId == Tool.HEAL } + Edit.Heal(strokes)
+        moveToEnd(Tool.HEAL, Edit.Heal(strokes))
     }
 
     fun selectivePoints(): List<ControlPoint> =
@@ -898,12 +995,12 @@ class EditStack(
     fun healStrokes(): List<HealStroke> =
         current.filterIsInstance<Edit.Heal>().firstOrNull()?.strokes.orEmpty()
 
-    fun toState(): EditState = EditState(current, currentMasks)
+    fun toState(): EditState = EditState(current, currentMasks, currentIds)
 
     fun toJson(): String = json.encodeToString(EditState.serializer(), toState())
 
     private fun pushUndo() {
-        undoStack.addLast(Snapshot(current, currentMasks, geometry))
+        undoStack.addLast(Snapshot(current, currentIds, currentMasks, geometry))
         // Cada trazo de sanado o punto selectivo guarda una instantanea con la lista
         // ACUMULADA, asi que sin tope la memoria crece con el cuadrado del numero de
         // trazos. Al pasar del tope se descarta la instantanea mas antigua.
@@ -934,7 +1031,20 @@ class EditStack(
             return fromState(state)
         }
 
-        fun fromState(state: EditState): EditStack =
-            EditStack(state.edits.filterNot { it is Edit.DoubleExpo && it.uri == null }, state.masks)
+        fun fromState(state: EditState): EditStack {
+            // La capa descartada se lleva su id: si no, los ids se desalinean y se ignoran.
+            val vale = state.edits.map { !(it is Edit.DoubleExpo && it.uri == null) }
+            val ids = state.ids.takeIf { it.size == state.edits.size }?.filterIndexed { i, _ -> vale[i] }
+            return EditStack(state.edits.filterIndexed { i, _ -> vale[i] }, state.masks, ids)
+        }
+
+        /**
+         * JSON de una lista de capas sin ids ni mascaras: el formato de estilos y codigos de
+         * look, que no cambia con #409. Los ids se asignan al aplicarlos.
+         */
+        fun editsJson(edits: List<Edit>): String =
+            json.encodeToString(EditState.serializer(), EditState(edits))
+
+        private fun newId(): String = java.util.UUID.randomUUID().toString()
     }
 }

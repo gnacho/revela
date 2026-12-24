@@ -56,9 +56,9 @@ class LayerLabelTest {
     @Test
     fun rowsCarryTheDetailAndDefaultToNone() {
         val edits = listOf(app.revela.core.Edit.Ambiance(0.3f), app.revela.core.Edit.Exposure(stops = 0.6f))
-        val sin = app.revela.core.LayerList.rows(edits, emptySet()) { it.toolId }
+        val sin = app.revela.core.LayerList.rows(app.revela.core.EditStack(edits), emptySet()) { it.toolId }
         assertEquals(listOf("", ""), sin.map { it.detail })
-        val con = app.revela.core.LayerList.rows(edits, emptySet(), detailFor = { "d:" + it.toolId }) { it.toolId }
+        val con = app.revela.core.LayerList.rows(app.revela.core.EditStack(edits), emptySet(), detailFor = { "d:" + it.toolId }) { it.toolId }
         assertEquals(listOf("d:${Tool.AMBIANCE}", "d:${Tool.EXPOSURE}"), con.map { it.detail })
         // La etiqueta principal no cambia: el detalle va aparte, como subtitulo.
         assertEquals(listOf(Tool.AMBIANCE, Tool.EXPOSURE), con.map { it.label })

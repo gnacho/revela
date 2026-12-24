@@ -14,7 +14,7 @@ class LookCodecTest {
             apply(Edit.Contrast(-0.1f))
             apply(Edit.Saturation(0.4f))
         }
-        return CustomStyle(id = "x", name = name, editsJson = stack.toJson())
+        return CustomStyle(id = "x", name = name, editsJson = EditStack.editsJson(stack.edits))
     }
 
     @Test
@@ -175,6 +175,6 @@ class LookCodecTest {
             apply(Edit.Drama())
             apply(Edit.Vintage())
         }
-        return CustomStyle("x", "pila larga", stack.toJson())
+        return CustomStyle("x", "pila larga", EditStack.editsJson(stack.edits))
     }
 }
