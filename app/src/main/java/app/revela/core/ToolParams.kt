@@ -194,7 +194,10 @@ object ToolParams {
      * haya dos listas que puedan separarse.
      */
     fun ofVignette(edit: Edit.Vignette): List<Bound<Edit.Vignette>> = listOf(
-        Bound(OUTER, 0f, 1f, edit.strength) { edit.copy(strength = it) },
+        // Brillo exterior como en Snapseed (#405): a la derecha aclara, a la izquierda
+        // oscurece. Se guarda como `strength` = cuanto oscurece, que es lo que ya hay en las
+        // sesiones, asi que lo que se ensena es su opuesto.
+        Bound(OUTER, -1f, 1f, -edit.strength) { edit.copy(strength = -it) },
         Bound(INNER, -1f, 1f, edit.inner) { edit.copy(inner = it) }
     )
 

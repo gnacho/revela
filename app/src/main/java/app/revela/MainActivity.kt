@@ -3876,10 +3876,12 @@ fun EditorScreen(
                                         val currentV = workingVignette
                                             ?: stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()
                                             ?: app.revela.core.OpeningLook.vignette()
+                                        // Brillo exterior = -strength, en los dos sentidos (#405).
                                         ParamSlider(
                                             stringResource(R.string.outer_brightness),
-                                            currentV.strength
-                                        ) { workingVignette = currentV.copy(strength = it) }
+                                            -currentV.strength,
+                                            range = -1f..1f
+                                        ) { workingVignette = currentV.copy(strength = -it) }
                                         ParamSlider(
                                             stringResource(R.string.inner_brightness),
                                             currentV.inner,
