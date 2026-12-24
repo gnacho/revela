@@ -159,6 +159,7 @@ import app.revela.core.ParamSwipe
 import app.revela.core.ToolParams
 import app.revela.core.HiddenLayers
 import app.revela.core.LayerList
+import app.revela.core.StackClipboard
 import app.revela.render.ExportProcessor
 import app.revela.core.withFace
 import app.revela.render.FaceFinder
@@ -674,6 +675,7 @@ fun EditorScreen(
     var showLayers by remember { mutableStateOf(false) }
     var showTip by remember { mutableStateOf<String?>(null) }
     var hiddenLayers by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var copiedStack by remember { mutableStateOf(StackClipboard.load(context.filesDir)) }
     var lookThumbs by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
 
     // Estilos personalizados
@@ -6149,6 +6151,8 @@ fun EditorScreen(
             canUndo = stack.canUndo,
             canRedo = stack.canRedo,
             canRevert = stack.edits.isNotEmpty() || geometry != GeometryModel(),
+            canCopy = stack.edits.isNotEmpty(),
+            canPaste = copiedStack != null,
             onUndo = {
                 if (stack.undo()) {
                     geometryState.value = stack.geometry
@@ -6166,6 +6170,25 @@ fun EditorScreen(
                 }
             },
             onRevert = { revertAll() },
+            onCopy = {
+                // Copiar no cierra la hoja: se puede pegar aqui mismo y en otra foto.
+                // Se refresca el estado para que "Pegar" aparezca al momento.
+                StackClipboard.save(context.filesDir, stack, hiddenLayers)
+                copiedStack = StackClipboard.load(context.filesDir)
+            },
+            onPaste = { replace ->
+                val c = copiedStack
+                if (c != null) {
+                    val idMap = stack.paste(StackClipboard.stackOf(c), replace)
+                    if (idMap.isNotEmpty()) {
+                        hiddenLayers = StackClipboard.pastedHidden(hiddenLayers, c, idMap, replace)
+                        stackVersion++
+                        persistSession()
+                        persistHidden()
+                        showLayers = false
+                    }
+                }
+            },
             onToggle = { row ->
                 hiddenLayers = if (row.hidden) hiddenLayers - row.layerId else hiddenLayers + row.layerId
                 stackVersion++

@@ -358,6 +358,11 @@
     <string name="layers_revert">Revert all</string>
     <string name="layer_delete">Delete layer</string>
     <string name="layer_insert_after">Insert after</string>
+    <string name="layers_copy">Copy edits</string>
+    <string name="layers_paste">Paste edits</string>
+    <string name="paste_message">Insert adds the copied edits after the selected step, or on top. Replace swaps all current edits for them.</string>
+    <string name="paste_insert">Insert</string>
+    <string name="paste_replace">Replace</string>
     <string name="brush_show_mask">Show mask</string>
     <string name="layer_mask">Mask layer</string>
     <string name="layer_mask_edit">Edit layer mask</string>
