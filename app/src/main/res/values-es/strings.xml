@@ -357,6 +357,7 @@
     <string name="mask_hint">Pinta donde se aplica esta capa. Sin trazos se aplica a toda la foto.</string>
     <string name="mask_hint_inverted">Pinta donde NO se aplica esta capa.</string>
     <string name="mask_invert">Invertir</string>
+    <string name="mask_eraser">Goma</string>
     <string name="mask_clear">Borrar mascara</string>
 
     <!-- Formatos de exportacion y valores con unidad -->
