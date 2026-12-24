@@ -771,6 +771,9 @@ fun EditorScreen(
     var maskTarget by remember { mutableStateOf<String?>(null) }
     var maskInverted by remember { mutableStateOf(false) }
     var maskStrokes by remember { mutableStateOf<List<app.revela.core.HealStroke>>(emptyList()) }
+    // Opacidad de cada trazo de mascara y la que tiene el pincel ahora (#408).
+    var maskOpacities by remember { mutableStateOf<List<Float>>(emptyList()) }
+    var maskOpacity by remember { mutableFloatStateOf(1f) }
     var hpLeft by remember { mutableStateOf<ControlPoint?>(null) }
     var hpRight by remember { mutableStateOf<ControlPoint?>(null) }
     var hpMouth by remember { mutableStateOf<ControlPoint?>(null) }
@@ -911,6 +914,8 @@ fun EditorScreen(
                 // empezar de cero.
                 val existing = maskTarget?.let { stack.maskFor(it) }
                 maskStrokes = existing?.strokes.orEmpty()
+                maskOpacities = existing?.let { m -> m.strokes.indices.map { m.opacityOf(it) } }.orEmpty()
+                maskOpacity = 1f
                 maskInverted = existing?.inverted ?: false
                 strokeX.clear(); strokeBreaks.clear()
                 strokeY.clear()
@@ -1032,6 +1037,7 @@ fun EditorScreen(
         // La mascara en curso se descarta; la que ya estaba guardada no se toca.
         maskTarget = null
         maskStrokes = emptyList()
+        maskOpacities = emptyList()
     }
 
     fun openTool(t: EditorTool) {
@@ -1223,12 +1229,18 @@ fun EditorScreen(
      * Mascaras a usar en el render: las guardadas, mas la que se esta pintando ahora
      * mismo, para que el preview ensene el recorte segun se dibuja.
      */
+    fun pendingMask(): app.revela.core.LayerMask {
+        val enCurso = strokeX.isNotEmpty()
+        val strokes = if (!enCurso) maskStrokes
+        else maskStrokes + app.revela.core.HealStroke(pendingRadius, strokeX.toList(), strokeY.toList())
+        val ops = if (!enCurso) maskOpacities else maskOpacities + maskOpacity
+        return app.revela.core.LayerMask.of(strokes, maskInverted, ops)
+    }
+
     fun effectiveMasks(): Map<String, app.revela.core.LayerMask> {
         val target = maskTarget ?: return stack.masks
         if (activeTool != EditorTool.MASK) return stack.masks
-        val pending = if (strokeX.isEmpty()) maskStrokes
-        else maskStrokes + app.revela.core.HealStroke(pendingRadius, strokeX.toList(), strokeY.toList())
-        return stack.masks + (target to app.revela.core.LayerMask(pending, maskInverted))
+        return stack.masks + (target to pendingMask())
     }
 
     /** Etiqueta legible de una capa (nombre de la herramienta que la genero). */
@@ -2985,6 +2997,7 @@ fun EditorScreen(
                                                         xs = strokeX.toList(),
                                                         ys = strokeY.toList()
                                                     )
+                                                    maskOpacities = maskOpacities + maskOpacity
                                                     strokeX.clear(); strokeBreaks.clear()
                                                     strokeY.clear()
                                                 }
@@ -3003,14 +3016,20 @@ fun EditorScreen(
                                     val f = app.revela.core.FrameTouch.toFrame(x, y, g)
                                     return Offset(f.first * size.width, f.second * size.height)
                                 }
-                                for (st in maskStrokes) {
+                                // La goma se ve en rojo y el resto en verde, mas tenue cuanto
+                                // menos opaco es el trazo (#408).
+                                fun tono(op: Float) = if (op <= 0f) Color(0xFFF44336).copy(alpha = 0.25f)
+                                else tint.copy(alpha = 0.35f * (0.4f + 0.6f * op))
+                                for ((n, st) in maskStrokes.withIndex()) {
                                     val rs = st.radiusNorm * size.minDimension
+                                    val c = tono(maskOpacities.getOrElse(n) { 1f })
                                     for (i in st.xs.indices) {
-                                        drawCircle(tint, radius = rs, center = enLaCaja(st.xs[i], st.ys[i]))
+                                        drawCircle(c, radius = rs, center = enLaCaja(st.xs[i], st.ys[i]))
                                     }
                                 }
+                                val cEnCurso = tono(maskOpacity)
                                 for (i in strokeX.indices) {
-                                    drawCircle(tint, radius = r, center = enLaCaja(strokeX[i], strokeY[i]))
+                                    drawCircle(cEnCurso, radius = r, center = enLaCaja(strokeX[i], strokeY[i]))
                                 }
                             }
                         }
@@ -4157,6 +4176,28 @@ fun EditorScreen(
                                                 app.revela.core.ParamFormat.percentValue((brushSize * 100).toInt())
                                             )
                                         )
+                                        // Opacidad del pincel de Pilas en cinco pasos; 0 es la
+                                        // goma, como en Snapseed (#408).
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState())
+                                        ) {
+                                            app.revela.core.LayerMask.OPACITY_STEPS.forEach { op ->
+                                                FilterChip(
+                                                    selected = maskOpacity == op,
+                                                    onClick = { maskOpacity = op },
+                                                    label = {
+                                                        Text(
+                                                            if (op == 0f) stringResource(R.string.mask_eraser)
+                                                            else "${(op * 100).toInt()}",
+                                                            maxLines = 1
+                                                        )
+                                                    }
+                                                )
+                                            }
+                                        }
                                         Row(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             modifier = Modifier
@@ -4171,6 +4212,7 @@ fun EditorScreen(
                                             OutlinedButton(
                                                 onClick = {
                                                     maskStrokes = emptyList()
+                                                    maskOpacities = emptyList()
                                                     strokeX.clear(); strokeBreaks.clear()
                                                     strokeY.clear()
                                                 },
@@ -5855,14 +5897,13 @@ fun EditorScreen(
                     }
                     EditorTool.MASK -> {
                         maskTarget?.let { id ->
-                            val strokes = if (strokeX.isEmpty()) maskStrokes
-                            else maskStrokes + app.revela.core.HealStroke(pendingRadius, strokeX.toList(), strokeY.toList())
-                            stack.setMask(id, app.revela.core.LayerMask(strokes, maskInverted))
+                            stack.setMask(id, pendingMask())
                             stackVersion++
                             persistSession()
                         }
                         maskTarget = null
                         maskStrokes = emptyList()
+                        maskOpacities = emptyList()
                         strokeX.clear(); strokeBreaks.clear()
                         strokeY.clear()
                     }
