@@ -96,6 +96,15 @@ fun toolForLayer(toolId: String): EditorTool? {
 }
 
 /**
+ * Las capas que se quedan en su sitio al reabrir [tool] desde la fila [rowToolId] (#407).
+ * Ajustar imagen confirma de una vez todas sus capas de valor suelto, asi que se anclan
+ * todas; el resto de herramientas tiene una sola capa, la de la fila.
+ */
+fun layersKeptInPlace(tool: EditorTool, rowToolId: String): Set<String> =
+    if (tool == EditorTool.TUNE) TuneParam.entries.map { it.toolId }.toSet() + rowToolId
+    else setOf(rowToolId)
+
+/**
  * Que hacer al tocar la fila de una capa.
  *
  * Esto podria ser un `if` en el sitio donde se pulsa, y lo era: el `if` decidia mal para

@@ -834,6 +834,11 @@ fun EditorScreen(
         }
     }
 
+    // El ancla de #407 dura lo que dura la visita a la herramienta reabierta desde la lista.
+    LaunchedEffect(activeTool) {
+        if (activeTool == null) stack.keepInPlace = emptySet()
+    }
+
     // Inicializa el estado de trabajo al entrar en cada herramienta geometrica
     LaunchedEffect(activeTool) {
         /**
@@ -6139,6 +6144,8 @@ fun EditorScreen(
                 when (val destino = layerReopen(row.toolId)) {
                     is LayerReopen.OpenTool -> {
                         showLayers = false
+                        // Retocar un paso de la pila lo deja en su sitio (#407).
+                        stack.keepInPlace = layersKeptInPlace(destino.tool, row.toolId)
                         openTool(destino.tool)
                     }
                     LayerReopen.OpenLooks -> {
