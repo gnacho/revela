@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -119,7 +120,22 @@ fun VintagePanel(
         ParamSlider(stringResource(R.string.vignette_strength), cur.vignette) {
             onEdit(cur.copy(vignette = it))
         }
-        Text(stringResource(R.string.vignette_center_hint), color = Ui.textDim, fontSize = 11.sp)
+        // Desenfoque de la vineta, como en Snapseed (#400).
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = cur.vignetteBlur,
+                    onValueChange = { onEdit(cur.copy(vignetteBlur = it)) },
+                    role = androidx.compose.ui.semantics.Role.Switch
+                ),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            Text(stringResource(R.string.vignette_blur), color = Ui.text, fontSize = 12.sp)
+            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = cur.vignetteBlur, onCheckedChange = null)
+        }
+        Text(stringResource(R.string.vintage_center_hint), color = Ui.textDim, fontSize = 11.sp)
         FilterActions(onReset, onApply)
     }
 }

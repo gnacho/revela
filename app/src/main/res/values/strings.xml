@@ -176,6 +176,7 @@
     <string name="grain_size">Grain size</string>
     <string name="coloured_grain">Coloured grain</string>
     <string name="grain">Grain</string>
+    <string name="vintage_center_hint">Tap the photo to move the centre of the vignette.</string>
     <string name="vignette_center_hint">Tap the photo to move the centre of the vignette, pinch to resize it.</string>
     <string name="luminance">Luminance</string>
     <string name="curve_soft">Soft contrast</string>
@@ -465,6 +466,7 @@
     <string name="vintage_cool">Cool</string>
     <string name="vintage_sepia">Sepia</string>
     <string name="vintage_magenta">Magenta</string>
+    <string name="vignette_blur">Blur edges</string>
     <string name="vignette_strength">Vignette</string>
     <string name="film_classic">Classic</string>
     <string name="film_warm">Warm</string>

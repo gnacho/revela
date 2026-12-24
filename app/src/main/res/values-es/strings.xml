@@ -176,6 +176,7 @@
     <string name="grain_size">Tamaño del grano</string>
     <string name="coloured_grain">Grano de color</string>
     <string name="grain">Grano</string>
+    <string name="vintage_center_hint">Toca la foto para mover el centro de la viñeta.</string>
     <string name="vignette_center_hint">Toca la foto para mover el centro de la viñeta, y pellizca para cambiar su tamaño.</string>
     <string name="luminance">Luminancia</string>
     <string name="curve_soft">Contraste suave</string>
@@ -460,6 +461,7 @@
     <string name="vintage_cool">Frío</string>
     <string name="vintage_sepia">Sepia</string>
     <string name="vintage_magenta">Magenta</string>
+    <string name="vignette_blur">Desenfocar bordes</string>
     <string name="vignette_strength">Viñeta</string>
     <string name="film_classic">Clásica</string>
     <string name="film_warm">Cálida</string>
