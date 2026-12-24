@@ -24,6 +24,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,6 +52,8 @@ fun LayersSheet(
     canUndo: Boolean,
     canRedo: Boolean,
     canRevert: Boolean,
+    canCopy: Boolean,
+    canPaste: Boolean,
     onToggle: (LayerRow) -> Unit,
     onEdit: (LayerRow) -> Unit,
     onInsertAfter: (LayerRow) -> Unit,
@@ -56,8 +62,11 @@ fun LayersSheet(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onRevert: () -> Unit,
+    onCopy: () -> Unit,
+    onPaste: (replace: Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var showPaste by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.layers_title)) },
@@ -77,6 +86,21 @@ fun LayersSheet(
                     }
                     TextButton(onClick = onRevert, enabled = canRevert) {
                         Text(stringResource(R.string.layers_revert), color = if (canRevert) Color(0xFFD32F2F) else Ui.textDim)
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    TextButton(onClick = onCopy, enabled = canCopy) {
+                        Text(stringResource(R.string.layers_copy))
+                    }
+                    if (canPaste) {
+                        TextButton(onClick = { showPaste = true }) {
+                            Text(stringResource(R.string.layers_paste))
+                        }
                     }
                 }
             if (rows.isEmpty()) {
@@ -165,6 +189,37 @@ fun LayersSheet(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+        }
+    )
+
+    if (showPaste) {
+        PasteStackDialog(
+            onInsert = { showPaste = false; onPaste(false) },
+            onReplace = { showPaste = false; onPaste(true) },
+            onDismiss = { showPaste = false }
+        )
+    }
+}
+
+/** Eleccion entre Insertar y Reemplazar al pegar una pila copiada (#409). */
+@Composable
+private fun PasteStackDialog(
+    onInsert: () -> Unit,
+    onReplace: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.layers_paste)) },
+        text = { Text(stringResource(R.string.paste_message)) },
+        confirmButton = {
+            Row {
+                TextButton(onClick = onInsert) { Text(stringResource(R.string.paste_insert)) }
+                TextButton(onClick = onReplace) { Text(stringResource(R.string.paste_replace)) }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
     )
 }

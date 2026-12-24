@@ -855,6 +855,54 @@ class EditStack(
         return true
     }
 
+    /**
+     * Pega la pila [source] en esta, reemplazando (Replace) o insertandola (Insert).
+     *
+     * Cada capa de [source] recibe un id nuevo, para que dos pegados de la misma pila sean
+     * independientes y sus mascaras y ocultaciones no se toquen entre si (#409). Las mascaras
+     * viajan con su capa, re-claveadas al id nuevo, y las que no casan con una capa pegada se
+     * descartan.
+     *
+     * Replace deja exactamente las capas y mascaras de [source]. El encuadre no se toca, que
+     * es lo que "la geometria no se copia" quiere decir aqui. Insert mete el bloque entero
+     * justo detras del slot [insertAfter], o encima si no hay, sin tocar lo que ya habia.
+     *
+     * En Insert, si esta pila ya lleva una doble exposicion, la del origen se salta con su
+     * mascara e id oculto: solo puede haber una (#416, decision del 24-Dic-2026). Replace no
+     * salta nada.
+     *
+     * Un solo paso de deshacer para todo, de modo que un deshacer lo revierte entero (#226).
+     *
+     * Devuelve el mapa id-origen -> id-nuevo de las capas pegadas (vacio si no se pego nada),
+     * que es lo que el que llama necesita para trasladar las ocultaciones.
+     */
+    fun paste(source: EditStack, replace: Boolean): Map<String, String> {
+        if (source.edits.isEmpty()) return emptyMap()
+        // En Insert, si ya hay una doble exposicion, la del origen se salta (con su mascara
+        // e id oculto): solo puede haber una (#416). Replace no salta nada.
+        val skipDouble = !replace && current.any { it is Edit.DoubleExpo }
+        val keep = source.edits.indices.filter { i -> !(skipDouble && source.edits[i] is Edit.DoubleExpo) }
+        val idMap = HashMap<String, String>(keep.size)
+        for (i in keep) idMap[source.layerIds[i]] = newId()
+        val newEdits = keep.map { source.edits[it] }
+        val newIds = keep.map { idMap.getValue(source.layerIds[it]) }
+        val newMasks = source.layerMasks.mapNotNull { (id, m) -> idMap[id]?.let { it to m } }.toMap()
+        pushUndo()
+        if (replace) {
+            current = newEdits
+            currentIds = newIds
+            currentMasks = newMasks
+        } else {
+            val slotIndex = insertAfter?.let { currentIds.indexOf(it) } ?: -1
+            val at = if (slotIndex >= 0) slotIndex + 1 else currentIds.size
+            current = current.toMutableList().apply { addAll(at, newEdits) }
+            currentIds = currentIds.toMutableList().apply { addAll(at, newIds) }
+            currentMasks = currentMasks + newMasks
+            if (slotIndex >= 0) insertAfter = null
+        }
+        return idMap
+    }
+
     /** Elimina el edit de una herramienta (equivale a restablecerla). Devuelve true si habia algo. */
     fun removeTool(toolId: String): Boolean {
         if (current.none { it.toolId == toolId }) return false
