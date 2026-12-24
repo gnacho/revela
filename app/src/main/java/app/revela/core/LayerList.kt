@@ -82,30 +82,29 @@ object LayerList {
         )
 
     /**
-     * Edits que se deben renderizar: los que no estan ocultos y no son de valor neutro.
-     *
-     * [hidden] va por HERRAMIENTA, como todo el lado del render; las ocultas por capa se
-     * traducen antes con [EditStack.toolIdsOf].
-     */
-    fun visibleEdits(edits: List<Edit>, hidden: Set<String>): List<Edit> =
-        edits.filterNot { it.toolId in hidden }
-
-    /**
      * La pila tal y como se esta viendo: sin las capas ocultas.
      *
      * Ocultar una capa es como se compara con y sin un ajuste, asi que lo que se pinta es
      * esto y lo que se guarda en el fichero tambien. Las capas ocultas siguen en la pila
      * que se persiste, que es justo lo que permite volver a mostrarlas con sus valores.
      *
-     * [hidden] va por herramienta, como en [visibleEdits].
+     * [hidden] va por id de capa (#409), no por herramienta: con una herramienta repetida,
+     * ocultar una visita no puede llevarse por delante las otras.
      */
     fun visibleStack(stack: EditStack, hidden: Set<String>): EditStack =
         if (hidden.isEmpty()) stack
-        else EditStack(visibleEdits(stack.edits, hidden), stack.masks)
-            // El encuadre viaja con ella aunque hoy nadie se lo pregunte a esta copia: una
-            // pila que dice tener el marco entero cuando la de verdad esta recortada es una
-            // trampa esperando al siguiente que la lea.
-            .also { it.adoptGeometry(stack.geometry) }
+        else {
+            val indices = stack.edits.indices.filter { stack.layerIds[it] !in hidden }
+            EditStack(
+                indices.map { stack.edits[it] },
+                stack.layerMasks,
+                indices.map { stack.layerIds[it] }
+            )
+                // El encuadre viaja con ella aunque hoy nadie se lo pregunte a esta copia: una
+                // pila que dice tener el marco entero cuando la de verdad esta recortada es una
+                // trampa esperando al siguiente que la lea.
+                .also { it.adoptGeometry(stack.geometry) }
+        }
 
     /**
      * Las capas ocultas que siguen teniendo capa.

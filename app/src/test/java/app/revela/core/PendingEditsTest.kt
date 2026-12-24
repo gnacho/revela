@@ -13,45 +13,46 @@ class PendingEditsTest {
     private val bnw = Edit.Bnw(filter = "orange")
     private val grain = Edit.Grain(0.4f)
 
+    private fun pila(vararg edits: Edit) = EditStack(edits.toList())
+
     @Test
     fun `sin nada en curso la pila sale tal cual`() {
-        val pila = listOf(bnw, grain)
-        assertEquals(pila, PendingEdits.resolve(pila, null, null))
+        assertEquals(listOf(bnw, grain), PendingEdits.resolve(pila(bnw, grain), null, null).edits)
     }
 
     @Test
     fun `el borrado en curso quita solo su herramienta`() {
-        val out = PendingEdits.resolve(listOf(bnw, grain), Tool.BNW, null)
-        assertEquals(listOf(grain), out)
+        val out = PendingEdits.resolve(pila(bnw, grain), Tool.BNW, null)
+        assertEquals(listOf(grain), out.edits)
     }
 
     @Test
     fun `el borrado en curso no toca la pila guardada`() {
-        // MUTACION: resolve devuelve una lista nueva. Si tocara la de entrada, cerrar
+        // MUTACION: resolve devuelve una pila nueva. Si tocara la de entrada, cerrar
         // la herramienta no podria devolver el blanco y negro.
-        val pila = listOf(bnw, grain)
+        val pila = pila(bnw, grain)
         PendingEdits.resolve(pila, Tool.BNW, null)
-        assertEquals(listOf(bnw, grain), pila)
+        assertEquals(listOf(bnw, grain), pila.edits)
     }
 
     @Test
     fun `el edit en curso reemplaza al de su herramienta y pasa al final`() {
         val tocando = Edit.Bnw(filter = "red")
-        val out = PendingEdits.resolve(listOf(bnw, grain), null, tocando)
-        assertEquals(listOf(grain, tocando), out)
+        val out = PendingEdits.resolve(pila(bnw, grain), null, tocando)
+        assertEquals(listOf(grain, tocando), out.edits)
     }
 
     @Test
     fun `tocar un filtro despues de Color vuelve a ensenar blanco y negro`() {
         // Secuencia real: pulsas Color, te arrepientes y pulsas Rojo. Manda lo ultimo.
         val tocando = Edit.Bnw(filter = "red")
-        val out = PendingEdits.resolve(listOf(bnw, grain), Tool.BNW, tocando)
-        assertEquals(listOf(grain, tocando), out)
+        val out = PendingEdits.resolve(pila(bnw, grain), Tool.BNW, tocando)
+        assertEquals(listOf(grain, tocando), out.edits)
     }
 
     @Test
     fun `borrar una herramienta que no esta en la pila no cambia nada`() {
-        val pila = listOf(grain)
-        assertEquals(pila, PendingEdits.resolve(pila, Tool.BNW, null))
+        val pila = pila(grain)
+        assertEquals(listOf(grain), PendingEdits.resolve(pila, Tool.BNW, null).edits)
     }
 }

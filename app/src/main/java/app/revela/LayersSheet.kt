@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Visibility
@@ -32,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.revela.core.LayerList
 import app.revela.core.LayerRow
 
 /**
@@ -48,6 +50,7 @@ fun LayersSheet(
     canRevert: Boolean,
     onToggle: (LayerRow) -> Unit,
     onEdit: (LayerRow) -> Unit,
+    onInsertAfter: (LayerRow) -> Unit,
     onMask: (LayerRow) -> Unit,
     onDelete: (LayerRow) -> Unit,
     onUndo: () -> Unit,
@@ -111,6 +114,15 @@ fun LayersSheet(
                                 // tres lineas contra los botones (#368).
                                 if (row.detail.isNotEmpty()) {
                                     Text(text = row.detail, color = Ui.textDim, fontSize = 12.sp)
+                                }
+                            }
+                            if (row.layerId != LayerList.GEOMETRY_ROW) {
+                                IconButton(onClick = { onInsertAfter(row) }) {
+                                    Icon(
+                                        Icons.Outlined.Add,
+                                        contentDescription = stringResource(R.string.layer_insert_after),
+                                        tint = Ui.icon
+                                    )
                                 }
                             }
                             if (row.maskable) {

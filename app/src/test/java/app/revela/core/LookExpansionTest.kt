@@ -135,7 +135,7 @@ class LookExpansionTest {
         stack.apply(Edit.Look("push"))
         assertEquals(1, stack.edits.size, "el look no debe volcar sus capas en la pila")
         assertEquals(Tool.LOOK, stack.edits.first().toolId)
-        val json = EditState(stack.edits, stack.masks)
+        val json = EditState(stack.edits, stack.layerMasks)
         assertEquals(1, json.edits.size, "lo que va a disco es una capa")
     }
 }

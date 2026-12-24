@@ -8,6 +8,7 @@ import app.revela.core.EditStack
 import app.revela.core.FrameMath
 import app.revela.core.FramePipeline
 import app.revela.core.Look
+import app.revela.core.Tool
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -25,7 +26,6 @@ object ThumbRender {
     fun looks(
         base: BaseImage,
         stack: EditStack,
-        edits: List<Edit>,
         /**
          * La segunda foto de la doble exposicion de la pila, si la capa la tiene cargada.
          * Sin default a proposito, por lo mismo que en [forEdits]: la tira es la foto de
@@ -48,9 +48,12 @@ object ThumbRender {
         val baseImg = preparedBase(base, geometry, maxSide, buscarCara = true)
         val out = mutableMapOf<String, ImageBitmap>()
         for (look in Look.entries) {
-            val withoutLooks = edits.filterNot { it is Edit.Look }
-            val e = if (look.id == "none") withoutLooks else withoutLooks + Edit.Look(look.id)
-            out[look.id] = renderEdits(baseImg, stack, e, overlay, geometry)
+            // Copia sin paso: quitar el look que haya y poner este es lo que hace la tira, con
+            // las mascaras de las demas capas alineadas a sus ids (#409).
+            val s = EditStack(stack.edits, stack.layerMasks, stack.layerIds)
+            s.removeTool(Tool.LOOK)
+            if (look.id != "none") s.apply(Edit.Look(look.id))
+            out[look.id] = renderEdits(baseImg, s, overlay, geometry)
         }
         return out
     }
@@ -59,8 +62,7 @@ object ThumbRender {
     fun forEdits(
         base: BaseImage,
         stack: EditStack,
-        edits: List<Edit>,
-        /** Capas ocultas. Sin default: la tarjeta de la biblioteca tiene que ensenar lo mismo que el editor. */
+        /** Capas ocultas (por id de capa). Sin default: la tarjeta de la biblioteca tiene que ensenar lo mismo que el editor. */
         hidden: Set<String>,
         /**
          * La segunda foto de la doble exposicion, si la capa la tiene cargada. Sin default
@@ -71,14 +73,13 @@ object ThumbRender {
         geometry: app.revela.core.GeometryModel,
         maxSide: Int = MAX_SIDE
     ): ImageBitmap {
-        val visibles = app.revela.core.LayerList.visibleEdits(edits, hidden)
+        val visible = app.revela.core.LayerList.visibleStack(stack, hidden)
         return renderEdits(
             // La tarjeta de la biblioteca ensena la foto de OTRA sesion, asi que la cara la
             // busca ella: nadie se la puede pasar. Solo cuando la pila lleva un look con
             // capa de Retrato, que es lo unico que la necesita (#172).
-            preparedBase(base, geometry, maxSide, app.revela.core.LookExpansion.needsFace(visibles)),
-            app.revela.core.LayerList.visibleStack(stack, hidden),
-            visibles,
+            preparedBase(base, geometry, maxSide, app.revela.core.LookExpansion.needsFace(visible.edits)),
+            visible,
             overlay,
             geometry
         )
@@ -141,13 +142,12 @@ object ThumbRender {
     private fun renderEdits(
         prep: Prepared,
         stack: EditStack,
-        edits: List<Edit>,
         overlay: BaseImage?,
         geometry: app.revela.core.GeometryModel
     ): ImageBitmap {
         val copy = prep.px.copyOf()
         val (gFrame, gW, gH) = FramePipeline.apply(
-            copy, prep.w, prep.h, stack, edits,
+            copy, prep.w, prep.h, stack, stack.edits,
             overlay = overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) },
             // El trozo que sobrevive al recorte, que es contra lo que se miden la vineta, el
             // marco y el texto (#137, #202). El lienzo ya viene girado y enderezado, asi que
@@ -165,7 +165,7 @@ object ThumbRender {
         // tira, en la tarjeta de la biblioteca y en la miniatura de un estilo que lo lleve.
         // El lienzo sale del pase de marco porque Expand lo puede agrandar (#275).
         val bmp = mutableBitmap(gFrame, gW, gH)
-        TextCompositor.apply(bmp, edits, app.revela.core.FrameWindow.of(geometry, gW, gH))
+        TextCompositor.apply(bmp, stack.edits, app.revela.core.FrameWindow.of(geometry, gW, gH))
         // El MISMO rectangulo que acaban de usar la vineta, el marco y el texto, por lo
         // mismo que en la exportacion: calcularlo aparte dejaria el borde del marco medio
         // pixel fuera.

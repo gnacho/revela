@@ -79,8 +79,20 @@ object Tutorials {
      */
     val ids: Set<String> get() = tips.keys
 
+    /** Ids de herramientas que no abren un paso nuevo: recortar, girar y los looks. */
+    private val sinPasoNuevo = setOf("crop", "rotate", "looks")
+
+    /** Aviso de que cada visita anade un paso y de donde se retoca uno ya hecho (#409). */
+    private fun pasoNuevo(lang: String): String =
+        if (lang.startsWith("es", ignoreCase = true)) {
+            "Cada visita añade un paso nuevo. Para retocar uno, tócalo en Ver modificaciones."
+        } else {
+            "Each visit adds a new step. To change one, tap it in View edits."
+        }
+
     fun tipFor(toolId: String, lang: String): String? {
         val entry = tips[toolId.substringBefore(':')] ?: return null
-        return if (lang.startsWith("es", ignoreCase = true)) entry.first else entry.second
+        val texto = if (lang.startsWith("es", ignoreCase = true)) entry.first else entry.second
+        return if (toolId.substringBefore(':') in sinPasoNuevo) texto else "$texto ${pasoNuevo(lang)}"
     }
 }

@@ -319,7 +319,7 @@ class MirrorTest {
             HealStroke(radiusNorm = 0.1f, xs = listOf(0.2f), ys = listOf(0.5f))
         )))
         stack.mirror()
-        val m = stack.masks[Tool.DETAILS]
+        val m = stack.maskFor(stack.layerIds.single())
         assertTrue(m != null, "la mascara ha desaparecido")
         assertEquals(0.8f, m.strokes[0].xs[0], 1e-5f, "la mascara no se ha reflejado")
     }

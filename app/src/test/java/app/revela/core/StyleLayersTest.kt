@@ -44,7 +44,7 @@ class StyleLayersTest {
     private fun pintar(style: CustomStyle): IntArray {
         val px = fotoConDisco()
         val stack = EditStack.fromJson(style.editsJson)
-        FramePipeline.apply(px, w, h, stack, stack.edits, masks = stack.masks)
+        FramePipeline.apply(px, w, h, stack)
         return px
     }
 
@@ -131,7 +131,7 @@ class StyleLayersTest {
             mapOf(Tool.EXPOSURE to LayerMask(listOf(trazo())))
         ).toJson()
         val limpio = EditStack.fromJson(StyleLayers.reusableJson(json))
-        assertEquals(emptyMap(), limpio.masks, "el estilo no se lleva mascaras")
+        assertEquals(emptyMap(), limpio.layerMasks, "el estilo no se lleva mascaras")
         assertEquals(
             1f, limpio.edits.filterIsInstance<Edit.Exposure>().single().stops,
             "pero si la capa que recortaban"

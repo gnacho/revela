@@ -51,10 +51,10 @@ class ThumbRenderInstrumentedTest {
         val stack = EditStack(listOf(Edit.Bnw(filter = "neutral")))
 
         val conLaCapaOculta = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = setOf(Tool.BNW), overlay = null, geometry = GeometryModel()
+            base(), stack, hidden = setOf(Tool.BNW), overlay = null, geometry = GeometryModel()
         )
         val talCual = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = emptySet(), overlay = null, geometry = GeometryModel()
+            base(), stack, hidden = emptySet(), overlay = null, geometry = GeometryModel()
         )
 
         assertTrue(
@@ -72,10 +72,10 @@ class ThumbRenderInstrumentedTest {
         val stack = EditStack(listOf(Edit.Exposure(0.3f)))
 
         val a = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = emptySet(), overlay = null, geometry = GeometryModel()
+            base(), stack, hidden = emptySet(), overlay = null, geometry = GeometryModel()
         )
         val b = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = setOf(Tool.VIGNETTE), overlay = null, geometry = GeometryModel()
+            base(), stack, hidden = setOf(Tool.VIGNETTE), overlay = null, geometry = GeometryModel()
         )
 
         // Ocultar una herramienta que no esta en la pila no puede cambiar el render.
@@ -93,10 +93,10 @@ class ThumbRenderInstrumentedTest {
         val azul = BaseImage(IntArray(60 * 40) { Color.rgb(20, 40, 220) }, 60, 40)
 
         val conLaMezcla = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = emptySet(), overlay = azul, geometry = GeometryModel()
+            base(), stack, hidden = emptySet(), overlay = azul, geometry = GeometryModel()
         )
         val sinEspecificar = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = emptySet(), overlay = null, geometry = GeometryModel()
+            base(), stack, hidden = emptySet(), overlay = null, geometry = GeometryModel()
         )
 
         val mezclado = conLaMezcla.asAndroidBitmap().getPixel(30, 20)
@@ -113,11 +113,11 @@ class ThumbRenderInstrumentedTest {
         val azul = BaseImage(IntArray(60 * 40) { Color.rgb(20, 40, 220) }, 60, 40)
 
         val oculta = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = setOf(Tool.DOUBLE_EXPO), overlay = azul,
+            base(), stack, hidden = setOf(Tool.DOUBLE_EXPO), overlay = azul,
             geometry = GeometryModel()
         )
         val limpia = ThumbRender.forEdits(
-            base(), EditStack(), emptyList(), hidden = emptySet(), overlay = azul, geometry = GeometryModel()
+            base(), EditStack(), hidden = emptySet(), overlay = azul, geometry = GeometryModel()
         )
 
         assertEquals(
@@ -135,8 +135,8 @@ class ThumbRenderInstrumentedTest {
         val stack = EditStack(listOf(Edit.DoubleExpo(opacity = 1f, uri = "content://irrelevante")))
         val azul = BaseImage(IntArray(60 * 40) { Color.rgb(20, 40, 220) }, 60, 40)
 
-        val conLaMezcla = ThumbRender.looks(base(), stack, stack.edits, azul, geometry = GeometryModel())
-        val sinLaMezcla = ThumbRender.looks(base(), stack, stack.edits, null, geometry = GeometryModel())
+        val conLaMezcla = ThumbRender.looks(base(), stack, azul, geometry = GeometryModel())
+        val sinLaMezcla = ThumbRender.looks(base(), stack, null, geometry = GeometryModel())
 
         val mezclado = conLaMezcla.getValue("none").asAndroidBitmap().getPixel(30, 20)
         val solo = sinLaMezcla.getValue("none").asAndroidBitmap().getPixel(30, 20)
@@ -153,8 +153,8 @@ class ThumbRenderInstrumentedTest {
         val stack = EditStack(listOf(Edit.DoubleExpo(opacity = 1f, uri = "content://irrelevante")))
         val azul = BaseImage(IntArray(60 * 40) { Color.rgb(20, 40, 220) }, 60, 40)
 
-        val conLaMezcla = ThumbRender.looks(base(), stack, stack.edits, azul, geometry = GeometryModel())
-        val sinLaMezcla = ThumbRender.looks(base(), stack, stack.edits, null, geometry = GeometryModel())
+        val conLaMezcla = ThumbRender.looks(base(), stack, azul, geometry = GeometryModel())
+        val sinLaMezcla = ThumbRender.looks(base(), stack, null, geometry = GeometryModel())
 
         // Las de blanco y negro no sirven de testigo: el azul les llega convertido a gris.
         val enColor = listOf("none", "calido", "frio", "vibrante")
@@ -174,8 +174,8 @@ class ThumbRenderInstrumentedTest {
         val stack = EditStack(listOf(Edit.Exposure(0.3f)))
         val azul = BaseImage(IntArray(60 * 40) { Color.rgb(20, 40, 220) }, 60, 40)
 
-        val con = ThumbRender.looks(base(), stack, stack.edits, azul, geometry = GeometryModel())
-        val sin = ThumbRender.looks(base(), stack, stack.edits, null, geometry = GeometryModel())
+        val con = ThumbRender.looks(base(), stack, azul, geometry = GeometryModel())
+        val sin = ThumbRender.looks(base(), stack, null, geometry = GeometryModel())
 
         for (id in listOf("none", "calido", "vibrante")) {
             assertEquals(
@@ -201,7 +201,7 @@ class ThumbRenderInstrumentedTest {
         val g = GeometryModel(cropLeft = 0.5f, cropTop = 0f, cropRight = 1f, cropBottom = 1f)
 
         val t = ThumbRender.forEdits(
-            dosMitades(), EditStack(), emptyList(), hidden = emptySet(), overlay = null, geometry = g
+            dosMitades(), EditStack(), hidden = emptySet(), overlay = null, geometry = g
         ).asAndroidBitmap()
 
         // La base mide 60 de ancho y no se amplia nunca, asi que la mitad son 30.
@@ -223,11 +223,11 @@ class ThumbRenderInstrumentedTest {
         // Enderezar recorta al rectangulo inscrito, asi que a 30 grados la miniatura TIENE
         // que salir mas pequena. Sin hornearlo salia recta y del tamano de siempre.
         val recta = ThumbRender.forEdits(
-            base(), EditStack(), emptyList(), hidden = emptySet(), overlay = null,
+            base(), EditStack(), hidden = emptySet(), overlay = null,
             geometry = GeometryModel()
         ).asAndroidBitmap()
         val torcida = ThumbRender.forEdits(
-            base(), EditStack(), emptyList(), hidden = emptySet(), overlay = null,
+            base(), EditStack(), hidden = emptySet(), overlay = null,
             geometry = GeometryModel(straightenDeg = 30f)
         ).asAndroidBitmap()
 
@@ -244,7 +244,7 @@ class ThumbRenderInstrumentedTest {
         val stack = EditStack(listOf(Edit.TextOverlay(content = "HOLA", sizePct = 0.5f)))
 
         val t = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = emptySet(), overlay = null,
+            base(), stack, hidden = emptySet(), overlay = null,
             geometry = GeometryModel()
         ).asAndroidBitmap()
 
@@ -262,7 +262,7 @@ class ThumbRenderInstrumentedTest {
         val stack = EditStack(listOf(Edit.Frame(colorInt = 0xFF000000L, widthPct = 0.1f)))
 
         val t = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = emptySet(), overlay = null,
+            base(), stack, hidden = emptySet(), overlay = null,
             geometry = GeometryModel()
         ).asAndroidBitmap()
 
@@ -287,11 +287,11 @@ class ThumbRenderInstrumentedTest {
         )
 
         val sin = ThumbRender.forEdits(
-            base(), EditStack(), emptyList(), hidden = emptySet(), overlay = null,
+            base(), EditStack(), hidden = emptySet(), overlay = null,
             geometry = GeometryModel()
         ).asAndroidBitmap()
         val con = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = emptySet(), overlay = null,
+            base(), stack, hidden = emptySet(), overlay = null,
             geometry = GeometryModel()
         ).asAndroidBitmap()
 
@@ -337,7 +337,7 @@ class ThumbRenderInstrumentedTest {
                 val esperado = Bitmap.createBitmap(previa, win.left, win.top, win.width, win.height)
 
                 val mini = ThumbRender.forEdits(
-                    base, stack, stack.edits, hidden = emptySet(), overlay = null, geometry = g
+                    base, stack, hidden = emptySet(), overlay = null, geometry = g
                 ).asAndroidBitmap()
                 val ref = Bitmap.createScaledBitmap(esperado, mini.width, mini.height, true)
 
@@ -365,7 +365,7 @@ class ThumbRenderInstrumentedTest {
         val g = GeometryModel(cropLeft = 0.5f, cropRight = 1f)
 
         val t = ThumbRender.forEdits(
-            base(), stack, stack.edits, hidden = emptySet(), overlay = null, geometry = g
+            base(), stack, hidden = emptySet(), overlay = null, geometry = g
         ).asAndroidBitmap()
 
         var suma = 0L

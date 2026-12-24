@@ -1,6 +1,8 @@
 package app.revela
 
 import app.revela.core.Edit
+import app.revela.core.EditStack
+import app.revela.core.HealStroke
 import app.revela.core.LayerMask
 import app.revela.core.Tool
 import app.revela.core.ToolCompare
@@ -29,18 +31,27 @@ class ToolCompareTest {
         }
     }
 
-    private val antes = listOf(Edit.Exposure(stops = 0.5f), Edit.Vignette(strength = 0.3f))
-    private val ahora = listOf(Edit.Exposure(stops = 0.5f), Edit.Vignette(strength = 0.9f))
+    private val antesStack = EditStack(listOf(Edit.Exposure(stops = 0.5f), Edit.Vignette(strength = 0.3f)))
+    private val ahoraStack = EditStack(listOf(Edit.Exposure(stops = 0.5f), Edit.Vignette(strength = 0.9f)))
 
     @Test
     fun comparingShowsTheStackAsItWasWhenTheToolOpened() {
-        assertEquals(antes, ToolCompare.edits(ahora, antes, comparing = true, hidden = emptySet()))
+        assertEquals(
+            antesStack.edits,
+            ToolCompare.stack(ahoraStack, antesStack, comparing = true, hidden = emptySet()).edits
+        )
     }
 
     @Test
     fun notComparingOrNoSnapshotLeavesTheLivePreviewAlone() {
-        assertEquals(ahora, ToolCompare.edits(ahora, antes, comparing = false, hidden = emptySet()))
-        assertEquals(ahora, ToolCompare.edits(ahora, null, comparing = true, hidden = emptySet()))
+        assertEquals(
+            ahoraStack.edits,
+            ToolCompare.stack(ahoraStack, antesStack, comparing = false, hidden = emptySet()).edits
+        )
+        assertEquals(
+            ahoraStack.edits,
+            ToolCompare.stack(ahoraStack, null, comparing = true, hidden = emptySet()).edits
+        )
     }
 
     /** Una capa oculta sigue oculta al comparar, igual que en la vista normal. */
@@ -48,16 +59,18 @@ class ToolCompareTest {
     fun hiddenLayersStayHiddenWhileComparing() {
         assertEquals(
             listOf(Edit.Vignette(strength = 0.3f)),
-            ToolCompare.edits(ahora, antes, comparing = true, hidden = setOf(Tool.EXPOSURE))
+            ToolCompare.stack(ahoraStack, antesStack, comparing = true, hidden = setOf(Tool.EXPOSURE)).edits
         )
     }
 
     @Test
     fun masksFollowTheSameRule() {
-        val m0 = mapOf(Tool.VIGNETTE to LayerMask(emptyList(), inverted = false))
-        val m1 = mapOf(Tool.VIGNETTE to LayerMask(emptyList(), inverted = true))
-        assertEquals(m0, ToolCompare.masks(m1, m0, comparing = true))
-        assertEquals(m1, ToolCompare.masks(m1, m0, comparing = false))
-        assertEquals(m1, ToolCompare.masks(m1, null, comparing = true))
+        val m0 = LayerMask(listOf(HealStroke(radiusNorm = 0.2f, xs = listOf(0.5f), ys = listOf(0.5f))), inverted = false)
+        val m1 = LayerMask(listOf(HealStroke(radiusNorm = 0.2f, xs = listOf(0.5f), ys = listOf(0.5f))), inverted = true)
+        val atOpen = EditStack(listOf(Edit.Vignette(strength = 0.3f)), mapOf(Tool.VIGNETTE to m0))
+        val live = EditStack(listOf(Edit.Vignette(strength = 0.3f)), mapOf(Tool.VIGNETTE to m1))
+        assertEquals(m0, ToolCompare.stack(live, atOpen, comparing = true, hidden = emptySet()).layerMasks[Tool.VIGNETTE])
+        assertEquals(m1, ToolCompare.stack(live, atOpen, comparing = false, hidden = emptySet()).layerMasks[Tool.VIGNETTE])
+        assertEquals(m1, ToolCompare.stack(live, null, comparing = true, hidden = emptySet()).layerMasks[Tool.VIGNETTE])
     }
 }

@@ -63,7 +63,7 @@ object FramePipeline {
         edits: List<Edit> = stack.edits,
         identity: Boolean = false,
         overlay: OverlayFrame? = null,
-        masks: Map<String, LayerMask> = stack.masks,
+        masks: Map<String, LayerMask> = stack.layerMasks,
         // Trozo del lienzo que sobrevive al recorte; los pases con tamano o centro propio
         // se miden contra el, no contra el lienzo entero (#130, #137). Null = el lienzo.
         window: FrameWindow? = null,
@@ -113,10 +113,22 @@ object FramePipeline {
         var lienzoH = h
 
         // Un look es un identificador en la pila; sus capas de efecto se cuelan aqui, al
-        // pintar, y no en la pila del usuario (#159).
-        @Suppress("NAME_SHADOWING") val edits = LookExpansion.expand(edits, face)
+        // pintar, y no en la pila del usuario (#159). Se expande CAPA A CAPA para que la
+        // mascara siga al id de la capa de entrada y no a su herramienta (#409): la primera
+        // capa de cada expansion conserva la mascara de la de entrada, las de receta no.
+        val ids = stack.layerIds
+        val expandedEdits = ArrayList<Edit>(edits.size + 4)
+        val expandedMasks = ArrayList<LayerMask?>(edits.size + 4)
+        for ((i, entrada) in edits.withIndex()) {
+            val mask = masks[ids.getOrNull(i)]
+            LookExpansion.expand(listOf(entrada), face).forEachIndexed { j, e ->
+                expandedEdits.add(e)
+                expandedMasks.add(if (j == 0) mask else null)
+            }
+        }
 
         val colourRun = ArrayList<Edit>(4)
+        val colourTools = HashSet<String>()
 
         fun flushColour() {
             if (colourRun.isEmpty()) return
@@ -126,13 +138,18 @@ object FramePipeline {
                 CurveMath.lutOrNull(adj.curveLuma)
             )
             colourRun.clear()
+            colourTools.clear()
         }
 
-        for (e in edits) {
-            val density = MaskMath.density(masks[e.toolId], w, h, window)
+        for ((k, e) in expandedEdits.withIndex()) {
+            val density = MaskMath.density(expandedMasks[k], w, h, window)
 
             if (isGlobalColour(e) && density == null) {
+                // Una herramienta repetida dentro de la pasada no se pliega con "la ultima
+                // gana": se vuelca antes y se aplica encima, capa a capa (#409).
+                if (colourTools.contains(e.toolId)) flushColour()
                 colourRun.add(e)
+                colourTools.add(e.toolId)
                 continue
             }
             // Lo que viene no se puede plegar con el color pendiente: o no es color, o

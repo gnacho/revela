@@ -21,7 +21,7 @@ class LayerMaskTest {
 
     private fun render(edits: List<Edit>, masks: Map<String, LayerMask> = emptyMap()): IntArray {
         val px = base()
-        FramePipeline.apply(px, w, h, EditStack(edits, masks), edits, masks = masks)
+        FramePipeline.apply(px, w, h, EditStack(edits, masks))
         return px
     }
 
@@ -141,7 +141,7 @@ class LayerMaskTest {
         val legacy = """{"edits":[{"type":"exposure","stops":0.5}]}"""
         val stack = EditStack.fromJson(legacy)
         assertEquals(1, stack.edits.size)
-        assertTrue(stack.masks.isEmpty())
+        assertTrue(stack.layerMasks.isEmpty())
     }
 
     @Test

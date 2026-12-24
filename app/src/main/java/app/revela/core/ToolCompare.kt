@@ -23,20 +23,14 @@ object ToolCompare {
     fun offered(toolId: String?): Boolean = toolId != null && toolId !in NOT_OFFERED
 
     /**
-     * Edits a pintar. Sin comparar, o sin instantanea, lo de siempre: [live]. Comparando, la
+     * Pila a pintar. Sin comparar, o sin instantanea, lo de siempre: [live]. Comparando, la
      * instantanea con las capas ocultas fuera, igual que [live] ya viene filtrada.
      */
-    fun edits(
-        live: List<Edit>,
-        atOpen: List<Edit>?,
+    fun stack(
+        live: EditStack,
+        atOpen: EditStack?,
         comparing: Boolean,
         hidden: Set<String>
-    ): List<Edit> =
-        if (comparing && atOpen != null) atOpen.filterNot { it.toolId in hidden } else live
-
-    fun masks(
-        live: Map<String, LayerMask>,
-        atOpen: Map<String, LayerMask>?,
-        comparing: Boolean
-    ): Map<String, LayerMask> = if (comparing && atOpen != null) atOpen else live
+    ): EditStack =
+        if (comparing && atOpen != null) LayerList.visibleStack(atOpen, hidden) else live
 }
