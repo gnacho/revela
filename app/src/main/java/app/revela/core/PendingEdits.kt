@@ -17,20 +17,18 @@ package app.revela.core
 object PendingEdits {
 
     /**
-     * @param edits pila guardada, en su orden.
+     * La pila que se esta viendo: la guardada mas lo que el panel tiene en curso, aplicado
+     * sobre una COPIA para no tocar la pila real hasta el tick (#164, #409). Poner lo que
+     * esta en curso pasa por [Confirm.applyTo], asi que el preview y la confirmacion colocan
+     * la capa en el mismo sitio por construccion.
+     *
+     * @param stack pila guardada, en su orden.
      * @param removalToolId herramienta que se esta quitando sin confirmar, o null.
      * @param working edit en curso sin confirmar, o null.
      */
-    fun resolve(edits: List<Edit>, removalToolId: String?, working: Edit?): List<Edit> {
-        var list = edits
-        if (removalToolId != null) {
-            list = list.filterNot { it.toolId == removalToolId }
-        }
-        if (working != null) {
-            // Reemplaza por herramienta, igual que EditStack.apply: una herramienta
-            // aparece una sola vez y lo que se toca ahora pasa al final de la pila.
-            list = list.filterNot { it.toolId == working.toolId } + working
-        }
-        return list
+    fun resolve(stack: EditStack, removalToolId: String?, working: Edit?): EditStack {
+        val copy = stack.copy()
+        Confirm.applyTo(copy, removalToolId, working)
+        return copy
     }
 }

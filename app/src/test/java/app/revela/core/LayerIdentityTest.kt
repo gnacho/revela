@@ -53,9 +53,9 @@ class LayerIdentityTest {
     private fun renderLegacy(session: String = legacySession, hiddenText: String = legacyHidden): Long {
         val stack = EditStack.fromJson(session)
         val hidden = HiddenLayers.decode(hiddenText)["s1"].orEmpty()
-        val visible = LookExpansion.expand(LayerList.visibleEdits(stack.edits, stack.toolIdsOf(hidden)))
+        val visible = LayerList.visibleStack(stack, hidden)
         val px = base()
-        FramePipeline.apply(px, w, h, stack, visible, masks = stack.masks)
+        FramePipeline.apply(px, w, h, visible)
         return crc(px)
     }
 
@@ -97,7 +97,11 @@ class LayerIdentityTest {
         val rows = LayerList.rows(vuelta, HiddenLayers.decode(HiddenLayers.encode(mapOf("s1" to hidden)))["s1"]!!) { "" }
         assertEquals(listOf(Tool.SATURATION, Tool.GRAIN), rows.filter { it.hidden }.map { it.tool })
         assertEquals(listOf(Tool.EXPOSURE, Tool.GRAIN), rows.filter { it.masked }.map { it.tool })
-        assertEquals(setOf(Tool.SATURATION, Tool.GRAIN), vuelta.toolIdsOf(hidden), "el render filtra por herramienta")
+        assertEquals(
+            listOf(Tool.EXPOSURE, Tool.LOOK, Tool.VIGNETTE, Tool.CONTRAST),
+            LayerList.visibleStack(vuelta, hidden).edits.map { it.toolId },
+            "el render filtra por id de capa"
+        )
     }
 
     @Test
@@ -115,7 +119,7 @@ class LayerIdentityTest {
         stack.apply(Edit.Exposure(0.9f))
         assertEquals(Tool.EXPOSURE, stack.layerIds.last(), "se va al final con su id")
         assertTrue(stack.maskFor(Tool.EXPOSURE) != null)
-        assertTrue(stack.masks[Tool.EXPOSURE] != null, "y el render la sigue encontrando")
+        assertTrue(stack.layerMasks[Tool.EXPOSURE] != null, "y el render la sigue encontrando")
     }
 
     @Test
@@ -127,7 +131,7 @@ class LayerIdentityTest {
 
         stack.setMask(ids[1], mask)
         stack.removeLayer(ids[2])
-        stack.keepInPlace = setOf(ids[0])
+        stack.beginStep(setOf(ids[0]))
         stack.apply(Edit.Exposure(0.8f))
         assertEquals(ids.take(2), stack.layerIds, "retocar en su sitio no cambia el id")
 
@@ -199,6 +203,6 @@ class LayerIdentityTest {
     }
 
     private companion object {
-        const val GOLDEN_CRC = 1725854469L
+        const val GOLDEN_CRC = 2463504340L
     }
 }

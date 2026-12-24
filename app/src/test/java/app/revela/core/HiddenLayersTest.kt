@@ -52,14 +52,16 @@ class HiddenLayersTest {
     }
 
     @Test
-    fun visibleEditsDropOnlyHidden() {
-        val edits = listOf(
-            Edit.Exposure(0.5f),
-            Edit.Vignette(0.4f),
-            Edit.Grain(0.3f)
+    fun visibleStackDropsOnlyHidden() {
+        val stack = EditStack(
+            listOf(
+                Edit.Exposure(0.5f),
+                Edit.Vignette(0.4f),
+                Edit.Grain(0.3f)
+            )
         )
-        val visible = LayerList.visibleEdits(edits, setOf(Tool.VIGNETTE))
-        assertEquals(listOf(Tool.EXPOSURE, Tool.GRAIN), visible.map { it.toolId })
+        val visible = LayerList.visibleStack(stack, setOf(Tool.VIGNETTE))
+        assertEquals(listOf(Tool.EXPOSURE, Tool.GRAIN), visible.edits.map { it.toolId })
     }
 
     @Test
@@ -82,7 +84,10 @@ class HiddenLayersTest {
         assertEquals(2, rows.size)
         assertTrue(rows[0].hidden)
         assertFalse(rows[1].hidden)
-        assertEquals(listOf("brush:temperature"), LayerList.visibleEdits(edits, setOf("brush:exposure")).map { it.toolId })
+        assertEquals(
+            listOf("brush:temperature"),
+            LayerList.visibleStack(EditStack(edits), setOf("brush:exposure")).edits.map { it.toolId }
+        )
     }
 
 
@@ -141,7 +146,7 @@ class HiddenLayersTest {
         val visible = LayerList.visibleStack(stack, setOf(Tool.VIGNETTE))
 
         assertEquals(listOf(Tool.EXPOSURE), visible.edits.map { it.toolId })
-        assertEquals(stack.masks.keys, visible.masks.keys, "las mascaras siguen siendo las suyas")
+        assertEquals(stack.layerMasks.keys, visible.layerMasks.keys, "las mascaras siguen siendo las suyas")
     }
 
     @Test

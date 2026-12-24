@@ -9,6 +9,9 @@ package app.revela.core
  * tick descartaba, y de ahi que abrir Noir y confirmar devolviese la foto a color.
  *
  * Vive aqui y no dentro del Composable para poder fijar esa igualdad con un test.
+ *
+ * Con pasos (#409), [EditStack.apply] y [EditStack.removeTool] ya saben si estan dentro de
+ * una visita, asi que esta misma regla coloca la capa nueva en su paso sin saberlo.
  */
 object Confirm {
 

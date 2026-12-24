@@ -3,7 +3,7 @@ package app.revela.core
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Retocar un paso desde la lista de ediciones lo deja en su sitio (#407). */
+/** Retocar un paso desde la lista de ediciones lo deja en su sitio (#407, #409). */
 class KeepInPlaceTest {
 
     private fun pila() = EditStack().apply {
@@ -15,7 +15,7 @@ class KeepInPlaceTest {
     private fun orden(s: EditStack) = s.edits.map { it.toolId }
 
     @Test
-    fun `sin ancla la capa confirmada se va al final`() {
+    fun `sin paso la capa confirmada se va al final`() {
         val s = pila()
         s.apply(Edit.Exposure(0.6f))
         assertEquals(listOf(Tool.VIGNETTE, Tool.GRAIN, Tool.EXPOSURE), orden(s))
@@ -24,24 +24,25 @@ class KeepInPlaceTest {
     @Test
     fun `con ancla se sustituye en su sitio`() {
         val s = pila()
-        s.keepInPlace = idsOf(s, Tool.EXPOSURE)
+        s.beginStep(idsOf(s, Tool.EXPOSURE))
         s.apply(Edit.Exposure(0.6f))
         assertEquals(listOf(Tool.EXPOSURE, Tool.VIGNETTE, Tool.GRAIN), orden(s))
         assertEquals(0.6f, (s.edits.first() as Edit.Exposure).stops, 1e-6f)
     }
 
     @Test
-    fun `el ancla de una herramienta no frena a las demas`() {
+    fun `dentro de un paso una herramienta no anclada crea capa nueva encima`() {
         val s = pila()
-        s.keepInPlace = idsOf(s, Tool.EXPOSURE)
+        s.beginStep(idsOf(s, Tool.EXPOSURE))
         s.apply(Edit.Vignette(0.9f))
-        assertEquals(listOf(Tool.EXPOSURE, Tool.GRAIN, Tool.VIGNETTE), orden(s))
+        assertEquals(listOf(Tool.EXPOSURE, Tool.VIGNETTE, Tool.GRAIN, Tool.VIGNETTE), orden(s))
+        assertEquals(0.9f, (s.edits.last() as Edit.Vignette).strength, 1e-6f)
     }
 
     @Test
     fun `applyAll respeta el ancla y lo nuevo va al final, con un solo deshacer`() {
         val s = pila()
-        s.keepInPlace = idsOf(s, Tool.EXPOSURE, Tool.CONTRAST)
+        s.beginStep(idsOf(s, Tool.EXPOSURE))
         s.applyAll(listOf(Edit.Exposure(0.6f), Edit.Contrast(0.2f)))
         assertEquals(listOf(Tool.EXPOSURE, Tool.VIGNETTE, Tool.GRAIN, Tool.CONTRAST), orden(s))
         s.undo()
@@ -54,7 +55,7 @@ class KeepInPlaceTest {
         val s = pila()
         s.apply(Edit.Perspective(corners = PerspectiveCorners(tlX = 0.17f, tlY = 0.18f)))
         s.apply(Edit.Grain(0.5f))
-        s.keepInPlace = idsOf(s, Tool.PERSPECTIVE)
+        s.beginStep(idsOf(s, Tool.PERSPECTIVE))
         s.apply(Edit.Perspective())
         assertEquals(listOf(Tool.EXPOSURE, Tool.VIGNETTE, Tool.GRAIN), orden(s))
     }

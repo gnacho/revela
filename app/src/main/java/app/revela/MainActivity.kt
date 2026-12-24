@@ -577,10 +577,9 @@ fun EditorScreen(
     val geometryState = remember { mutableStateOf(GeometryModel()) }
     val geometry by geometryState
     var activeTool by remember { mutableStateOf<EditorTool?>(null) }
-    // Pila y mascaras tal como estaban al abrir la herramienta, y si se esta pulsando el
-    // ojo de la barra de herramienta para verlas (#370). Ver ToolCompare.
-    var toolOpenEdits by remember { mutableStateOf<List<Edit>?>(null) }
-    var toolOpenMasks by remember { mutableStateOf<Map<String, app.revela.core.LayerMask>?>(null) }
+    // Pila tal como estaba al abrir la herramienta, y si se esta pulsando el ojo de la barra
+    // de herramienta para verla (#370). Ver ToolCompare.
+    var toolOpenStack by remember { mutableStateOf<EditStack?>(null) }
     var comparingTool by remember { mutableStateOf(false) }
     var workingAdj by remember { mutableStateOf<app.revela.core.ColorMath.Adjustments?>(null) }
     var showOriginal by remember { mutableStateOf(false) }
@@ -735,7 +734,7 @@ fun EditorScreen(
     // AUTO (mejorar foto) + histograma
     var histBins by remember { mutableStateOf(IntArray(48)) }
     var showAutoSnack by remember { mutableStateOf(false) }
-    var autoSnapshot by remember { mutableStateOf<List<Edit>?>(null) }
+    var autoSnapshot by remember { mutableStateOf<app.revela.core.EditState?>(null) }
 
     // Herramientas nuevas: estado de trabajo generico (un solo edit) + intensidad de preset
     var workingEdit by remember { mutableStateOf<Edit?>(null) }
@@ -836,9 +835,10 @@ fun EditorScreen(
         }
     }
 
-    // El ancla de #407 dura lo que dura la visita a la herramienta reabierta desde la lista.
+    // El paso (#409) dura lo que dura la visita a la herramienta: al salir se cierra y, si
+    // uso el slot de insercion, lo limpia.
     LaunchedEffect(activeTool) {
-        if (activeTool == null) stack.keepInPlace = emptySet()
+        if (activeTool == null) stack.endStep()
     }
 
     // Inicializa el estado de trabajo al entrar en cada herramienta geometrica
@@ -852,7 +852,7 @@ fun EditorScreen(
          * edit: si no, el panel diria "Intensidad 50" sobre una foto sin tocar.
          */
         fun abrirCon(inicial: Edit) {
-            if (stack.edits.none { it.toolId == inicial.toolId }) workingEdit = inicial
+            if (stack.stepLayers().none { it.toolId == inicial.toolId }) workingEdit = inicial
         }
         when (activeTool) {
             EditorTool.PORTRAIT -> abrirCon(app.revela.core.OpeningLook.portrait())
@@ -873,26 +873,26 @@ fun EditorScreen(
 
             // La vineta lleva su propio estado de trabajo, que es el que mira la vista previa.
             EditorTool.VIGNETTE -> {
-                if (stack.edits.none { it.toolId == app.revela.core.Tool.VIGNETTE }) {
+                if (stack.stepLayers().none { it.toolId == app.revela.core.Tool.VIGNETTE }) {
                     workingVignette = app.revela.core.OpeningLook.vignette()
                 }
             }
 
             EditorTool.PERSPECTIVE -> {
-                val existing = stack.edits.filterIsInstance<Edit.Perspective>().lastOrNull()
+                val existing = stack.stepLayers().filterIsInstance<Edit.Perspective>().lastOrNull()
                 perspMode = existing?.mode ?: "free"
                 perspCorners = existing?.corners ?: app.revela.core.PerspectiveCorners.IDENTITY
                 perspFill = existing?.fill ?: ""
                 workingEdit = existing ?: Edit.Perspective(perspCorners, perspMode, perspFill)
             }
             EditorTool.EXPAND -> {
-                val existing = stack.edits.filterIsInstance<Edit.Expand>().lastOrNull()
+                val existing = stack.stepLayers().filterIsInstance<Edit.Expand>().lastOrNull()
                 expandEdges = existing?.edges ?: app.revela.core.ExpandEdges()
                 expandFill = existing?.fillMode ?: app.revela.core.ExpandFill.EDGE
                 workingEdit = existing ?: Edit.Expand(expandEdges, fill = expandFill)
             }
             EditorTool.HEAD_POSE -> {
-                val existing = stack.edits.filterIsInstance<Edit.HeadPose>().lastOrNull()
+                val existing = stack.stepLayers().filterIsInstance<Edit.HeadPose>().lastOrNull()
                 hpLeft = existing?.leftEye
                 hpRight = existing?.rightEye
                 hpMouth = existing?.mouth
@@ -980,7 +980,7 @@ fun EditorScreen(
     fun capaEnCurso(t: EditorTool?): Edit? {
         if (t == null) return null
         return workingEdit?.takeIf { it.toolId == t.id }
-            ?: stack.edits.firstOrNull { it.toolId == t.id }
+            ?: stack.stepLayers().firstOrNull { it.toolId == t.id }
             ?: app.revela.core.OpeningLook.forTool(t.id)
             // Las que no abren ensenando nada no estan en OpeningLook, asi que su punto de
             // partida es la capa vacia, que es lo que el panel ensena a cero.
@@ -1047,11 +1047,11 @@ fun EditorScreen(
         maskOpacities = emptyList()
     }
 
-    fun openTool(t: EditorTool) {
+    fun openTool(t: EditorTool, anchors: Set<String> = emptySet()) {
         tuneTouched = emptySet()
         workingAdj = null
-        toolOpenEdits = stack.edits
-        toolOpenMasks = stack.masks
+        stack.beginStep(openStepAnchors(stack, t, anchors))
+        toolOpenStack = EditStack(stack.edits, stack.layerMasks, stack.layerIds)
         comparingTool = false
         activeTool = t
         bottomTab = BottomTab.NONE
@@ -1076,7 +1076,7 @@ fun EditorScreen(
 
     fun effective(): app.revela.core.ColorMath.Adjustments =
         EffectiveAdjustments.withWorking(
-            EffectiveAdjustments.from(stack),
+            EffectiveAdjustments.fromEdits(stack.stepLayers()),
             activeColourToolIds(),
             workingAdj
         )
@@ -1118,7 +1118,7 @@ fun EditorScreen(
         runCatching {
             val bmp = withContext(Dispatchers.Default) {
                 app.revela.render.ThumbRender.forEdits(
-                    b, stack, stack.edits, stack.toolIdsOf(hiddenLayers), overlayImage, geometry, 256
+                    b, stack, hiddenLayers, overlayImage, geometry, 256
                 )
             }
             val stream = ByteArrayOutputStream()
@@ -1156,7 +1156,7 @@ fun EditorScreen(
      */
     fun workingFor(tp: TuneParam, v: Float): app.revela.core.ColorMath.Adjustments =
         EffectiveAdjustments.withParam(
-            workingAdj ?: EffectiveAdjustments.from(stack),
+            workingAdj ?: EffectiveAdjustments.fromEdits(stack.stepLayers()),
             tp.toolId,
             tp.wbParam,
             v
@@ -1182,7 +1182,7 @@ fun EditorScreen(
             val r = withContext(Dispatchers.Default) {
                 AutoLevels.compute(b, ve?.first, ve?.second)
             }
-            autoSnapshot = stack.edits
+            autoSnapshot = stack.toState()
             stack.removeTool(Tool.EXPOSURE)
             stack.removeTool(Tool.CONTRAST)
             stack.removeTool(Tool.SATURATION)
@@ -1198,40 +1198,11 @@ fun EditorScreen(
 
     /** Deshace el AUTO completo (vuelve al instante previo a la varita). */
     fun undoAuto() {
-        autoSnapshot?.let { stack.reset(it) }
+        autoSnapshot?.let { stack.reset(it.edits, ids = it.ids) }
         autoSnapshot = null
         stackVersion++
         persistSession()
         showAutoSnack = false
-    }
-
-    /** Lista de edits efectiva (incluye el estado de trabajo del selectivo y la vineta). */
-    fun effectiveEdits(): List<Edit> {
-        var list = stack.edits
-        if (activeTool == EditorTool.SELECTIVE && workingPoint != null) {
-            val pts = stack.selectivePoints().toMutableList()
-            if (activePoint in pts.indices) {
-                pts[activePoint] = workingPoint!!
-                list = list.map { if (it is Edit.Selective) it.copy(points = pts) else it }
-            }
-        }
-        val wv = workingVignette
-        if (activeTool == EditorTool.VIGNETTE && wv != null) {
-            list = list.filterNot { it is Edit.Vignette } + wv
-        }
-        list = app.revela.core.PendingEdits.resolve(list, workingRemoval, workingEdit)
-        // Color en curso: entra como edit en la posicion de su capa, no por fuera del
-        // pipeline, porque desde #8 el orden de la pila decide el resultado.
-        workingAdj?.let { adj ->
-            list = EffectiveAdjustments.mergeWorking(
-                list,
-                EffectiveAdjustments.workingEditsFor(activeColourToolIds(), adj)
-            )
-        }
-        // Capas ocultas: se conservan en la pila (y en el JSON) pero no se pintan. Van por
-        // id de capa y el render filtra por herramienta (#409).
-        val ocultas = stack.toolIdsOf(hiddenLayers)
-        return list.filterNot { it.toolId in ocultas }
     }
 
     /**
@@ -1246,12 +1217,32 @@ fun EditorScreen(
         return app.revela.core.LayerMask.of(strokes, maskInverted, ops)
     }
 
-    fun effectiveMasks(): Map<String, app.revela.core.LayerMask> {
-        val target = maskTarget ?: return stack.masks
-        if (activeTool != EditorTool.MASK) return stack.masks
-        // [maskTarget] es un id de capa y el render busca las mascaras por herramienta.
-        val tool = stack.edits.getOrNull(stack.layerIds.indexOf(target))?.toolId ?: return stack.masks
-        return stack.masks + (tool to pendingMask())
+    /**
+     * La pila que se esta viendo, lista para el render: la guardada mas lo que el panel
+     * tiene en curso, con las capas ocultas fuera. Es una COPIA construida con las mismas
+     * llamadas que el tick ([Confirm.applyTo], [EditStack.applyAll], [EditStack.setMask]),
+     * asi que el preview y la confirmacion colocan la capa en curso en el mismo sitio (#164,
+     * #409).
+     */
+    fun renderStack(): EditStack {
+        val copy = app.revela.core.PendingEdits.resolve(
+            stack,
+            workingRemoval,
+            if (activeTool == EditorTool.VIGNETTE) workingVignette else workingEdit
+        )
+        if (activeTool == EditorTool.SELECTIVE && workingPoint != null) {
+            if (activePoint in copy.selectivePoints().indices) {
+                copy.updateSelectivePoint(activePoint, workingPoint!!)
+            }
+        }
+        workingAdj?.let { adj ->
+            copy.applyAll(EffectiveAdjustments.workingEditsFor(activeColourToolIds(), adj))
+        }
+        val target = maskTarget
+        if (activeTool == EditorTool.MASK && target != null) {
+            copy.setMask(target, pendingMask())
+        }
+        return LayerList.visibleStack(copy, hiddenLayers)
     }
 
     /** Etiqueta legible de una capa (nombre de la herramienta que la genero). */
@@ -1294,7 +1285,7 @@ fun EditorScreen(
     }
 
     /** Filtro B/N comprometido en la pila (o null si no hay). */
-    fun currentBnwFilter(): String? = stack.edits.filterIsInstance<Edit.Bnw>().lastOrNull()?.filter
+    fun currentBnwFilter(): String? = stack.stepLayers().filterIsInstance<Edit.Bnw>().lastOrNull()?.filter
 
     /** Gira el marco en cuartos de vuelta (90 grados por pulsacion). */
     fun rotateBy(quarters: Int) {
@@ -1617,7 +1608,7 @@ fun EditorScreen(
             activeTool == EditorTool.HEAD_POSE ||
             // Un look con capa de Retrato tambien la necesita, y ahi no hay herramienta
             // abierta: la regla vive en el nucleo para poder fijarla con un test (#172).
-            app.revela.core.LookExpansion.needsFace(effectiveEdits())
+            app.revela.core.LookExpansion.needsFace(stack.edits)
         if (!quiereCara || base == null || detectedFaces != null) {
             return@LaunchedEffect
         }
@@ -1670,14 +1661,13 @@ fun EditorScreen(
         // herramienta abierta: el flag podria quedarse en true si la barra desaparece con
         // el dedo encima, y fuera de una herramienta el ojo es el otro, el del original.
         val comparandoHerramienta = comparingTool && ToolCompare.offered(activeTool?.id)
-        val snapshotEdits = ToolCompare.edits(effectiveEdits(), toolOpenEdits, comparandoHerramienta, stack.toolIdsOf(hiddenLayers))
-        val snapshotMasks = ToolCompare.masks(effectiveMasks(), toolOpenMasks, comparandoHerramienta)
+        val snapshotStack = ToolCompare.stack(renderStack(), toolOpenStack, comparandoHerramienta, hiddenLayers)
         val quarter = renderTurns
         val snapshotGeometry = geometry.copy(quarterTurns = quarter)
         renderJob = scope.launch(Dispatchers.Default) {
             val bmp = PreviewRender.render(
-                b, stack, quarter, showOriginal, snapshotGeometry,
-                snapshotEdits, overlayImage, snapshotMasks, detectedFace
+                b, snapshotStack, quarter, showOriginal, snapshotGeometry,
+                overlayImage, detectedFace
             )
             preview = bmp
             previewBakedDeg = snapshotGeometry.totalRotationDeg
@@ -1690,11 +1680,11 @@ fun EditorScreen(
     // cargarse la 2a foto: hasta entonces la tira estaria pintando otra foto distinta)
     LaunchedEffect(base, stackVersion, overlayImage, geometry) {
         val b = base ?: return@LaunchedEffect
-        val edits = effectiveEdits()
+        val edits = renderStack()
         val g = geometry
         val mezcla = overlayImage
         launch(Dispatchers.Default) {
-            lookThumbs = app.revela.render.ThumbRender.looks(b, stack, edits, mezcla, g)
+            lookThumbs = app.revela.render.ThumbRender.looks(b, edits, mezcla, g)
         }
     }
 
@@ -1800,7 +1790,7 @@ fun EditorScreen(
                 // tarjeta de la biblioteca ya la pintaba, asi que el carrusel contaba otra
                 // cosa que el resto de la app (#198).
                 map[cs.id] = app.revela.render.ThumbRender.forEdits(
-                    b, st, st.edits, emptySet(), styleOverlays.forEdits(st.edits), g
+                    b, st, emptySet(), styleOverlays.forEdits(st.edits), g
                 )
             }
             customThumbs = map
@@ -3179,7 +3169,7 @@ fun EditorScreen(
                         // compone despues de la geometria.
                         EditorTool.TEXT -> {
                             val curT = (workingEdit as? Edit.TextOverlay)
-                                ?: stack.edits.filterIsInstance<Edit.TextOverlay>().lastOrNull()
+                                ?: stack.stepLayers().filterIsInstance<Edit.TextOverlay>().lastOrNull()
                                 ?: Edit.TextOverlay()
                             if (curT.content.isNotEmpty()) {
                                 Box(
@@ -3299,7 +3289,7 @@ fun EditorScreen(
 
                         EditorTool.VIGNETTE -> {
                             val curV = workingVignette
-                                ?: stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()
+                                ?: stack.stepLayers().filterIsInstance<Edit.Vignette>().firstOrNull()
                                 ?: app.revela.core.OpeningLook.vignette()
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val cx = ((curV.centerX - g.cropLeft) / g.cropWidthNorm) * size.width
@@ -3359,7 +3349,7 @@ fun EditorScreen(
                         // hace util la herramienta cuando el sujeto no esta centrado.
                         EditorTool.LENS_BLUR -> {
                             val curL = (workingEdit as? Edit.LensBlur)
-                                ?: stack.edits.filterIsInstance<Edit.LensBlur>().firstOrNull()
+                                ?: stack.stepLayers().filterIsInstance<Edit.LensBlur>().firstOrNull()
                                 ?: app.revela.core.OpeningLook.lensBlur()
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val cx = ((curL.centerX - g.cropLeft) / g.cropWidthNorm) * size.width
@@ -3393,7 +3383,7 @@ fun EditorScreen(
                         // con el centro del encuadre.
                         EditorTool.VINTAGE -> {
                             val curV = (workingEdit as? Edit.Vintage)
-                                ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
+                                ?: stack.stepLayers().filterIsInstance<Edit.Vintage>().firstOrNull()
                                 ?: app.revela.core.OpeningLook.vintage()
                             if (curV.vignette > 0f && curV.strength > 0f) {
                                 Canvas(modifier = Modifier.matchParentSize()) {
@@ -3849,7 +3839,7 @@ fun EditorScreen(
                     ) {
                         when (activeTool) {
                                     EditorTool.CURVES -> CurvesPanel(
-                                        current = stack.edits.filterIsInstance<Edit.Curves>().lastOrNull()
+                                        current = stack.stepLayers().filterIsInstance<Edit.Curves>().lastOrNull()
                                             ?: Edit.Curves(EffectiveAdjustments.defaultCurvePoints()),
                                         onChange = { c ->
                                             workingAdj = app.revela.core.ColorMath.Adjustments(
@@ -3924,7 +3914,7 @@ fun EditorScreen(
                                             .padding(horizontal = 16.dp, vertical = 8.dp)
                                     ) {
                                         val currentV = workingVignette
-                                            ?: stack.edits.filterIsInstance<Edit.Vignette>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Vignette>().firstOrNull()
                                             ?: app.revela.core.OpeningLook.vignette()
                                         // Brillo exterior = -strength, en los dos sentidos (#405).
                                         ParamSlider(
@@ -4609,7 +4599,7 @@ fun EditorScreen(
                                         // El edit en curso manda sobre el de la pila: los tres
                                         // deslizadores se previsualizan antes de confirmarse.
                                         val curB = (workingEdit as? Edit.Bnw)
-                                            ?: stack.edits.filterIsInstance<Edit.Bnw>().lastOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Bnw>().lastOrNull()
                                             ?: Edit.Bnw()
                                         // Filtro que se ve AHORA en pantalla, que es el que
                                         // tiene que salir marcado: el del edit en curso si lo
@@ -4867,7 +4857,7 @@ fun EditorScreen(
 
                                     EditorTool.DETAILS -> {
                                         val cur = (workingEdit as? Edit.Details)
-                                            ?: stack.edits.filterIsInstance<Edit.Details>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Details>().firstOrNull()
                                             ?: Edit.Details()
                                         Column(
                                             modifier = Modifier
@@ -4893,7 +4883,7 @@ fun EditorScreen(
 
                                     EditorTool.HDR -> {
                                         val cur = (workingEdit as? Edit.Hdr)
-                                            ?: stack.edits.filterIsInstance<Edit.Hdr>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Hdr>().firstOrNull()
                                             ?: app.revela.core.OpeningLook.hdr()
                                         Column(
                                             modifier = Modifier
@@ -4936,7 +4926,7 @@ fun EditorScreen(
 
                                     EditorTool.GRAIN -> {
                                         val cur = (workingEdit as? Edit.Grain)
-                                            ?: stack.edits.filterIsInstance<Edit.Grain>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Grain>().firstOrNull()
                                             ?: app.revela.core.OpeningLook.grain()
                                         Column(
                                             modifier = Modifier
@@ -4985,7 +4975,7 @@ fun EditorScreen(
 
                                     EditorTool.GLOW -> {
                                         val cur = (workingEdit as? Edit.Glow)
-                                            ?: stack.edits.filterIsInstance<Edit.Glow>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Glow>().firstOrNull()
                                             ?: app.revela.core.OpeningLook.glow()
                                         Column(
                                             modifier = Modifier
@@ -5025,7 +5015,7 @@ fun EditorScreen(
 
                                     EditorTool.LENS_BLUR -> {
                                         val cur = (workingEdit as? Edit.LensBlur)
-                                            ?: stack.edits.filterIsInstance<Edit.LensBlur>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.LensBlur>().firstOrNull()
                                             ?: app.revela.core.OpeningLook.lensBlur()
                                         Column(
                                             modifier = Modifier
@@ -5089,14 +5079,14 @@ fun EditorScreen(
 
                                     EditorTool.DRAMA -> DramaPanel(
                                         cur = (workingEdit as? Edit.Drama)
-                                            ?: stack.edits.filterIsInstance<Edit.Drama>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Drama>().firstOrNull()
                                             ?: app.revela.core.OpeningLook.drama(),
                                         onEdit = { workingEdit = it },
                                         onReset = { resetTool(Tool.DRAMA) },
                                         onApply = {
                                             commitWorkingEdit(
                                                 (workingEdit as? Edit.Drama)
-                                                    ?: stack.edits.filterIsInstance<Edit.Drama>().firstOrNull()
+                                                    ?: stack.stepLayers().filterIsInstance<Edit.Drama>().firstOrNull()
                                                     ?: app.revela.core.OpeningLook.drama()
                                             )
                                             activeTool = null
@@ -5105,14 +5095,14 @@ fun EditorScreen(
 
                                     EditorTool.VINTAGE -> VintagePanel(
                                         cur = (workingEdit as? Edit.Vintage)
-                                            ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Vintage>().firstOrNull()
                                             ?: app.revela.core.OpeningLook.vintage(),
                                         onEdit = { workingEdit = it },
                                         onReset = { resetTool(Tool.VINTAGE) },
                                         onApply = {
                                             commitWorkingEdit(
                                                 (workingEdit as? Edit.Vintage)
-                                                    ?: stack.edits.filterIsInstance<Edit.Vintage>().firstOrNull()
+                                                    ?: stack.stepLayers().filterIsInstance<Edit.Vintage>().firstOrNull()
                                                     ?: app.revela.core.OpeningLook.vintage()
                                             )
                                             activeTool = null
@@ -5121,14 +5111,14 @@ fun EditorScreen(
 
                                     EditorTool.GRAINY_FILM -> GrainyFilmPanel(
                                         capa = (workingEdit as? Edit.GrainyFilm)
-                                            ?: stack.edits.filterIsInstance<Edit.GrainyFilm>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.GrainyFilm>().firstOrNull()
                                             ?: app.revela.core.OpeningLook.grainyFilm(),
                                         onEdit = { workingEdit = it },
                                         onReset = { resetTool(Tool.GRAINY_FILM) },
                                         onApply = {
                                             commitWorkingEdit(
                                                 (workingEdit as? Edit.GrainyFilm)
-                                                    ?: stack.edits.filterIsInstance<Edit.GrainyFilm>().firstOrNull()
+                                                    ?: stack.stepLayers().filterIsInstance<Edit.GrainyFilm>().firstOrNull()
                                                     ?: app.revela.core.OpeningLook.grainyFilm()
                                             )
                                             activeTool = null
@@ -5137,14 +5127,14 @@ fun EditorScreen(
 
                                     EditorTool.RETROLUX -> RetroluxPanel(
                                         cur = (workingEdit as? Edit.Retrolux)
-                                            ?: stack.edits.filterIsInstance<Edit.Retrolux>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Retrolux>().firstOrNull()
                                             ?: app.revela.core.OpeningLook.retrolux(),
                                         onEdit = { workingEdit = it },
                                         onReset = { resetTool(Tool.RETROLUX) },
                                         onApply = {
                                             commitWorkingEdit(
                                                 (workingEdit as? Edit.Retrolux)
-                                                    ?: stack.edits.filterIsInstance<Edit.Retrolux>().firstOrNull()
+                                                    ?: stack.stepLayers().filterIsInstance<Edit.Retrolux>().firstOrNull()
                                                     ?: app.revela.core.OpeningLook.retrolux()
                                             )
                                             activeTool = null
@@ -5153,14 +5143,14 @@ fun EditorScreen(
 
                                     EditorTool.GRUNGE -> GrungePanel(
                                         cur = (workingEdit as? Edit.Grunge)
-                                            ?: stack.edits.filterIsInstance<Edit.Grunge>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Grunge>().firstOrNull()
                                             ?: app.revela.core.OpeningLook.grunge(),
                                         onEdit = { workingEdit = it },
                                         onReset = { resetTool(Tool.GRUNGE) },
                                         onApply = {
                                             commitWorkingEdit(
                                                 (workingEdit as? Edit.Grunge)
-                                                    ?: stack.edits.filterIsInstance<Edit.Grunge>().firstOrNull()
+                                                    ?: stack.stepLayers().filterIsInstance<Edit.Grunge>().firstOrNull()
                                                     ?: app.revela.core.OpeningLook.grunge()
                                             )
                                             activeTool = null
@@ -5169,14 +5159,14 @@ fun EditorScreen(
 
                                     EditorTool.NOIR -> NoirPanel(
                                         cur = (workingEdit as? Edit.Noir)
-                                            ?: stack.edits.filterIsInstance<Edit.Noir>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Noir>().firstOrNull()
                                             ?: app.revela.core.OpeningLook.noir(),
                                         onEdit = { workingEdit = it },
                                         onReset = { resetTool(Tool.NOIR) },
                                         onApply = {
                                             commitWorkingEdit(
                                                 (workingEdit as? Edit.Noir)
-                                                    ?: stack.edits.filterIsInstance<Edit.Noir>().firstOrNull()
+                                                    ?: stack.stepLayers().filterIsInstance<Edit.Noir>().firstOrNull()
                                                     ?: app.revela.core.OpeningLook.noir()
                                             )
                                             activeTool = null
@@ -5185,7 +5175,7 @@ fun EditorScreen(
 
                                     EditorTool.PORTRAIT -> {
                                         val cur = (workingEdit as? Edit.Portrait)
-                                            ?: stack.edits.filterIsInstance<Edit.Portrait>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Portrait>().firstOrNull()
                                             ?: app.revela.core.OpeningLook.portrait().withFace(detectedFace)
                                         PortraitPanel(
                                             cur = cur,
@@ -5303,7 +5293,7 @@ fun EditorScreen(
 
                                     EditorTool.TEXT -> {
                                         val cur = (workingEdit as? Edit.TextOverlay)
-                                            ?: stack.edits.filterIsInstance<Edit.TextOverlay>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.TextOverlay>().firstOrNull()
                                             ?: Edit.TextOverlay()
                                         Column(
                                             modifier = Modifier
@@ -5450,7 +5440,7 @@ fun EditorScreen(
 
                                     EditorTool.FRAME -> {
                                         val cur = (workingEdit as? Edit.Frame)
-                                            ?: stack.edits.filterIsInstance<Edit.Frame>().firstOrNull()
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Frame>().firstOrNull()
                                             ?: Edit.Frame()
                                         Column(
                                             modifier = Modifier
@@ -5588,7 +5578,7 @@ fun EditorScreen(
                                 // Encima de lo que la foto ya tenga, no en su lugar (#190):
                                 // sustituir la pila entera se llevaba por delante todo lo
                                 // editado y el deshacer no lo recuperaba.
-                                stack.applyStyle(st.edits, st.masks)
+                                stack.applyStyle(st.edits)
                                 selectedCustomId = cs.id
                                 stackVersion++
                                 persistSession()
@@ -6013,7 +6003,7 @@ fun EditorScreen(
                         // en otra caen donde toque. Medido: un estilo con un trazo de
                         // curado borro entero el disco negro de la foto siguiente.
                         editsJson = app.revela.core.StyleLayers.reusableJson(
-                            LayerList.visibleStack(stack, stack.toolIdsOf(hiddenLayers)).toJson()
+                            LayerList.visibleStack(stack, hiddenLayers).toJson()
                         )
                     )
                     customStyles = customStyles + cs
@@ -6024,7 +6014,7 @@ fun EditorScreen(
             },
             onDismiss = { showStyleNameDialog = false },
             positionBound = app.revela.core.StyleLayers.hasPositionBound(
-                LayerList.visibleStack(stack, stack.toolIdsOf(hiddenLayers)).edits
+                LayerList.visibleStack(stack, hiddenLayers).edits
             )
         )
     }
@@ -6187,13 +6177,9 @@ fun EditorScreen(
                 when (val destino = layerReopen(row.tool)) {
                     is LayerReopen.OpenTool -> {
                         showLayers = false
-                        // Retocar un paso de la pila lo deja en su sitio (#407).
-                        // Ancladas por id de capa: las de las herramientas que se retocan.
-                        val herramientas = layersKeptInPlace(destino.tool, row.tool)
-                        stack.keepInPlace = stack.layerIds
-                            .filterIndexed { i, _ -> stack.edits[i].toolId in herramientas }
-                            .toSet()
-                        openTool(destino.tool)
+                        // Retocar un paso de la pila lo deja en su sitio (#407): se abre un
+                        // paso anclado a las capas que esa herramienta retoca.
+                        openTool(destino.tool, layersKeptInPlace(stack, destino.tool, row))
                     }
                     LayerReopen.OpenLooks -> {
                         showLayers = false
@@ -6201,6 +6187,13 @@ fun EditorScreen(
                     }
                     LayerReopen.Nothing -> Unit
                 }
+            },
+            onInsertAfter = { row ->
+                // El slot se queda a la espera de la proxima herramienta que se aplique,
+                // que caera justo detras de esta fila (#409). Sin marcador a proposito: el
+                // alcance no pide senalar la espera.
+                stack.insertAfter = row.layerId
+                showLayers = false
             },
             onMask = { row ->
                 showLayers = false
@@ -6370,7 +6363,7 @@ fun EditorScreen(
                             .also { detectedFace = it }
                     }
                     val result = ExportProcessor.export(
-                        context, sourceUri!!, stack, geometry, options, stack.toolIdsOf(hiddenLayers),
+                        context, sourceUri!!, stack, geometry, options, hiddenLayers,
                         overlayImage, caraExport
                     )
                     result.onFailure {

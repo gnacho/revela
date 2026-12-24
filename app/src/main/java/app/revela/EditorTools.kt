@@ -5,6 +5,8 @@ import app.revela.core.withFace
 import app.revela.core.Tool
 import app.revela.core.WbParam
 import app.revela.core.Edit
+import app.revela.core.EditStack
+import app.revela.core.LayerRow
 import app.revela.core.PortraitMath
 
 /**
@@ -96,13 +98,30 @@ fun toolForLayer(toolId: String): EditorTool? {
 }
 
 /**
- * Las capas que se quedan en su sitio al reabrir [tool] desde la fila [rowToolId] (#407).
- * Ajustar imagen confirma de una vez todas sus capas de valor suelto, asi que se anclan
- * todas; el resto de herramientas tiene una sola capa, la de la fila.
+ * Las capas que se quedan en su sitio al reabrir [tool] desde la fila [row] (#407, #409).
+ * El resto de herramientas tiene una sola capa, la de la fila. Ajustar imagen confirma de
+ * una vez todas sus capas de valor suelto, y con dos visitas hay dos capas por parametro:
+ * se ancla la de cada parametro mas cercana a la fila tocada, con el empate a la superior.
  */
-fun layersKeptInPlace(tool: EditorTool, rowToolId: String): Set<String> =
-    if (tool == EditorTool.TUNE) TuneParam.entries.map { it.toolId }.toSet() + rowToolId
-    else setOf(rowToolId)
+/**
+ * Anclas con las que se abre el paso de [tool]. Son [anchors] (vacias desde el menu, la capa
+ * de la fila desde la lista), salvo la doble exposicion, que se queda de una sola capa en
+ * esta fase (#416): abrirla, desde donde sea, reabre su capa en su sitio.
+ */
+fun openStepAnchors(stack: EditStack, tool: EditorTool, anchors: Set<String>): Set<String> =
+    if (tool == EditorTool.DOUBLE_EXPO) {
+        stack.layerIds.filterIndexed { i, _ -> stack.edits[i].toolId == Tool.DOUBLE_EXPO }.toSet()
+    } else anchors
+
+fun layersKeptInPlace(stack: EditStack, tool: EditorTool, row: LayerRow): Set<String> {
+    if (tool != EditorTool.TUNE) return setOf(row.layerId)
+    val selectedIndex = stack.layerIds.indexOf(row.layerId)
+    if (selectedIndex < 0) return setOf(row.layerId)
+    return TuneParam.entries.mapNotNull { param ->
+        val candidates = stack.edits.indices.filter { stack.edits[it].toolId == param.toolId }
+        candidates.minByOrNull { kotlin.math.abs(it - selectedIndex) }?.let { stack.layerIds[it] }
+    }.toSet()
+}
 
 /**
  * Que hacer al tocar la fila de una capa.
