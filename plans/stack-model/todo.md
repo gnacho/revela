@@ -9,7 +9,7 @@ updated: "2026-12-24"
 
 > Tracking [stack-model](plan.md)
 
-## Active Phase: 1 - Stable layer identity
+## Active Phase: 3 - Copy and paste the stack
 
 ### Phase Context
 
@@ -38,5 +38,6 @@ updated: "2026-12-24"
 
 ### 2026-12-24
 
+- Phase 2 implemented (repeated tools, insert after, per-layer render boundary): 14/14 mutants killed, emulator walk-through passed. Double exposure stays single-instance (#416), styles with repeated tools in #417.
 - Phase 1 implemented in PR #415 (golden CRC unchanged, 11/11 mutants killed, emulator walk-through passed). Phase 2 is next.
 - Plan created from #409 with 3 phases. Phase 1 active.
