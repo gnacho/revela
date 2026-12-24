@@ -514,6 +514,10 @@
     <string name="portrait_warm">Warm</string>
     <string name="portrait_cool">Cool</string>
     <string name="portrait_studio">Studio</string>
+    <string name="skin_tone">Skin tone</string>
+    <string name="skin_tone_from_style">From style</string>
+    <string name="skin_tone_none">None</string>
+    <string name="skin_tone_rosy">Rosy</string>
     <string name="skin_smoothing">Skin smoothing</string>
     <string name="eye_clarity">Eye clarity</string>
     <string name="face_spotlight">Face spotlight</string>

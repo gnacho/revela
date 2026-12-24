@@ -806,7 +806,8 @@ object FrameMath {
         eyes: Float,
         spotlight: Float,
         face: PortraitMath.Face,
-        style: String
+        style: String,
+        skinTone: String = PortraitStyle.SKIN_FROM_STYLE
     ) {
         if (strength <= 0f) return
         val sp = PortraitStyle.spec(style)
@@ -818,7 +819,7 @@ object FrameMath {
         ColorMath.applyInPlace(pixels, ColorMath.buildLuts(adj), adj.saturation)
         applyGlow(pixels, w, h, (PortraitStyle.BASE_GLOW * sp.glow * t).coerceIn(0f, 1f))
         PortraitMath.smoothSkin(pixels, w, h, smoothing.coerceIn(0f, 1f) * sp.smoothing * t, face)
-        PortraitMath.tintSkin(pixels, w, h, t, face, sp.skin)
+        PortraitMath.tintSkin(pixels, w, h, t, face, PortraitStyle.skinCast(style, skinTone))
         PortraitMath.clarifyEyes(pixels, w, h, eyes.coerceIn(0f, 1f) * t, face)
         PortraitMath.spotlight(
             pixels, w, h,

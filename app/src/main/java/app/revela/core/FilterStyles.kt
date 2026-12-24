@@ -698,6 +698,27 @@ object PortraitStyle {
 
     /** Piel sin virar. */
     private val PLAIN = Cast(r = 1f, g = 1f, b = 1f)
+    private val ROSY = Cast(r = 1.04f, g = 1.02f, b = 1f)
+    private val GOLDEN = Cast(r = 1.12f, g = 1.02f, b = 0.88f)
+    private val WINDOW = Cast(r = 0.94f, g = 1f, b = 1.1f)
+
+    /** Tono de piel elegido aparte del estilo (#398). Vacio = el que trae el estilo. */
+    const val SKIN_FROM_STYLE = ""
+    const val SKIN_NONE = "none"
+    const val SKIN_ROSY = "rosy"
+    const val SKIN_WARM = "warm"
+    const val SKIN_COOL = "cool"
+
+    val skinTones = listOf(SKIN_FROM_STYLE, SKIN_NONE, SKIN_ROSY, SKIN_WARM, SKIN_COOL)
+
+    /** Viraje de piel que se aplica: el del tono elegido o, si no hay, el del estilo. */
+    fun skinCast(style: String, tone: String): Cast = when (tone) {
+        SKIN_NONE -> PLAIN
+        SKIN_ROSY -> ROSY
+        SKIN_WARM -> GOLDEN
+        SKIN_COOL -> WINDOW
+        else -> spec(style).skin
+    }
 
     @Suppress("MagicNumber")
     fun spec(id: String): Spec = when (id) {
@@ -712,7 +733,7 @@ object PortraitStyle {
         // Claro: la cara levantada y el fondo caido.
         BRIGHT -> Spec(
             structure = 0.5f, saturation = 0.8f, glow = 1.2f,
-            smoothing = 1f, spotlight = 1f, skin = Cast(r = 1.04f, g = 1.02f, b = 1f)
+            smoothing = 1f, spotlight = 1f, skin = ROSY
         )
         // Brillo: mucho halo, de retrato de revista.
         GLOW -> Spec(
@@ -727,12 +748,12 @@ object PortraitStyle {
         // Calido: la piel hacia el dorado.
         WARM -> Spec(
             structure = 0.5f, saturation = 0.6f, glow = 1f,
-            smoothing = 1f, spotlight = 0.4f, skin = Cast(r = 1.12f, g = 1.02f, b = 0.88f)
+            smoothing = 1f, spotlight = 0.4f, skin = GOLDEN
         )
         // Frio: piel de luz de ventana.
         COOL -> Spec(
             structure = 0.5f, saturation = 1.2f, glow = 1f,
-            smoothing = 1f, spotlight = 0.4f, skin = Cast(r = 0.94f, g = 1f, b = 1.1f)
+            smoothing = 1f, spotlight = 0.4f, skin = WINDOW
         )
         // Estudio: foco fuerte y piel limpia, con la estructura casi entera.
         STUDIO -> Spec(

@@ -212,7 +212,9 @@ sealed interface Edit {
         val faceRadius: Float = 0.3f,
         val eyeDistance: Float = 0f,
         val faceFound: Boolean = false,
-        val style: String = PortraitStyle.DEFAULT
+        val style: String = PortraitStyle.DEFAULT,
+        /** Tono de piel aparte del estilo, como en Snapseed (#398). Vacio = el del estilo. */
+        val skinTone: String = PortraitStyle.SKIN_FROM_STYLE
     ) : Edit {
         override val toolId: String get() = Tool.PORTRAIT
 

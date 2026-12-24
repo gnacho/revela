@@ -186,7 +186,8 @@ object FramePipeline {
                         // capa en la pila: si el Expand va despues, aqui todavia no hay
                         // margen y esto no hace nada (#275).
                         .expanded(margenX, margenY, lienzoW, lienzoH, w, h),
-                    e.style
+                    e.style,
+                    e.skinTone
                 )
                 is Edit.Noir -> FrameMath.applyNoir(
                     pixels, w, h, e.strength, e.brightness, e.wash, e.grain, e.style

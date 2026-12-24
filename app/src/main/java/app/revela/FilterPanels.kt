@@ -194,6 +194,18 @@ fun PortraitPanel(
             selected = cur.style,
             label = { portraitStyleLabel(it) }
         ) { onEdit(cur.copy(style = it)) }
+        // Tono de piel aparte del estilo, como en Snapseed (#398).
+        Text(
+            text = stringResource(R.string.skin_tone),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp)
+        )
+        StyleChips(
+            ids = PortraitStyle.skinTones,
+            selected = cur.skinTone,
+            label = { skinToneLabel(it) }
+        ) { onEdit(cur.copy(skinTone = it)) }
         ParamSlider(stringResource(R.string.intensity), cur.strength) {
             onEdit(cur.copy(strength = it))
         }
