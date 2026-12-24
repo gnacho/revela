@@ -97,6 +97,7 @@ class LayerIdentityTest {
         val rows = LayerList.rows(vuelta, HiddenLayers.decode(HiddenLayers.encode(mapOf("s1" to hidden)))["s1"]!!) { "" }
         assertEquals(listOf(Tool.SATURATION, Tool.GRAIN), rows.filter { it.hidden }.map { it.tool })
         assertEquals(listOf(Tool.EXPOSURE, Tool.GRAIN), rows.filter { it.masked }.map { it.tool })
+        assertEquals(setOf(Tool.SATURATION, Tool.GRAIN), vuelta.toolIdsOf(hidden), "el render filtra por herramienta")
     }
 
     @Test
