@@ -117,12 +117,12 @@ class GeometryHistoryTest {
     @Test
     fun `la hoja de ediciones ensena el encuadre solo cuando se ha tocado`() {
         val sinNada = LayerList.rows(
-            emptyList(), emptySet(), geometry = GeometryModel(), geometryLabel = "Recortar"
+            EditStack(), emptySet(), geometry = GeometryModel(), geometryLabel = "Recortar"
         ) { "" }
         assertTrue(sinNada.isEmpty(), "sin tocar el marco no hay fila de encuadre")
 
         val conRecorte = LayerList.rows(
-            listOf(Edit.Look("calido")), emptySet(), geometry = recorte, geometryLabel = "Recortar"
+            EditStack(listOf(Edit.Look("calido"))), emptySet(), geometry = recorte, geometryLabel = "Recortar"
         ) { "Looks" }
         assertEquals(
             listOf("Recortar", "Looks"), conRecorte.map { it.label },
@@ -131,13 +131,13 @@ class GeometryHistoryTest {
         val fila = conRecorte.first()
         assertFalse(fila.hideable, "el encuadre no se oculta con el ojo")
         assertFalse(fila.maskable, "ni se pinta con el pincel")
-        assertEquals(Tool.CROP, fila.toolId, "y al tocarla se abre la herramienta de recorte")
+        assertEquals(Tool.CROP, fila.tool, "y al tocarla se abre la herramienta de recorte")
     }
 
     @Test
     fun `sin etiqueta no se pone la fila`() {
         // Las llamadas que no tienen de donde sacar el texto traducido no deben inventarselo.
-        val filas = LayerList.rows(emptyList(), emptySet(), geometry = recorte) { "" }
+        val filas = LayerList.rows(EditStack(), emptySet(), geometry = recorte) { "" }
         assertTrue(filas.isEmpty(), "sin etiqueta, no hay fila de encuadre")
     }
 }

@@ -63,7 +63,7 @@ object StyleLayers {
      */
     fun reusableJson(editsJson: String): String {
         val stack = runCatching { EditStack.fromJson(editsJson) }.getOrNull() ?: return editsJson
-        return EditStack(reusable(stack.edits)).toJson()
+        return EditStack.editsJson(reusable(stack.edits))
     }
 
     /** Si una pila lleva alguna capa que un estilo no se puede llevar. */

@@ -5,9 +5,11 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
- * Capas ocultas de una sesion (ids de herramienta). Se guardan aparte del stack para no
- * cambiar el formato de las sesiones ya existentes: ocultar una capa es reversible sin
- * perder sus valores, y volver a mostrarla la deja como estaba.
+ * Capas ocultas de una sesion, por id de capa ([EditStack.layerIds]). En una sesion de
+ * antes de #409 el id de cada capa es su herramienta, asi que los ficheros viejos valen tal
+ * cual. Se guardan aparte del stack para no cambiar el formato de las sesiones ya
+ * existentes: ocultar una capa es reversible sin perder sus valores, y volver a mostrarla
+ * la deja como estaba.
  */
 @Serializable
 data class HiddenLayersState(val hidden: List<String> = emptyList())

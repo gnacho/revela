@@ -1118,7 +1118,7 @@ fun EditorScreen(
         runCatching {
             val bmp = withContext(Dispatchers.Default) {
                 app.revela.render.ThumbRender.forEdits(
-                    b, stack, stack.edits, hiddenLayers, overlayImage, geometry, 256
+                    b, stack, stack.edits, stack.toolIdsOf(hiddenLayers), overlayImage, geometry, 256
                 )
             }
             val stream = ByteArrayOutputStream()
@@ -1228,8 +1228,10 @@ fun EditorScreen(
                 EffectiveAdjustments.workingEditsFor(activeColourToolIds(), adj)
             )
         }
-        // Capas ocultas: se conservan en la pila (y en el JSON) pero no se pintan
-        return list.filterNot { it.toolId in hiddenLayers }
+        // Capas ocultas: se conservan en la pila (y en el JSON) pero no se pintan. Van por
+        // id de capa y el render filtra por herramienta (#409).
+        val ocultas = stack.toolIdsOf(hiddenLayers)
+        return list.filterNot { it.toolId in ocultas }
     }
 
     /**
@@ -1247,7 +1249,9 @@ fun EditorScreen(
     fun effectiveMasks(): Map<String, app.revela.core.LayerMask> {
         val target = maskTarget ?: return stack.masks
         if (activeTool != EditorTool.MASK) return stack.masks
-        return stack.masks + (target to pendingMask())
+        // [maskTarget] es un id de capa y el render busca las mascaras por herramienta.
+        val tool = stack.edits.getOrNull(stack.layerIds.indexOf(target))?.toolId ?: return stack.masks
+        return stack.masks + (tool to pendingMask())
     }
 
     /** Etiqueta legible de una capa (nombre de la herramienta que la genero). */
@@ -1666,7 +1670,7 @@ fun EditorScreen(
         // herramienta abierta: el flag podria quedarse en true si la barra desaparece con
         // el dedo encima, y fuera de una herramienta el ojo es el otro, el del original.
         val comparandoHerramienta = comparingTool && ToolCompare.offered(activeTool?.id)
-        val snapshotEdits = ToolCompare.edits(effectiveEdits(), toolOpenEdits, comparandoHerramienta, hiddenLayers)
+        val snapshotEdits = ToolCompare.edits(effectiveEdits(), toolOpenEdits, comparandoHerramienta, stack.toolIdsOf(hiddenLayers))
         val snapshotMasks = ToolCompare.masks(effectiveMasks(), toolOpenMasks, comparandoHerramienta)
         val quarter = renderTurns
         val snapshotGeometry = geometry.copy(quarterTurns = quarter)
@@ -1736,7 +1740,7 @@ fun EditorScreen(
     // es lo que hace que no haya una proxima puerta; y de paso repara lo ya escrito en
     // disco por las versiones que tenian el fallo.
     LaunchedEffect(stackVersion) {
-        val pruned = LayerList.prunedHidden(stack.edits, hiddenLayers)
+        val pruned = LayerList.prunedHidden(stack.layerIds, hiddenLayers)
         if (pruned != hiddenLayers) {
             hiddenLayers = pruned
             persistHidden()
@@ -4179,7 +4183,7 @@ fun EditorScreen(
                                             .padding(horizontal = 16.dp, vertical = 8.dp)
                                     ) {
                                         val layerName = maskTarget
-                                            ?.let { id -> stack.edits.firstOrNull { it.toolId == id } }
+                                            ?.let { id -> stack.edits.getOrNull(stack.layerIds.indexOf(id)) }
                                             ?.let { layerLabel(it) }
                                             .orEmpty()
                                         Text(
@@ -6009,7 +6013,7 @@ fun EditorScreen(
                         // en otra caen donde toque. Medido: un estilo con un trazo de
                         // curado borro entero el disco negro de la foto siguiente.
                         editsJson = app.revela.core.StyleLayers.reusableJson(
-                            LayerList.visibleStack(stack, hiddenLayers).toJson()
+                            LayerList.visibleStack(stack, stack.toolIdsOf(hiddenLayers)).toJson()
                         )
                     )
                     customStyles = customStyles + cs
@@ -6020,7 +6024,7 @@ fun EditorScreen(
             },
             onDismiss = { showStyleNameDialog = false },
             positionBound = app.revela.core.StyleLayers.hasPositionBound(
-                LayerList.visibleStack(stack, hiddenLayers).edits
+                LayerList.visibleStack(stack, stack.toolIdsOf(hiddenLayers)).edits
             )
         )
     }
@@ -6146,7 +6150,7 @@ fun EditorScreen(
 
     if (showLayers) {
         val rows = LayerList.rows(
-            stack.edits, hiddenLayers, stack.masks,
+            stack, hiddenLayers,
             geometry = geometry, geometryLabel = stringResource(R.string.tool_crop),
             detailFor = { layerDetail(it) }
         ) { layerLabel(it) }
@@ -6173,18 +6177,22 @@ fun EditorScreen(
             },
             onRevert = { revertAll() },
             onToggle = { row ->
-                hiddenLayers = if (row.hidden) hiddenLayers - row.toolId else hiddenLayers + row.toolId
+                hiddenLayers = if (row.hidden) hiddenLayers - row.layerId else hiddenLayers + row.layerId
                 stackVersion++
                 persistHidden()
             },
             onEdit = { row ->
                 // La hoja solo se cierra si hay algo que abrir: cerrarla sin abrir nada es
                 // lo que hacia parecer rota la fila (#366).
-                when (val destino = layerReopen(row.toolId)) {
+                when (val destino = layerReopen(row.tool)) {
                     is LayerReopen.OpenTool -> {
                         showLayers = false
                         // Retocar un paso de la pila lo deja en su sitio (#407).
-                        stack.keepInPlace = layersKeptInPlace(destino.tool, row.toolId)
+                        // Ancladas por id de capa: las de las herramientas que se retocan.
+                        val herramientas = layersKeptInPlace(destino.tool, row.tool)
+                        stack.keepInPlace = stack.layerIds
+                            .filterIndexed { i, _ -> stack.edits[i].toolId in herramientas }
+                            .toSet()
                         openTool(destino.tool)
                     }
                     LayerReopen.OpenLooks -> {
@@ -6196,17 +6204,17 @@ fun EditorScreen(
             },
             onMask = { row ->
                 showLayers = false
-                maskTarget = row.toolId
+                maskTarget = row.layerId
                 openTool(EditorTool.MASK)
             },
             onDelete = { row ->
                 // La fila del encuadre no tiene edit que quitar: borrarla es devolver el
                 // marco entero, y eso es un paso de deshacer como cualquier otro (#205).
-                if (row.toolId == LayerList.GEOMETRY_ROW) {
+                if (row.layerId == LayerList.GEOMETRY_ROW) {
                     commitGeometry(GeometryModel())
                 } else {
-                    stack.removeTool(row.toolId)
-                    hiddenLayers = hiddenLayers - row.toolId
+                    stack.removeLayer(row.layerId)
+                    hiddenLayers = hiddenLayers - row.layerId
                     stackVersion++
                     persistSession()
                     persistHidden()
@@ -6362,7 +6370,7 @@ fun EditorScreen(
                             .also { detectedFace = it }
                     }
                     val result = ExportProcessor.export(
-                        context, sourceUri!!, stack, geometry, options, hiddenLayers,
+                        context, sourceUri!!, stack, geometry, options, stack.toolIdsOf(hiddenLayers),
                         overlayImage, caraExport
                     )
                     result.onFailure {

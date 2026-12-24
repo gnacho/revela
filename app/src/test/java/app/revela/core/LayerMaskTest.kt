@@ -196,7 +196,7 @@ class LayerMaskTest {
     fun `la fila de capas dice si lleva mascara y si la admite`() {
         val edits = listOf<Edit>(Edit.Exposure(1f), Edit.Frame())
         val masks = mapOf(Tool.EXPOSURE to LayerMask(listOf(cornerStroke())))
-        val rows = LayerList.rows(edits, emptySet(), masks) { it.toolId }
+        val rows = LayerList.rows(EditStack(edits, masks), emptySet()) { it.toolId }
         assertTrue(rows[0].masked)
         assertTrue(rows[0].maskable)
         assertFalse(rows[1].masked)
