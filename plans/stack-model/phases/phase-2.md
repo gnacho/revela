@@ -23,6 +23,7 @@ Let a tool appear more than once and let a new step be inserted after any select
 - Opening a tool from the tools menu creates a new step. It starts from neutral (or the tool's opening look) and goes on top on Apply, even if the tool already has a layer. This applies to Tune image too: a second visit creates its own value layers.
 - Re-editing from the edits list keeps changing the selected layer in place (#407, now by layer id).
 - "Insert after" action on an edits-list row. The next tool applied lands directly above that row, then the insert point clears.
+- The render boundary addresses masks and hidden layers per layer, not per tool. Phase 1 keeps `masks[e.toolId]` and the toolId-based hidden filtering in `FramePipeline`, `effectiveEdits`, `ToolCompare`, `ThumbRender` and `ExportProcessor`, which only works while a tool appears once.
 - Colour folding in `FramePipeline` / `EffectiveAdjustments` is correct with repeated tools. Layers are applied in stack order, and a repeated tool inside a run is never collapsed with "last wins".
 - Labels in the edits list distinguish repeated tools where needed, e.g. by position number, which rows already show.
 
@@ -39,6 +40,7 @@ Let a tool appear more than once and let a new step be inserted after any select
 
 - [ ] Menu semantics: a new step from neutral, on top.
 - [ ] Insert-after action and slot handling in `EditStack`, one undo step per insert.
+- [ ] Per-layer masks and hidden state at the render boundary (preview, compare, thumbnails, export).
 - [ ] Colour folding that composes repeated tools.
 - [ ] Tests and the tool hint text updated: re-touching a layer is done from the edits list.
 

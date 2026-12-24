@@ -14,13 +14,12 @@ updated: "2026-12-24"
 ### Phase Context
 
 - **Scope**: [Phase 1](phases/phase-1.md)
-- **Implementation**: Not authored yet
+- **Implementation**: [Phase 1 impl](implementation/phase-1-impl.md)
 - **Latest Handover**: None
 - **Relevant Docs**: `app/src/main/java/app/revela/core/EditStack.kt`, `core/HiddenLayers.kt`, `core/LayerList.kt`, `LayersSheet.kt`, `render/SessionStore.kt`, `render/SessionIndexStore.kt`, `core/StyleLayers.kt`, `core/LookCodec.kt`
 
 ### Pending
 
-- [ ] Author and verify the phase 1 implementation plan against the code <!-- added: 2026-12-24 -->
 - [ ] Inventory every `toolId`-addressed path and classify it as layer identity or tool kind <!-- added: 2026-12-24 -->
 - [ ] Golden fixtures: old sessions with masks, hidden layers and a look <!-- added: 2026-12-24 -->
 - [ ] Layer id in the model and the session JSON, with migration on load <!-- added: 2026-12-24 -->
@@ -31,6 +30,8 @@ updated: "2026-12-24"
 ### In Progress
 
 ### Completed
+
+- [x] Author and verify the phase 1 implementation plan against the code <!-- completed: 2026-12-24 -->
 
 ### Blocked
 

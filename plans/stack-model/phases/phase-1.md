@@ -49,5 +49,8 @@ Give every layer in the stack a stable identity. Address masks, hidden state, re
 
 ## Notes
 
+- Accepted (24-Dec-2026): a tool removed and re-added within one action (AUTO, or resetting a tool and confirming its opening look) gets a new layer id, so it no longer inherits the old layer's hidden flag. A new layer is born visible, consistent with #118. No saved render changes.
+- Accepted (24-Dec-2026): the render boundary keeps looking up masks and hidden layers by tool in this phase (`EditStack.masks` as a per-tool view). Making it per layer is a phase 2 deliverable.
+
 - Ids must be stable across save/load and must not depend on list position. A position-based id would break as soon as phase 2 inserts layers.
 - Keep `toolId` for what it really means: the kind of tool. Render dispatch (`FramePipeline`), labels and `toolForLayer` stay tool-based.

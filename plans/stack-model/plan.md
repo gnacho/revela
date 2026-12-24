@@ -121,4 +121,5 @@ Every session, style and look saved before this work opens and renders pixel for
 
 ### 2026-12-24
 
+- Phase 1 implementation plan authored and verified against the code. Per-layer masks and hidden state at the render boundary moved explicitly into phase 2.
 - Plan created from issue #409. Decisions: the menu opens a new step from neutral, copy includes everything, 3 phases.
