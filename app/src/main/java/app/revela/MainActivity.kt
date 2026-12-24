@@ -78,6 +78,8 @@ import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Details
 import androidx.compose.material.icons.filled.Grain
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -3689,6 +3691,26 @@ fun EditorScreen(
                         }
                     }
                 }
+
+                // Histograma de lo que se ve, en la pantalla principal (#412). Ajustar
+                // imagen tiene el suyo en el panel; tocar este lo esconde, como en Snapseed.
+                if (app.revela.core.HistogramOverlay.visible(appSettings.showHistogram, activeTool?.id)) {
+                    val hideLabel = stringResource(R.string.histogram_hide)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(8.dp)
+                            .size(width = 132.dp, height = 56.dp)
+                            .background(Ui.panel.copy(alpha = 0.75f), RoundedCornerShape(8.dp))
+                            .clickable(onClickLabel = hideLabel) {
+                                appSettings = appSettings.copy(showHistogram = false)
+                                app.revela.core.SettingsStore.save(context.filesDir, appSettings)
+                            }
+                            .padding(6.dp)
+                    ) {
+                        HistogramView(bins = histBins, modifier = Modifier.fillMaxSize())
+                    }
+                }
             }
 
                 // El panel ya NO solapa la foto: la foto sube como franja superior y la
@@ -5782,6 +5804,23 @@ fun EditorScreen(
                         onClick = {
                             showMenu = false
                             showLayers = true
+                        }
+                    )
+                    // Histograma en la pantalla principal, como en Snapseed (#412).
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.histogram)) },
+                        trailingIcon = {
+                            if (appSettings.showHistogram) {
+                                Icon(Icons.Filled.Check, contentDescription = null, tint = Ui.icon)
+                            }
+                        },
+                        modifier = Modifier.semantics {
+                            toggleableState = androidx.compose.ui.state.ToggleableState(appSettings.showHistogram)
+                        },
+                        onClick = {
+                            showMenu = false
+                            appSettings = appSettings.copy(showHistogram = !appSettings.showHistogram)
+                            app.revela.core.SettingsStore.save(context.filesDir, appSettings)
                         }
                     )
                     DropdownMenuItem(
