@@ -129,8 +129,10 @@ class ToolParamsTest {
         assertEquals(listOf(0f, -1f, -1f), glow.map { it.min })
         assertEquals(listOf(1f, 1f, 1f), glow.map { it.max })
 
+        // El brillo exterior tambien es un sesgo (#405): aclara u oscurece los bordes.
         val vineta = ToolParams.of(Edit.Vignette())
-        assertEquals(listOf(0f, -1f), vineta.map { it.min })
+        assertEquals(listOf(-1f, -1f), vineta.map { it.min })
+        assertEquals(listOf(1f, 1f), vineta.map { it.max })
     }
 
     @Test
