@@ -662,8 +662,23 @@ class EditStack(
         // que es la regla que ya estaba escrita alli.
         if (!edit.hasVisibleEffect) return removeTool(edit.toolId)
         pushUndo()
-        current = current.filterNot { it.toolId == edit.toolId } + edit
+        current = placed(current, edit)
         return true
+    }
+
+    /**
+     * Capas que se estan retocando desde la lista de ediciones (#407). Mientras esten aqui,
+     * [apply] y [applyAll] las sustituyen EN SU SITIO, como hace Snapseed al modificar un
+     * paso de la pila: lo que habia encima se sigue aplicando encima. Fuera de aqui, una capa
+     * confirmada se va al final, que es lo que pasa al abrir la herramienta desde el menu.
+     */
+    var keepInPlace: Set<String> = emptySet()
+
+    /** [list] con [edit] en el sitio de su capa si esta anclada, o al final si no. */
+    private fun placed(list: List<Edit>, edit: Edit): List<Edit> {
+        val i = if (edit.toolId in keepInPlace) list.indexOfFirst { it.toolId == edit.toolId } else -1
+        return if (i >= 0) list.toMutableList().apply { set(i, edit) }
+        else list.filterNot { it.toolId == edit.toolId } + edit
     }
 
     /**
@@ -681,7 +696,7 @@ class EditStack(
         if (edits.isEmpty()) return false
         pushUndo()
         var next = current
-        for (e in edits) next = next.filterNot { it.toolId == e.toolId } + e
+        for (e in edits) next = placed(next, e)
         current = next
         return true
     }
