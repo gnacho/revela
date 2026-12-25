@@ -22,6 +22,7 @@ Decode the raw image of the supported DNG layouts and develop it with neutral se
 
 - Raw IFD selection and tag reading on top of `core/Tiff.kt` (shared reader, `ByteSource`).
 - Strips and tiles, compression 1 and 7 (lossless JPEG decoder, predictors 1 to 7, multiple components as used by DNG tiles).
+- GainMap lens shading opcodes (OpcodeList2), user decision 25-Dec-2026.
 - Linearization, black and white levels, active area, default crop, orientation value.
 - Demosaic of 2x2 Bayer patterns (any of the four phases), LinearRaw passthrough.
 - White balance (AsShotNeutral), colour matrix to sRGB (ColorMatrix1/2 with illuminant interpolation, ForwardMatrix when present), highlight clipping, base tone curve, sRGB gamma, 8-bit ARGB output.

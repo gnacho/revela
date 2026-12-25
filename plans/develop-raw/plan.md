@@ -59,7 +59,7 @@ A DNG from a phone or a camera can be developed from its raw data in revela, wit
 
 - Proprietary RAW formats (CR2, NEF, ARW...).
 - Lossy DNG and JPEG XL DNG (fallback to preview).
-- Lens corrections from DNG opcodes, noise reduction, dual illuminant profiles beyond matrix interpolation, DCP profiles.
+- Lens corrections from DNG opcodes other than GainMap (GainMap is in, user decision 25-Dec-2026), noise reduction, dual illuminant profiles beyond matrix interpolation, DCP profiles.
 - Changing how existing DNG sessions render.
 
 ## Definition of Done
