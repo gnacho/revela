@@ -111,20 +111,8 @@ object FrameMath {
                 val pg = ((p ushr 8) and 0xFF) / 255f
                 val pb = (p and 0xFF) / 255f
 
-                val dx = x - cx
-                val dy = y - cy
-                val dist = sqrt(dx * dx + dy * dy) / rPix
-                if (dist >= 1f) continue
-                val distW = (1f - dist) * (1f - dist)
-
-                val colorDist = sqrt(
-                    (pr - rr) * (pr - rr) + (pg - rg) * (pg - rg) + (pb - rb) * (pb - rb)
-                )
-                var colorW = 1f - colorDist / COLOR_SIGMA
-                if (colorW <= 0f) continue
-                colorW *= colorW
-
-                val weight = distW * colorW
+                val weight = selectiveWeight(x - cx, y - cy, rPix, pr, pg, pb, rr, rg, rb)
+                if (weight <= 0f) continue
 
                 // ajuste del punto sobre el valor actual
                 var ar = pr * exposureMul
@@ -156,6 +144,37 @@ object FrameMath {
     }
 
     const val COLOR_SIGMA = 0.6f
+
+    /**
+     * Peso de un pixel bajo un punto selectivo: decaimiento por la distancia al centro
+     * multiplicado por la similitud de color con el pixel de referencia (#424).
+     *
+     * Es LA MISMA cuenta que usaba el render inline, extraida para que la superposicion
+     * roja del alcance la comparta y muestre exactamente el area que el punto va a tocar.
+     * El valor es 0..1 y vale 0 fuera del radio o con un color demasiado lejano.
+     */
+    fun selectiveWeight(
+        dx: Float,
+        dy: Float,
+        rPix: Float,
+        pr: Float,
+        pg: Float,
+        pb: Float,
+        rr: Float,
+        rg: Float,
+        rb: Float
+    ): Float {
+        val dist = sqrt(dx * dx + dy * dy) / rPix
+        if (dist >= 1f) return 0f
+        val distW = (1f - dist) * (1f - dist)
+        val colorDist = sqrt(
+            (pr - rr) * (pr - rr) + (pg - rg) * (pg - rg) + (pb - rb) * (pb - rb)
+        )
+        var colorW = 1f - colorDist / COLOR_SIGMA
+        if (colorW <= 0f) return 0f
+        colorW *= colorW
+        return distW * colorW
+    }
 
     /** Cuanto se amplifica el detalle local con estructura al maximo. */
     const val STRUCTURE_GAIN = 3.5f

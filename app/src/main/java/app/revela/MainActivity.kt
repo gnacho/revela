@@ -734,6 +734,10 @@ fun EditorScreen(
     // anillo se dibuja igual para la marca activa, esto solo lo adelanta antes de que
     // el cambio llegue a la pila (#263).
     var pinchRadius by remember { mutableFloatStateOf(Float.NaN) }
+    // Superposicion roja del area que toca el punto mientras se redimensiona su alcance
+    // (#424). Tinte calculado sobre la previa y fuera del hilo principal; null = no hay
+    // pellizco en curso, no se pinta nada.
+    var selectiveOverlay by remember { mutableStateOf<ImageBitmap?>(null) }
 
     // Vineta: el edit entero en curso, no solo la intensidad, porque ahora lleva
     // brillo interior y centro y los tres se previsualizan juntos.
@@ -1779,6 +1783,35 @@ fun EditorScreen(
         }
     }
 
+    // Superposicion roja del alcance selectivo (#424): se recalcula cuando cambia el radio
+    // en curso del pellizco o la previa sobre la que se mide. Corre fuera del hilo principal,
+    // como el render y el histograma, y se vacia al levantar los dedos.
+    val resizingPoint = if (!pinchRadius.isNaN()) {
+        stack.selectivePoints().getOrNull(activePoint)?.copy(radius = pinchRadius)
+    } else {
+        null
+    }
+    LaunchedEffect(resizingPoint, preview) {
+        val pt = resizingPoint
+        if (pt == null) {
+            selectiveOverlay = null
+            return@LaunchedEffect
+        }
+        val bmp = preview ?: return@LaunchedEffect
+        val overlay = withContext(Dispatchers.Default) {
+            val w = bmp.width
+            val h = bmp.height
+            val px = IntArray(w * h)
+            bmp.getPixels(px, 0, w, 0, 0, w, h)
+            val pesos = app.revela.core.SelectiveOverlay.weights(px, w, h, pt)
+            android.graphics.Bitmap.createBitmap(
+                app.revela.core.SelectiveOverlay.tint(pesos), w, h,
+                android.graphics.Bitmap.Config.ARGB_8888
+            ).asImageBitmap()
+        }
+        selectiveOverlay = overlay
+    }
+
     // Miniaturas del carrusel de estilos (se regeneran al cambiar foto o pila, y tambien al
     // cargarse las 2as fotos: hasta entonces la tira estaria pintando otra foto distinta)
     LaunchedEffect(base, stackVersion, overlayImages, geometry, developBase, developReady, previewlessRaw) {
@@ -2661,6 +2694,24 @@ fun EditorScreen(
                             )
 
                             Canvas(modifier = Modifier.matchParentSize()) {
+                                // Tinte rojo del area que el punto de verdad va a tocar,
+                                // dibujado DEBAJO de las marcas para no taparlas (#424).
+                                selectiveOverlay?.let {
+                                    val sx = (g.cropLeft * it.width).toInt().coerceIn(0, it.width - 1)
+                                    val sy = (g.cropTop * it.height).toInt().coerceIn(0, it.height - 1)
+                                    drawImage(
+                                        image = it,
+                                        srcOffset = androidx.compose.ui.unit.IntOffset(sx, sy),
+                                        srcSize = androidx.compose.ui.unit.IntSize(
+                                            (g.cropWidthNorm * it.width).toInt().coerceIn(1, it.width - sx),
+                                            (g.cropHeightNorm * it.height).toInt().coerceIn(1, it.height - sy)
+                                        ),
+                                        dstOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                                        dstSize = androidx.compose.ui.unit.IntSize(
+                                            size.width.toInt(), size.height.toInt()
+                                        )
+                                    )
+                                }
                                 fun drawPt(cx: Float, cy: Float, active: Boolean) {
                                     drawCircle(
                                         if (active) Color(0xFF7AA2FF) else Color.White,
