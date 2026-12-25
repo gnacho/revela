@@ -83,6 +83,10 @@ object PerspectiveMath {
     ): IntArray {
         if (corners.isIdentity()) return src.copyOf()
         val flat = ExpandFill.flatColor(fill)
+        val smart = fill == ExpandFill.SMART
+        // Donde la foto ya no llega, para el relleno inteligente (#427). Se calcula con la
+        // misma funcion publica que prueba el test, asi mascara y warp no se desincronizan.
+        val blank = if (smart) blankMask(w, h, corners) else null
         val out = IntArray(w * h)
         val p = FloatArray(2)
         var i = 0
@@ -91,16 +95,37 @@ object PerspectiveMath {
             for (x in 0 until w) {
                 val un = (x + 0.5f) / w
                 sourceOf(corners, un, vn, p)
-                val u = p[0]
-                val v = p[1]
-                out[i++] = if (flat != null && (u < 0f || u > 1f || v < 0f || v > 1f)) {
+                val outside = blank?.get(i) ?: (p[0] < 0f || p[0] > 1f || p[1] < 0f || p[1] > 1f)
+                out[i] = if (flat != null && outside) {
                     flat
                 } else {
-                    sampleBilinear(src, w, h, u, v)
+                    sampleBilinear(src, w, h, p[0], p[1])
                 }
+                i++
             }
         }
+        if (blank != null) SmartFill.fill(out, w, h, src, w, h, blank)
         return out
+    }
+
+    /**
+     * Mascara de los huecos del warp: true donde la foto ya no llega, es decir, donde el
+     * origen de un pixel de salida cae fuera de 0..1. Es la cuenta que [warp] usa con el
+     * relleno inteligente, sacada para poder probarla sola (#427).
+     */
+    fun blankMask(w: Int, h: Int, corners: PerspectiveCorners): BooleanArray {
+        val blank = BooleanArray(w * h)
+        val p = FloatArray(2)
+        var i = 0
+        for (y in 0 until h) {
+            val vn = (y + 0.5f) / h
+            for (x in 0 until w) {
+                val un = (x + 0.5f) / w
+                sourceOf(corners, un, vn, p)
+                blank[i++] = p[0] < 0f || p[0] > 1f || p[1] < 0f || p[1] > 1f
+            }
+        }
+        return blank
     }
 
     /**
