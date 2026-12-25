@@ -398,7 +398,7 @@
     <string name="blur_transition">Transición</string>
     <string name="blur_vignette">Oscurecer bordes</string>
     <string name="blur_angle">Ángulo</string>
-    <string name="blur_center_hint">Toca la foto para mover la zona nítida.</string>
+    <string name="blur_center_hint">Toca o arrastra el punto para mover la zona nítida. Pellizca para cambiar su tamaño y gira para inclinarla.</string>
     <string name="curve_rgb" translatable="false">RGB</string>
     <string name="format_jpeg" translatable="false">JPEG</string>
     <string name="format_png" translatable="false">PNG</string>

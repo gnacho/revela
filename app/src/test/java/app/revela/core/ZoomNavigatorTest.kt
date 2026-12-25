@@ -25,6 +25,8 @@ class ZoomNavigatorTest {
         // Texto escala y gira el rotulo, Doble exposicion la capa de encima.
         assertFalse(ZoomNavigator.allowsViewportPinch(Tool.TEXT))
         assertFalse(ZoomNavigator.allowsViewportPinch(Tool.DOUBLE_EXPO))
+        // Desenfoque de lente pellizca la zona nitida y gira su angulo (#422).
+        assertFalse(ZoomNavigator.allowsViewportPinch(Tool.LENS_BLUR))
     }
 
     @Test
