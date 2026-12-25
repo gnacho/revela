@@ -1333,6 +1333,38 @@ fun EditorScreen(
         return app.revela.core.LayerMask.of(strokes, maskInverted, ops)
     }
 
+
+    /**
+     * Aplica las pasadas de Pincel aun pendientes: la usan el boton "Aplicar pincelada" y el
+     * tick de la herramienta. Antes el tick las tiraba sin avisar, y pintar y confirmar
+     * perdia todo lo pintado (#466).
+     */
+    fun applyPendingBrush() {
+        if (strokeX.isNotEmpty()) {
+            // La pincelada se ANADE a las que ya tenga ese parametro, con la intensidad que
+            // tiene el mando ahora mismo (#270).
+            val previa = stack.edits
+                .filterIsInstance<Edit.Brush>()
+                .lastOrNull { it.param == brushParam }
+            // Una pincelada por pasada (#391).
+            val capa = app.revela.core.PendingStrokes.brushLayer(
+                previa, brushParam, strokeX, strokeY,
+                strokeBreaks, pendingRadius, brushAmount
+            )!!
+            // Borrar hasta dejarlo todo a cero quita la capa: si no, quedaria en la lista una
+            // capa que no pinta nada.
+            if (app.revela.core.BrushStrokes.isEmpty(capa)) {
+                stack.removeTool(capa.toolId)
+            } else {
+                stack.apply(capa)
+            }
+            stackVersion++
+            strokeX.clear(); strokeBreaks.clear()
+            strokeY.clear()
+            persistSession()
+        }
+    }
+
     /**
      * La pila que se esta viendo, lista para el render: la guardada mas lo que el panel
      * tiene en curso, con las capas ocultas fuera. Es una COPIA construida con las mismas
@@ -4895,34 +4927,7 @@ fun EditorScreen(
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             Button(
-                                                onClick = {
-                                                    if (strokeX.isNotEmpty()) {
-                                                        // La pincelada se ANADE a las que ya
-                                                        // tenga ese parametro, con la
-                                                        // intensidad que tiene el mando ahora
-                                                        // mismo (#270).
-                                                        val previa = stack.edits
-                                                            .filterIsInstance<Edit.Brush>()
-                                                            .lastOrNull { it.param == brushParam }
-                                                        // Una pincelada por pasada (#391).
-                                                        val capa = app.revela.core.PendingStrokes.brushLayer(
-                                                            previa, brushParam, strokeX, strokeY,
-                                                            strokeBreaks, pendingRadius, brushAmount
-                                                        )!!
-                                                        // Borrar hasta dejarlo todo a cero quita
-                                                        // la capa: si no, quedaria en la lista
-                                                        // una capa que no pinta nada.
-                                                        if (app.revela.core.BrushStrokes.isEmpty(capa)) {
-                                                            stack.removeTool(capa.toolId)
-                                                        } else {
-                                                            stack.apply(capa)
-                                                        }
-                                                        stackVersion++
-                                                        strokeX.clear(); strokeBreaks.clear()
-                                                        strokeY.clear()
-                                                        persistSession()
-                                                    }
-                                                },
+                                                onClick = { applyPendingBrush() },
                                                 enabled = strokeX.isNotEmpty()
                                             ) { Text(stringResource(R.string.apply_stroke)) }
                                             OutlinedButton(onClick = {
@@ -6634,10 +6639,7 @@ fun EditorScreen(
                             persistSession()
                         }
                     }
-                    EditorTool.BRUSH -> {
-                        strokeX.clear(); strokeBreaks.clear()
-                        strokeY.clear()
-                    }
+                    EditorTool.BRUSH -> applyPendingBrush()
                     EditorTool.HEAL -> {
                         // Aplicar mete todos los trazos visibles de la visita como un unico
                         // paso de deshacer; Cancelar (la X) los descarta sin tocar la pila
