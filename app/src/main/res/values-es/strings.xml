@@ -457,6 +457,7 @@
     <string name="frame_film">Película</string>
     <string name="frame_polaroid">Instantánea</string>
     <string name="frame_hairline">Filete</string>
+    <string name="frame_variation">Variación %1$d de %2$d</string>
     <string name="smart_fill">Relleno inteligente</string>
     <string name="smart_fill_hint">El relleno inteligente copia trozos de la propia foto, así la textura sigue en vez de estirarse.</string>
     <string name="drama_1">Drama 1</string>

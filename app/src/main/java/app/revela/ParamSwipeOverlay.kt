@@ -129,6 +129,7 @@ private fun paramLabelComun(paramId: String): Int = when (paramId) {
     ToolParams.HIGHLIGHT_PROTECT -> R.string.highlight_protect
     ToolParams.TEMPERATURE -> R.string.temperature
     ToolParams.TINT -> R.string.tint
+    ToolParams.THICKNESS -> R.string.param_thickness
     else -> R.string.intensity
 }
 

@@ -71,6 +71,7 @@ object ToolParams {
     const val HIGHLIGHT_PROTECT = "highlightProtect"
     const val TEMPERATURE = "temperature"
     const val TINT = "tint"
+    const val THICKNESS = "thickness"
 
     /** El grado del angulo del desenfoque lineal, que el panel ensena de 0 a 1. */
     const val ANGLE_SPAN_DEG = 180f
@@ -192,6 +193,13 @@ object ToolParams {
         }
 
         is Edit.Vignette -> ofVignette(edit)
+
+        // El marco tiene un solo parametro: el grosor. El gesto vertical no elige entre
+        // nada (solo hay uno), asi que sirve para mover el grosor deslizando en horizontal,
+        // en sincronia con su deslizador (#426).
+        is Edit.Frame -> listOf(
+            Bound(THICKNESS, 0.01f, 0.25f, edit.widthPct) { edit.copy(widthPct = it) }
+        )
 
         else -> emptyList()
     }

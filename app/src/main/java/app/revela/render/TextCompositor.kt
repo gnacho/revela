@@ -9,6 +9,8 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.graphics.withClip
 import app.revela.core.Edit
+import app.revela.core.FrameGeometry
+import app.revela.core.FrameShape
 import app.revela.core.FrameStyle
 import app.revela.core.FrameWindow
 import app.revela.core.TextFont
@@ -155,100 +157,46 @@ object TextCompositor {
         val w = boxW.toFloat()
         val h = boxH.toFloat()
         val t = (min(w, h) * e.widthPct).coerceAtLeast(1f)
+        val color = e.colorInt.toInt()
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = e.colorInt.toInt()
+            this.color = color
             style = Paint.Style.FILL
         }
-        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = e.colorInt.toInt()
-            style = Paint.Style.STROKE
-            strokeWidth = t
+        val shapes = FrameGeometry.shapes(e.style, e.variation, w, h, t)
+        // La pelicula perfora su banda: el borrado solo puede comerse el velo de la capa,
+        // no la foto, asi que sus agujeros van sobre una capa aparte.
+        val film = e.style == FrameStyle.FILM
+        val layer = if (film) canvas.saveLayer(0f, 0f, w, h, null) else 0
+        for (s in shapes) {
+            when (s) {
+                is FrameShape.RectStroke ->
+                    canvas.drawRect(RectF(s.l, s.t, s.r, s.b), strokePaint(color, s.width))
+
+                is FrameShape.RectFill ->
+                    canvas.drawRect(RectF(s.l, s.t, s.r, s.b), fill)
+
+                is FrameShape.RoundRectStroke ->
+                    canvas.drawRoundRect(RectF(s.l, s.t, s.r, s.b), s.rx, s.ry, strokePaint(color, s.width))
+
+                is FrameShape.RoundRectClear -> {
+                    val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+                    }
+                    canvas.drawRoundRect(RectF(s.l, s.t, s.r, s.b), s.rx, s.ry, cut)
+                }
+
+                is FrameShape.Line -> {
+                    val arm = strokePaint(color, s.width).apply { strokeCap = Paint.Cap.SQUARE }
+                    canvas.drawLine(s.x0, s.y0, s.x1, s.y1, arm)
+                }
+            }
         }
-        when (e.style) {
-            FrameStyle.INSET -> {
-                canvas.drawRect(RectF(t / 2f, t / 2f, w - t / 2f, h - t / 2f), stroke)
-                val thin = Paint(stroke).apply { strokeWidth = (t * 0.12f).coerceAtLeast(1f) }
-                val d = t * 1.6f
-                canvas.drawRect(RectF(d, d, w - d, h - d), thin)
-            }
-            FrameStyle.DOUBLE -> {
-                val line = Paint(stroke).apply { strokeWidth = (t * 0.35f).coerceAtLeast(1f) }
-                val outer = line.strokeWidth / 2f
-                val inner = t - line.strokeWidth / 2f
-                canvas.drawRect(RectF(outer, outer, w - outer, h - outer), line)
-                canvas.drawRect(RectF(inner, inner, w - inner, h - inner), line)
-            }
-            FrameStyle.ROUNDED -> {
-                val r = t * 2f
-                canvas.drawRoundRect(RectF(t / 2f, t / 2f, w - t / 2f, h - t / 2f), r, r, stroke)
-            }
-            FrameStyle.CORNERS -> {
-                // Solo las esquinas: marca el encuadre sin encerrar la foto.
-                val len = min(w, h) * 0.12f
-                val o = t / 2f
-                val arm = Paint(stroke).apply { strokeCap = Paint.Cap.SQUARE }
-                canvas.drawLine(o, o, o + len, o, arm)
-                canvas.drawLine(o, o, o, o + len, arm)
-                canvas.drawLine(w - o, o, w - o - len, o, arm)
-                canvas.drawLine(w - o, o, w - o, o + len, arm)
-                canvas.drawLine(o, h - o, o + len, h - o, arm)
-                canvas.drawLine(o, h - o, o, h - o - len, arm)
-                canvas.drawLine(w - o, h - o, w - o - len, h - o, arm)
-                canvas.drawLine(w - o, h - o, w - o, h - o - len, arm)
-            }
-            FrameStyle.FILM -> drawFilm(canvas, w, h, t, fill)
-            FrameStyle.POLAROID -> {
-                // La banda de abajo mas ancha, que es donde se escribia la fecha. Se
-                // acota al alto: multiplicar por tres un grosor ya grande se comia la
-                // mitad de la foto.
-                val pie = minOf(t * 3f, h * 0.22f)
-                canvas.drawRect(0f, 0f, w, t, fill)
-                canvas.drawRect(0f, 0f, t, h, fill)
-                canvas.drawRect(w - t, 0f, w, h, fill)
-                canvas.drawRect(0f, h - pie, w, h, fill)
-            }
-            FrameStyle.HAIRLINE -> {
-                val thin = Paint(stroke).apply { strokeWidth = (t * 0.15f).coerceAtLeast(1f) }
-                canvas.drawRect(RectF(t, t, w - t, h - t), thin)
-            }
-            // El de siempre: borde recto pegado al canto.
-            else -> canvas.drawRect(RectF(t / 2f, t / 2f, w - t / 2f, h - t / 2f), stroke)
-        }
+        if (film) canvas.restoreToCount(layer)
     }
 
-    /**
-     * Pelicula de 35 mm: bandas anchas arriba y abajo con sus perforaciones.
-     *
-     * Las perforaciones se BORRAN de la banda, no se pintan de otro color: un agujero
-     * de una pelicula deja pasar lo que hay detras, y aqui detras esta la foto.
-     */
-    private fun drawFilm(canvas: Canvas, w: Float, h: Float, t: Float, fill: Paint) {
-        // La banda se acota al alto y las perforaciones al ancho: si las dos colgaran
-        // solo del grosor, subirlo dejaba dos franjas enormes con un agujero cada una
-        // en vez de una tira de pelicula.
-        val band = minOf(t * 2.5f, h * 0.14f)
-        val layer = canvas.saveLayer(0f, 0f, w, h, null)
-        canvas.drawRect(0f, 0f, w, band, fill)
-        canvas.drawRect(0f, h - band, w, h, fill)
-        canvas.drawRect(0f, 0f, t, h, fill)
-        canvas.drawRect(w - t, 0f, w, h, fill)
-        val holeW = w / 16f
-        val holeH = minOf(band * 0.45f, holeW * 0.8f)
-        val gap = holeW * 0.6f
-        val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
-        }
-        var x = gap
-        while (x + holeW < w - gap) {
-            val r = holeH * 0.25f
-            canvas.drawRoundRect(
-                RectF(x, (band - holeH) / 2f, x + holeW, (band + holeH) / 2f), r, r, cut
-            )
-            canvas.drawRoundRect(
-                RectF(x, h - (band + holeH) / 2f, x + holeW, h - (band - holeH) / 2f), r, r, cut
-            )
-            x += holeW + gap
-        }
-        canvas.restoreToCount(layer)
+    private fun strokePaint(color: Int, width: Float): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
+        style = Paint.Style.STROKE
+        strokeWidth = width
     }
 }
