@@ -783,6 +783,14 @@ class EditStack(
         } ?: -1
     }
 
+    /**
+     * La capa de [toolId] que [apply] sustituiria ahora mismo, o null si crearia una nueva.
+     * Lo que hay que leer para SUMAR a una capa: leer otra (la ultima de esa herramienta, de
+     * una visita anterior) copiaba sus trazos dentro de la capa nueva y se pintaban dos veces
+     * (#470).
+     */
+    fun targetOf(toolId: String): Edit? = targetIndex(toolId).takeIf { it >= 0 }?.let { current[it] }
+
     private fun selectiveLayer(): Edit.Selective? {
         val i = targetIndex(Tool.SELECTIVE)
         return if (i >= 0) current[i] as? Edit.Selective else null
@@ -1004,6 +1012,30 @@ class EditStack(
             }
         }
         return idMap
+    }
+
+    /**
+     * Adopta lo que se ha construido en [working], una [copy] de esta pila, en UN solo paso
+     * de deshacer (#466). Es para las herramientas que ensayan varias operaciones sobre una
+     * copia (las pasadas de Pincel, cada una con su apply o su removeTool) y confirman el
+     * resultado de golpe: un tick, un deshacer.
+     *
+     * Se trae tambien el estado del paso (anclas y slot de insercion), para que la pila quede
+     * como si las operaciones se hubieran hecho aqui. Devuelve false, sin gastar paso, si la
+     * copia no ha cambiado nada.
+     */
+    fun commit(working: EditStack): Boolean {
+        if (working.current == current && working.currentIds == currentIds &&
+            working.currentMasks == currentMasks
+        ) return false
+        pushUndo()
+        current = working.current
+        currentIds = working.currentIds
+        currentMasks = working.currentMasks
+        stepAnchors = working.stepAnchors
+        insertAfter = working.insertAfter
+        insertUsed = working.insertUsed
+        return true
     }
 
     /** Elimina el edit de una herramienta (equivale a restablecerla). Devuelve true si habia algo. */

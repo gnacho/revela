@@ -782,6 +782,9 @@ fun EditorScreen(
     // de deshacer/rehacer de dentro de la herramienta se mueven por el de uno en uno (#421).
     // Es solo el estado de la visita: la pila no se toca hasta Aplicar.
     var healSession by remember { mutableStateOf(app.revela.core.HealSession()) }
+    // Lo mismo para Pincel (#466): cada pasada entra al levantar el dedo, sin boton de
+    // aplicar, y la pila no se toca hasta el tick.
+    var brushSession by remember { mutableStateOf(app.revela.core.BrushSession()) }
 
     // AUTO (mejorar foto) + histograma
     var histBins by remember { mutableStateOf(IntArray(48)) }
@@ -976,6 +979,7 @@ fun EditorScreen(
                 if (existing == null) detectedFace?.let { sembrarCara(it) }
             }
             EditorTool.BRUSH -> {
+                brushSession = app.revela.core.BrushSession()
                 strokeX.clear(); strokeBreaks.clear()
                 strokeY.clear()
             }
@@ -1129,6 +1133,8 @@ fun EditorScreen(
         maskOpacities = emptyList()
         // La visita a Sanacion se descarta entera, como promete la X (#421).
         healSession = app.revela.core.HealSession()
+        // Y la de Pincel igual (#466).
+        brushSession = app.revela.core.BrushSession()
     }
 
     fun openTool(t: EditorTool, anchors: Set<String> = emptySet()) {
@@ -1335,34 +1341,28 @@ fun EditorScreen(
 
 
     /**
-     * Aplica las pasadas de Pincel aun pendientes: la usan el boton "Aplicar pincelada" y el
-     * tick de la herramienta. Antes el tick las tiraba sin avisar, y pintar y confirmar
-     * perdia todo lo pintado (#466).
+     * Confirma la visita a Pincel: todas las pasadas visibles en UN paso de deshacer (#466).
+     * Si el dedo aun estaba pintando, esa pasada entra tambien.
      */
-    fun applyPendingBrush() {
+    fun commitBrush() {
         if (strokeX.isNotEmpty()) {
-            // La pincelada se ANADE a las que ya tenga ese parametro, con la intensidad que
-            // tiene el mando ahora mismo (#270).
-            val previa = stack.edits
-                .filterIsInstance<Edit.Brush>()
-                .lastOrNull { it.param == brushParam }
-            // Una pincelada por pasada (#391).
-            val capa = app.revela.core.PendingStrokes.brushLayer(
-                previa, brushParam, strokeX, strokeY,
-                strokeBreaks, pendingRadius, brushAmount
-            )!!
-            // Borrar hasta dejarlo todo a cero quita la capa: si no, quedaria en la lista una
-            // capa que no pinta nada.
-            if (app.revela.core.BrushStrokes.isEmpty(capa)) {
-                stack.removeTool(capa.toolId)
-            } else {
-                stack.apply(capa)
-            }
-            stackVersion++
+            brushSession = brushSession.add(
+                app.revela.core.BrushSession.Pass(
+                    brushParam,
+                    app.revela.core.HealStroke(pendingRadius, strokeX.toList(), strokeY.toList()),
+                    brushAmount
+                )
+            )
             strokeX.clear(); strokeBreaks.clear()
             strokeY.clear()
+        }
+        val copia = stack.copy()
+        brushSession.applyTo(copia)
+        if (stack.commit(copia)) {
+            stackVersion++
             persistSession()
         }
+        brushSession = app.revela.core.BrushSession()
     }
 
     /**
@@ -1397,9 +1397,10 @@ fun EditorScreen(
         }
         // Pincel: las pasadas aun sin aplicar, con la misma cuenta que el boton, para que el
         // efecto se vea segun se pinta (#455) y no solo al pulsar Aplicar.
+        if (activeTool == EditorTool.BRUSH) brushSession.applyTo(copy)
         if (activeTool == EditorTool.BRUSH && strokeX.isNotEmpty()) {
             app.revela.core.PendingStrokes.brushLayer(
-                copy.edits.filterIsInstance<Edit.Brush>().lastOrNull { it.param == brushParam },
+                copy.targetOf(Edit.Brush(param = brushParam).toolId) as? Edit.Brush,
                 brushParam, strokeX, strokeY, strokeBreaks, pendingRadius, brushAmount
             )?.let { capa ->
                 if (app.revela.core.BrushStrokes.isEmpty(capa)) copy.removeTool(capa.toolId) else copy.apply(capa)
@@ -1886,7 +1887,7 @@ fun EditorScreen(
     // `detectedFace` esta entre las claves porque la busqueda tarda y termina DESPUES del
     // primer render: sin ella, un look con capa de Retrato se quedaba pintado con el ovalo
     // de apano hasta que el usuario tocase cualquier otra cosa (#172).
-    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImages, maskTarget, maskInverted, maskStrokes, healSession, windowKey, detectedFace, comparingTool, developBase, developReady, previewlessRaw, strokeX.isEmpty(), brushParam, brushAmount) {
+    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImages, maskTarget, maskInverted, maskStrokes, healSession, brushSession, windowKey, detectedFace, comparingTool, developBase, developReady, previewlessRaw, strokeX.isEmpty(), brushParam, brushAmount) {
         val b = currentBase() ?: return@LaunchedEffect
         renderJob?.cancel()
         // Con el ojo de la herramienta pulsado, la pila de antes de abrirla (#370). Exige
@@ -3359,11 +3360,9 @@ fun EditorScreen(
                                     .pointerInput(Unit) {
                                         detectDragGestures(
                                             onDragStart = { pos ->
-                                                if (strokeX.isEmpty()) {
-                                                    pendingRadius = app.revela.core.ZoomNavigator.strokeRadius(brushSize, viewScale)
-                                                } else {
-                                                    strokeBreaks.add(strokeX.size)
-                                                }
+                                                // Cada pasada lleva su radio: se aplica sola al
+                                                // levantar el dedo (#466).
+                                                pendingRadius = app.revela.core.ZoomNavigator.strokeRadius(brushSize, viewScale)
                                                 val c = app.revela.core.FrameTouch.toCanvas(
                                                     pos.x / photoBoxW, pos.y / photoBoxH, g
                                                 )
@@ -3379,6 +3378,23 @@ fun EditorScreen(
                                                 )
                                                 strokeX.add(c.first)
                                                 strokeY.add(c.second)
+                                            },
+                                            // Al levantar el dedo la pasada entra ya, como en
+                                            // Snapseed: no hay boton de aplicar (#466).
+                                            onDragEnd = {
+                                                if (strokeX.isNotEmpty()) {
+                                                    brushSession = brushSession.add(
+                                                        app.revela.core.BrushSession.Pass(
+                                                            brushParam,
+                                                            app.revela.core.HealStroke(
+                                                                pendingRadius, strokeX.toList(), strokeY.toList()
+                                                            ),
+                                                            brushAmount
+                                                        )
+                                                    )
+                                                    strokeX.clear(); strokeBreaks.clear()
+                                                    strokeY.clear()
+                                                }
                                             }
                                         )
                                     }
@@ -3391,12 +3407,15 @@ fun EditorScreen(
                             // (#292). Antes se calculaba del tamano de la caja y se estiraba,
                             // que con un recorte ensenaba el lienzo entero dentro del encuadre.
                             val tinte: ImageBitmap? = remember(
-                                brushMaskShown, brushParam, stackVersion, frameW, frameH, g
+                                brushMaskShown, brushParam, stackVersion, brushSession, frameW, frameH, g
                             ) {
                                 if (!brushMaskShown || frameW < 1f || frameH < 1f) {
                                     null
                                 } else {
-                                    val capa = stack.edits
+                                    // Con las pasadas de la visita, que ya se ven aunque
+                                    // la pila no las tenga hasta el tick (#466).
+                                    val conVisita = stack.copy().also { brushSession.applyTo(it) }
+                                    val capa = conVisita.edits
                                         .filterIsInstance<Edit.Brush>()
                                         .lastOrNull { it.param == brushParam }
                                     val (tw, th) = app.revela.core.BrushMaskPreview.size(
@@ -4968,14 +4987,17 @@ fun EditorScreen(
                                             }
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            Button(
-                                                onClick = { applyPendingBrush() },
-                                                enabled = strokeX.isNotEmpty()
-                                            ) { Text(stringResource(R.string.apply_stroke)) }
-                                            OutlinedButton(onClick = {
-                                                strokeX.clear(); strokeBreaks.clear()
-                                                strokeY.clear()
-                                            }) { Text(stringResource(R.string.discard)) }
+                                            // Sin "Aplicar pincelada" ni "Descartar": cada
+                                            // pasada entra al levantar el dedo, estas flechas
+                                            // se mueven por ellas y la X tira la visita (#466).
+                                            IconButton(
+                                                onClick = { brushSession = brushSession.undo() },
+                                                enabled = brushSession.canUndo
+                                            ) { Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo), tint = Ui.icon) }
+                                            IconButton(
+                                                onClick = { brushSession = brushSession.redo() },
+                                                enabled = brushSession.canRedo
+                                            ) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo), tint = Ui.icon) }
                                             // Ver lo ya pintado (#271). Es un interruptor de
                                             // vista: no toca la pila ni la foto.
                                             FilterChip(
@@ -6681,7 +6703,7 @@ fun EditorScreen(
                             persistSession()
                         }
                     }
-                    EditorTool.BRUSH -> applyPendingBrush()
+                    EditorTool.BRUSH -> commitBrush()
                     EditorTool.HEAL -> {
                         // Aplicar mete todos los trazos visibles de la visita como un unico
                         // paso de deshacer; Cancelar (la X) los descarta sin tocar la pila

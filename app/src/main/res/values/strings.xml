@@ -137,8 +137,6 @@
     <string name="brush_intensity_up">Raise brush intensity</string>
     <string name="brush_eraser_combo">Brush: %1$d%% | Eraser</string>
     <string name="brush_intensity_combo">Brush: %1$d%% | Intensity: %2$d%%</string>
-    <string name="apply_stroke">Apply stroke</string>
-    <string name="discard">Discard</string>
 
     <!-- Head pose -->
     <string name="head_pose_step1">Step 1: tap the left eye</string>
