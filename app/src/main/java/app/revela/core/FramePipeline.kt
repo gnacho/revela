@@ -264,7 +264,9 @@ object FramePipeline {
 
                 is Edit.Perspective ->
                     if (!e.corners.isIdentity()) {
-                        PerspectiveMath.warp(pixels, w, h, e.corners, e.fill).copyInto(pixels)
+                        PerspectiveMath.warp(
+                            pixels, w, h, e.corners, e.fill, SmartFill.blends(e.fillVersion)
+                        ).copyInto(pixels)
                     }
 
                 // Expand agranda el lienzo, y lo hace AQUI, en su sitio de la pila (#275).
@@ -277,7 +279,9 @@ object FramePipeline {
                 // justo lo que hace que pintar en el margen funcione sin tocar nada mas.
                 is Edit.Expand ->
                     if (!e.edges.isEmpty()) {
-                        val r = ExpandMath.expand(pixels, w, h, e.edges, e.fillMode)
+                        val r = ExpandMath.expand(
+                            pixels, w, h, e.edges, e.fillMode, SmartFill.blends(e.fillVersion)
+                        )
                         val antesW = w
                         val antesH = h
                         pixels = r.first

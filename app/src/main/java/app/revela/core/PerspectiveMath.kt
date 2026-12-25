@@ -79,7 +79,8 @@ object PerspectiveMath {
         w: Int,
         h: Int,
         corners: PerspectiveCorners,
-        fill: String = ""
+        fill: String = "",
+        blend: Boolean = false
     ): IntArray {
         if (corners.isIdentity()) return src.copyOf()
         val flat = ExpandFill.flatColor(fill)
@@ -104,7 +105,7 @@ object PerspectiveMath {
                 i++
             }
         }
-        if (blank != null) SmartFill.fill(out, w, h, src, w, h, blank)
+        if (blank != null) SmartFill.fill(out, w, h, src, w, h, blank, blend)
         return out
     }
 
