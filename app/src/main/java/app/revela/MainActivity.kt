@@ -1406,7 +1406,10 @@ fun EditorScreen(
                 if (app.revela.core.BrushStrokes.isEmpty(capa)) copy.removeTool(capa.toolId) else copy.apply(capa)
             }
         }
-        return LayerList.visibleStack(copy, hiddenLayers)
+        // Insertando en mitad de la pila, la previa se corta en el punto de insercion (#474).
+        // El slot de la copia ya ha avanzado a la capa nueva si la herramienta abierta la ha
+        // creado, asi que esa se ve y las de detras no.
+        return LayerList.visibleStack(copy, hiddenLayers + LayerList.afterSlot(copy.layerIds, copy.insertAfter))
     }
 
     /**
@@ -6992,10 +6995,16 @@ fun EditorScreen(
             },
             onInsertAfter = { row ->
                 // El slot se queda a la espera de la proxima herramienta que se aplique,
-                // que caera justo detras de esta fila (#409). Sin marcador a proposito: el
-                // alcance no pide senalar la espera.
-                stack.insertAfter = row.layerId
-                showLayers = false
+                // que caera justo detras de esta fila (#409). Mientras espera, la previa se
+                // corta ahi y la hoja atenua lo de detras (#474). Tocar otra vez la misma
+                // fila cancela la insercion y la hoja se queda abierta para verlo.
+                if (stack.insertAfter == row.layerId) {
+                    stack.insertAfter = null
+                } else {
+                    stack.insertAfter = row.layerId
+                    showLayers = false
+                }
+                stackVersion++
             },
             onMask = { row ->
                 showLayers = false

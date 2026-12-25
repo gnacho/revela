@@ -358,6 +358,7 @@
     <string name="layers_revert">Revert all</string>
     <string name="layer_delete">Delete layer</string>
     <string name="layer_insert_after">Insert after</string>
+    <string name="layer_insert_cancel">Cancel insertion</string>
     <string name="layers_copy">Copy edits</string>
     <string name="layers_paste">Paste edits</string>
     <string name="paste_message">Insert adds the copied edits after the selected step, or on top. Replace swaps all current edits for them.</string>
