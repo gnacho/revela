@@ -213,6 +213,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material.icons.outlined.Vignette
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -747,6 +748,9 @@ fun EditorScreen(
     // (#424). Tinte calculado sobre la previa y fuera del hilo principal; null = no hay
     // pellizco en curso, no se pinta nada.
     var selectiveOverlay by remember { mutableStateOf<ImageBitmap?>(null) }
+    // Ocultar puntos de Selectivo mientras se mantiene pulsado el boton del panel
+    // (#450). Solo apaga el dibujo de marcas: el estado de los puntos no cambia.
+    var hideSelectivePoints by remember { mutableStateOf(false) }
 
     // Vineta: el edit entero en curso, no solo la intensidad, porque ahora lleva
     // brillo interior y centro y los tres se previsualizan juntos.
@@ -2795,22 +2799,9 @@ fun EditorScreen(
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 // Tinte rojo del area que el punto de verdad va a tocar,
                                 // dibujado DEBAJO de las marcas para no taparlas (#424).
-                                selectiveOverlay?.let {
-                                    val sx = (g.cropLeft * it.width).toInt().coerceIn(0, it.width - 1)
-                                    val sy = (g.cropTop * it.height).toInt().coerceIn(0, it.height - 1)
-                                    drawImage(
-                                        image = it,
-                                        srcOffset = androidx.compose.ui.unit.IntOffset(sx, sy),
-                                        srcSize = androidx.compose.ui.unit.IntSize(
-                                            (g.cropWidthNorm * it.width).toInt().coerceIn(1, it.width - sx),
-                                            (g.cropHeightNorm * it.height).toInt().coerceIn(1, it.height - sy)
-                                        ),
-                                        dstOffset = androidx.compose.ui.unit.IntOffset.Zero,
-                                        dstSize = androidx.compose.ui.unit.IntSize(
-                                            size.width.toInt(), size.height.toInt()
-                                        )
-                                    )
-                                }
+                                // Mientras se mantiene pulsado "ocultar puntos" del panel no
+                                // se dibuja tinte, puntos ni anillo: se ve el resultado
+                                // limpio (#450).
                                 fun drawPt(cx: Float, cy: Float, active: Boolean) {
                                     drawCircle(
                                         if (active) Color(0xFF7AA2FF) else Color.White,
@@ -2823,42 +2814,60 @@ fun EditorScreen(
                                         center = Offset(cx, cy)
                                     )
                                 }
-                                // El anillo de la marca activa: hasta ahora el alcance era
-                                // invisible y habia que adivinarlo por el resultado (#263).
-                                // Solo el de la activa, que es una circunferencia en
-                                // pantalla; ocho a la vez serian una maraña.
-                                ptsNow.getOrNull(activePoint)?.let { p ->
-                                    val r = app.revela.core.SelectiveRadius.ringPx(
-                                        if (pinchRadius.isNaN()) p.radius else pinchRadius,
-                                        size.width, size.height,
-                                        g.cropWidthNorm, g.cropHeightNorm
-                                    )
-                                    if (r > 0f) {
-                                        val cx = ((p.x - g.cropLeft) / g.cropWidthNorm) * size.width
-                                        val cy = ((p.y - g.cropTop) / g.cropHeightNorm) * size.height
-                                        // Dos trazos, claro sobre oscuro: el anillo cae
-                                        // tanto sobre cielos como sobre sombras y con uno
-                                        // solo desaparece en la mitad de las fotos.
-                                        drawCircle(
-                                            Color.Black.copy(alpha = 0.45f), radius = r,
-                                            center = Offset(cx, cy), style = Stroke(width = 4f)
-                                        )
-                                        drawCircle(
-                                            Color(0xFF7AA2FF).copy(alpha = 0.9f), radius = r,
-                                            center = Offset(cx, cy), style = Stroke(width = 2f)
+                                if (!hideSelectivePoints) {
+                                    selectiveOverlay?.let {
+                                        val sx = (g.cropLeft * it.width).toInt().coerceIn(0, it.width - 1)
+                                        val sy = (g.cropTop * it.height).toInt().coerceIn(0, it.height - 1)
+                                        drawImage(
+                                            image = it,
+                                            srcOffset = androidx.compose.ui.unit.IntOffset(sx, sy),
+                                            srcSize = androidx.compose.ui.unit.IntSize(
+                                                (g.cropWidthNorm * it.width).toInt().coerceIn(1, it.width - sx),
+                                                (g.cropHeightNorm * it.height).toInt().coerceIn(1, it.height - sy)
+                                            ),
+                                            dstOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                                            dstSize = androidx.compose.ui.unit.IntSize(
+                                                size.width.toInt(), size.height.toInt()
+                                            )
                                         )
                                     }
-                                }
-                                ptsNow.forEachIndexed { idx, p ->
-                                    val cx = ((p.x - g.cropLeft) / g.cropWidthNorm) * size.width
-                                    val cy = ((p.y - g.cropTop) / g.cropHeightNorm) * size.height
-                                    drawPt(cx, cy, idx == activePoint)
-                                }
-                                val wpNow = workingPoint
-                                if (wpNow != null) {
-                                    val cx = ((wpNow.x - g.cropLeft) / g.cropWidthNorm) * size.width
-                                    val cy = ((wpNow.y - g.cropTop) / g.cropHeightNorm) * size.height
-                                    drawPt(cx, cy, true)
+                                    // El anillo de la marca activa: hasta ahora el alcance era
+                                    // invisible y habia que adivinarlo por el resultado (#263).
+                                    // Solo el de la activa, que es una circunferencia en
+                                    // pantalla; ocho a la vez serian una maraña.
+                                    ptsNow.getOrNull(activePoint)?.let { p ->
+                                        val r = app.revela.core.SelectiveRadius.ringPx(
+                                            if (pinchRadius.isNaN()) p.radius else pinchRadius,
+                                            size.width, size.height,
+                                            g.cropWidthNorm, g.cropHeightNorm
+                                        )
+                                        if (r > 0f) {
+                                            val cx = ((p.x - g.cropLeft) / g.cropWidthNorm) * size.width
+                                            val cy = ((p.y - g.cropTop) / g.cropHeightNorm) * size.height
+                                            // Dos trazos, claro sobre oscuro: el anillo cae
+                                            // tanto sobre cielos como sobre sombras y con uno
+                                            // solo desaparece en la mitad de las fotos.
+                                            drawCircle(
+                                                Color.Black.copy(alpha = 0.45f), radius = r,
+                                                center = Offset(cx, cy), style = Stroke(width = 4f)
+                                            )
+                                            drawCircle(
+                                                Color(0xFF7AA2FF).copy(alpha = 0.9f), radius = r,
+                                                center = Offset(cx, cy), style = Stroke(width = 2f)
+                                            )
+                                        }
+                                    }
+                                    ptsNow.forEachIndexed { idx, p ->
+                                        val cx = ((p.x - g.cropLeft) / g.cropWidthNorm) * size.width
+                                        val cy = ((p.y - g.cropTop) / g.cropHeightNorm) * size.height
+                                        drawPt(cx, cy, idx == activePoint)
+                                    }
+                                    val wpNow = workingPoint
+                                    if (wpNow != null) {
+                                        val cx = ((wpNow.x - g.cropLeft) / g.cropWidthNorm) * size.width
+                                        val cy = ((wpNow.y - g.cropTop) / g.cropHeightNorm) * size.height
+                                        drawPt(cx, cy, true)
+                                    }
                                 }
                             }
                             pointMenu?.let { target ->
@@ -4234,6 +4243,24 @@ fun EditorScreen(
                                             textAlign = TextAlign.Center,
                                             modifier = Modifier.fillMaxWidth()
                                         )
+                                        // Ocultar los puntos mientras se mantiene pulsado:
+                                        // mismo patron que el ojo de comparar (#145). El
+                                        // Canvas de la foto lee este estado para dejar de
+                                        // dibujar tinte, puntos y anillo (#450).
+                                        val hideInteraction = remember { MutableInteractionSource() }
+                                        val hidingPoints by hideInteraction.collectIsPressedAsState()
+                                        LaunchedEffect(hidingPoints) { hideSelectivePoints = hidingPoints }
+                                        IconButton(
+                                            onClick = {},
+                                            interactionSource = hideInteraction,
+                                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.VisibilityOff,
+                                                stringResource(R.string.selective_hide_points),
+                                                tint = Ui.icon
+                                            )
+                                        }
                                     }
 
                                     EditorTool.VIGNETTE -> Column(

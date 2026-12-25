@@ -111,6 +111,7 @@
 
     <!-- Selective -->
     <string name="selective_hint">Toca para añadir punto (máx 8) - arrastra el punto para moverlo - pellizca para su alcance - pulsación larga para copiar, pegar y borrar - desliza en horizontal para ajustar</string>
+    <string name="selective_hide_points">Mantén para ocultar los puntos</string>
 
     <!-- Vignette / heal / brush percentages -->
     <string name="brush_size_percent">Brocha: %1$d%%</string>
