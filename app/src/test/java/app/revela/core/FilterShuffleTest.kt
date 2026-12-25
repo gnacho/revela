@@ -123,4 +123,20 @@ class FilterShuffleTest {
         )
         assertNotEquals(legado.toList(), numerado.toList(), "la variacion 1 pinta igual que el clasico")
     }
+
+    @Test
+    fun `el dado no sortea looks quemados`() {
+        val r = Random(7)
+        repeat(500) {
+            val g = FilterShuffle.grunge(r)
+            listOf(g.brightness, g.contrast, g.saturation).forEach {
+                assertTrue(kotlin.math.abs(it) <= FilterShuffle.MILD, "grunge con signo $it")
+            }
+            assertTrue(g.blur <= 0.3f, "desenfoque ${g.blur}")
+            val x = FilterShuffle.retrolux(r)
+            listOf(x.brightness, x.contrast, x.saturation).forEach {
+                assertTrue(kotlin.math.abs(it) <= FilterShuffle.MILD, "retrolux con signo $it")
+            }
+        }
+    }
 }

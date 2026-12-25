@@ -18,6 +18,15 @@ import kotlin.random.Random
 object FilterShuffle {
 
     /**
+     * Tope de los deslizadores con signo al barajar. Sortear en todo el rango -1..1 daba
+     * combinaciones quemadas (brillo y contraste a la vez cerca del tope) que nadie usaria:
+     * el dado de Snapseed da looks aprovechables, asi que se sortea en una franja moderada.
+     */
+    const val MILD = 0.35f
+
+    private fun span(random: Random, lo: Float, hi: Float): Float = lo + random.nextFloat() * (hi - lo)
+
+    /**
      * Una capa de Grunge con estilo numerado, deslizadores y semilla sorteados (#425).
      *
      * El estilo sale SIEMPRE numerado (de 1 a [GrungeStyle.STYLE_COUNT]), que es el "efecto
@@ -26,12 +35,12 @@ object FilterShuffle {
      */
     @Suppress("MagicNumber")
     fun grunge(random: Random): Edit.Grunge = Edit.Grunge(
-        strength = random.nextFloat(),
-        brightness = random.nextFloat() * 2f - 1f,
-        contrast = random.nextFloat() * 2f - 1f,
-        texture = random.nextFloat(),
-        saturation = random.nextFloat() * 2f - 1f,
-        blur = random.nextFloat(),
+        strength = span(random, 0.3f, 0.8f),
+        brightness = span(random, -MILD, MILD),
+        contrast = span(random, -MILD, MILD),
+        texture = span(random, 0.2f, 0.8f),
+        saturation = span(random, -MILD, MILD),
+        blur = span(random, 0f, 0.3f),
         seed = random.nextInt(),
         style = GrungeStyle.DEFAULT,
         styleNumber = random.nextInt(GrungeStyle.STYLE_COUNT) + 1
@@ -45,12 +54,12 @@ object FilterShuffle {
      */
     @Suppress("MagicNumber")
     fun retrolux(random: Random): Edit.Retrolux = Edit.Retrolux(
-        strength = random.nextFloat(),
-        brightness = random.nextFloat() * 2f - 1f,
-        saturation = random.nextFloat() * 2f - 1f,
-        contrast = random.nextFloat() * 2f - 1f,
-        scratches = random.nextFloat(),
-        leaks = random.nextFloat(),
+        strength = span(random, 0.3f, 0.8f),
+        brightness = span(random, -MILD, MILD),
+        saturation = span(random, -MILD, MILD),
+        contrast = span(random, -MILD, MILD),
+        scratches = span(random, 0f, 0.7f),
+        leaks = span(random, 0f, 0.7f),
         seed = random.nextInt(),
         style = RetroluxStyle.ids[random.nextInt(RetroluxStyle.ids.size)]
     )
