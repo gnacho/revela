@@ -133,6 +133,9 @@
     <string name="mirror_fill">Mirror fill</string>
 
     <!-- Brush -->
+    <string name="brush_intensity_down">Lower brush intensity</string>
+    <string name="brush_intensity_up">Raise brush intensity</string>
+    <string name="brush_eraser_combo">Brush: %1$d%% | Eraser</string>
     <string name="brush_intensity_combo">Brush: %1$d%% | Intensity: %2$d%%</string>
     <string name="apply_stroke">Apply stroke</string>
     <string name="discard">Discard</string>
@@ -372,6 +375,7 @@
     <string name="mask_hint_inverted">Paint where this layer does NOT apply.</string>
     <string name="mask_invert">Invert</string>
     <string name="mask_eraser">Eraser</string>
+    <string name="brush_eraser">Eraser</string>
     <string name="mask_clear">Clear mask</string>
 
     <!-- Formatos de exportacion y valores con unidad -->

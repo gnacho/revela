@@ -24,6 +24,21 @@ object BrushMath {
     )
 
     /**
+     * Pasos de intensidad del pincel, como los de opacidad de la mascara (#408) pero en el
+     * rango con signo -1..1: cuatro negativos, la goma en el 0 y cuatro positivos (#428). El
+     * 0 es el borrador: deja a cero lo que toca, la misma cuenta que ya hacia [BrushStrokes].
+     */
+    val INTENSITY_STEPS = listOf(-1f, -0.75f, -0.5f, -0.25f, 0f, 0.25f, 0.5f, 0.75f, 1f)
+
+    /**
+     * El paso siguiente ([dir] = 1) o anterior ([dir] = -1) a [amount], topando en los
+     * extremos. Un valor que no esta en la lista salta al paso mas cercano en esa direccion.
+     */
+    fun stepIntensity(amount: Float, dir: Int): Float =
+        if (dir > 0) INTENSITY_STEPS.firstOrNull { it > amount + 1e-4f } ?: INTENSITY_STEPS.last()
+        else INTENSITY_STEPS.lastOrNull { it < amount - 1e-4f } ?: INTENSITY_STEPS.first()
+
+    /**
      * Densidad acumulada de los trazos (1 dentro, 0 fuera, caida gaussiana en el borde).
      *
      * [window] es el trozo que sobrevive al recorte, contra el que se mide el TAMANO del

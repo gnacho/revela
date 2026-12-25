@@ -60,6 +60,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
@@ -67,6 +68,8 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flip
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.RotateLeft
 import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.MoreVert
@@ -4354,7 +4357,11 @@ fun EditorScreen(
                                             .padding(horizontal = 16.dp, vertical = 8.dp)
                                     ) {
                                         Text(
-                                            stringResource(R.string.brush_intensity_combo, (brushSize * 100).toInt(), (brushAmount * 100).toInt()),
+                                            if (brushAmount == 0f) {
+                                                stringResource(R.string.brush_eraser_combo, (brushSize * 100).toInt())
+                                            } else {
+                                                stringResource(R.string.brush_intensity_combo, (brushSize * 100).toInt(), (brushAmount * 100).toInt())
+                                            },
                                             color = Ui.text,
                                             fontSize = 13.sp
                                         )
@@ -4367,15 +4374,41 @@ fun EditorScreen(
                                                 app.revela.core.ParamFormat.percentValue((brushSize * 100).toInt())
                                             )
                                         )
-                                        Slider(
-                                            value = brushAmount,
-                                            onValueChange = { brushAmount = it },
-                                            valueRange = -1f..1f,
-                                            modifier = Modifier.sliderSemantics(
-                                                stringResource(R.string.intensity),
-                                                app.revela.core.ParamFormat.percentValue((brushAmount * 100).toInt())
+                                        // Intensidad del pincel por pasos, con la goma nombrada
+                                        // en el 0. Flechas abajo y arriba como en Snapseed (#428).
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            IconButton(
+                                                onClick = { brushAmount = app.revela.core.BrushMath.stepIntensity(brushAmount, -1) },
+                                                enabled = brushAmount > app.revela.core.BrushMath.INTENSITY_STEPS.first()
+                                            ) {
+                                                Icon(
+                                                    Icons.Filled.KeyboardArrowDown,
+                                                    stringResource(R.string.brush_intensity_down),
+                                                    tint = Ui.icon
+                                                )
+                                            }
+                                            Text(
+                                                if (brushAmount == 0f) stringResource(R.string.brush_eraser)
+                                                else app.revela.core.ParamFormat.percent(-1f, brushAmount),
+                                                maxLines = 1,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.widthIn(min = 96.dp)
                                             )
-                                        )
+                                            IconButton(
+                                                onClick = { brushAmount = app.revela.core.BrushMath.stepIntensity(brushAmount, 1) },
+                                                enabled = brushAmount < app.revela.core.BrushMath.INTENSITY_STEPS.last()
+                                            ) {
+                                                Icon(
+                                                    Icons.Filled.KeyboardArrowUp,
+                                                    stringResource(R.string.brush_intensity_up),
+                                                    tint = Ui.icon
+                                                )
+                                            }
+                                        }
                                         // Cuatro parametros no caben en 1080 px: "Dodge & burn"
                                         // quedaba cortado contra el borde y era inalcanzable (#153).
                                         Row(

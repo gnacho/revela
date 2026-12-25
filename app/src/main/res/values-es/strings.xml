@@ -133,6 +133,9 @@
     <string name="mirror_fill">Relleno espejo</string>
 
     <!-- Brush -->
+    <string name="brush_intensity_down">Bajar la intensidad del pincel</string>
+    <string name="brush_intensity_up">Subir la intensidad del pincel</string>
+    <string name="brush_eraser_combo">Brocha: %1$d%% | Goma</string>
     <string name="brush_intensity_combo">Brocha: %1$d%% | Intensidad: %2$d%%</string>
     <string name="apply_stroke">Aplicar trazo</string>
     <string name="discard">Descartar</string>
@@ -367,6 +370,7 @@
     <string name="mask_hint_inverted">Pinta donde NO se aplica esta capa.</string>
     <string name="mask_invert">Invertir</string>
     <string name="mask_eraser">Goma</string>
+    <string name="brush_eraser">Goma</string>
     <string name="mask_clear">Borrar mascara</string>
 
     <!-- Formatos de exportacion y valores con unidad -->
