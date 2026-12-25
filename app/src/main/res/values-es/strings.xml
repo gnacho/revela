@@ -114,8 +114,6 @@
 
     <!-- Vignette / heal / brush percentages -->
     <string name="brush_size_percent">Brocha: %1$d%%</string>
-    <string name="heal_area">Sanar zona</string>
-    <string name="discard_stroke">Descartar trazo</string>
 
     <!-- Perspective -->
     <string name="perspective_hint">Perspectiva: arrastra los puntos azules sobre la foto</string>
