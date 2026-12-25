@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo la carpeta de compartir (#475): nada mas de la cache sale de la app. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>

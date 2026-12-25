@@ -63,13 +63,16 @@ object ExportProcessor {
         face: app.revela.core.PortraitMath.Face? = null,
         // El fichero no tiene previa usable y se abrio por el revelado: exportar sin capa
         // Develop usa el revelado neutro, como la pantalla (#429).
-        previewlessRaw: Boolean = false
+        previewlessRaw: Boolean = false,
+        // Guardar en Imagenes/revela, o solo preparar una copia para compartir que no
+        // entra en la galeria (#475). En Snapseed Guardar y Compartir son cosas distintas.
+        toGallery: Boolean = true
     ): Result<Uri> {
         var ultimo: Throwable? = null
         repeat(MAX_RENDER_ATTEMPTS) { intento ->
             val r = exportOnce(
                 context, sourceUri, fullStack, geometry, options, hidden, overlays, intento, face,
-                previewlessRaw
+                previewlessRaw, toGallery
             )
             val fallo = r.exceptionOrNull()
             if (fallo is OutOfMemoryError) {
@@ -97,7 +100,8 @@ object ExportProcessor {
         /** 0 es el tamano pedido; cada incremento parte el lado por dos. */
         intento: Int,
         face: app.revela.core.PortraitMath.Face?,
-        previewlessRaw: Boolean
+        previewlessRaw: Boolean,
+        toGallery: Boolean
     ): Result<Uri> = withContext(Dispatchers.IO) {
         runCatching {
             val stack = app.revela.core.LayerList.visibleStack(fullStack, hidden)
@@ -328,6 +332,7 @@ object ExportProcessor {
             copyExif(resolver, sourceUri, temp)
 
             val displayName = "revela_$stamp.$ext"
+            if (!toGallery) return@runCatching shareCopy(context, temp, displayName)
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
                 put(MediaStore.Images.Media.MIME_TYPE, mime)
@@ -351,6 +356,24 @@ object ExportProcessor {
             resolver.update(target, done, null, null)
             target
         }
+    }
+
+    /**
+     * Deja [temp] en `cache/shared` y devuelve su uri del FileProvider, para compartir sin
+     * pasar por la galeria (#475). Antes de dejarla se borran las copias de comparticiones
+     * anteriores: el destino ya ha tenido tiempo de leerlas y la cache no tiene que crecer.
+     */
+    private fun shareCopy(context: Context, temp: java.io.File, displayName: String): Uri {
+        val dir = java.io.File(context.cacheDir, "shared").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val out = java.io.File(dir, displayName)
+        if (!temp.renameTo(out)) {
+            temp.copyTo(out, overwrite = true)
+            temp.delete()
+        }
+        return androidx.core.content.FileProvider.getUriForFile(
+            context, context.packageName + ".share", out
+        )
     }
 
     /**

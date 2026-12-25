@@ -7166,18 +7166,22 @@ fun EditorScreen(
                     }
                     val result = ExportProcessor.export(
                         context, sourceUri!!, stack, geometry, options, hiddenLayers,
-                        loadedOverlays(), caraExport, previewlessRaw
+                        loadedOverlays(), caraExport, previewlessRaw, toGallery = !share
                     )
                     result.onFailure {
                         android.util.Log.e("revela", "export fallo", it)
                     }
                     val uri = result.getOrNull()
-                    Toast.makeText(
-                        context,
-                        if (result.isSuccess) resources.getString(R.string.export_saved)
-                        else resources.getString(R.string.export_error, result.exceptionOrNull()?.message),
-                        Toast.LENGTH_LONG
-                    ).show()
+                    // Compartir no guarda nada (#475): el aviso de "guardada en Imagenes"
+                    // mentiria. El selector del sistema ya es la respuesta.
+                    if (result.isFailure || !share) {
+                        Toast.makeText(
+                            context,
+                            if (result.isSuccess) resources.getString(R.string.export_saved)
+                            else resources.getString(R.string.export_error, result.exceptionOrNull()?.message),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                     if (share && uri != null) {
                         runCatching {
                             val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {

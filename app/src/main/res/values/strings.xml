@@ -290,9 +290,7 @@
     <string name="size_original">Original</string>
     <string name="size_px">%1$d px</string>
     <string name="export_image">Export image</string>
-    <string name="share_after_export">Share after export</string>
-    <string name="export_save_hint">Saved to Pictures/revela.</string>
-    <string name="export">Export</string>
+    <string name="export_save_hint">Save keeps it in Pictures/revela. Share sends it without keeping a copy.</string>
     <string name="customize_toolbar">Customize tool bar</string>
     <string name="customize_toolbar_short">Customize</string>
     <string name="remove_from_favorites">Remove from favorites</string>

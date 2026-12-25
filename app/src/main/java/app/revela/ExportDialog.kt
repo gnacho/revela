@@ -5,10 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
@@ -33,7 +32,13 @@ fun exportSizeLabel(maxSide: Int): String =
     if (maxSide == app.revela.core.ExportSize.ORIGINAL) stringResource(R.string.size_original)
     else stringResource(R.string.size_px, maxSide)
 
-/** Dialogo de exportacion: formato, calidad y compartir (#17). */
+/**
+ * Dialogo de exportacion: formato, calidad y tamano (#17), y dos salidas, Guardar y
+ * Compartir (#475). Antes compartir era una casilla y guardaba SIEMPRE una copia en la
+ * galeria; en Snapseed son acciones distintas y compartir no deja nada en Imagenes.
+ *
+ * [onExport] recibe si es compartir.
+ */
 @Composable
 fun ExportDialog(
     defaults: app.revela.core.AppSettings,
@@ -42,7 +47,6 @@ fun ExportDialog(
 ) {
     var png by remember { mutableStateOf(defaults.exportPng) }
     var quality by remember { mutableIntStateOf(defaults.exportQuality) }
-    var share by remember { mutableStateOf(false) }
     var maxSide by remember {
         mutableIntStateOf(app.revela.core.ExportSize.sanitise(defaults.exportMaxSide))
     }
@@ -92,31 +96,6 @@ fun ExportDialog(
                         )
                     }
                 }
-                // La fila entera enciende la casilla (#332). Antes solo respondia el cuadrito,
-                // que es mas pequeno de lo que un dedo tiene derecho a tocar, con la etiqueta
-                // al lado haciendo de senuelo. Los chips del tamano de arriba ya se tocan
-                // enteros, asi que dentro del mismo dialogo habia dos reglas distintas.
-                //
-                // La casilla deja de escuchar el toque (`onCheckedChange = null`). No es por
-                // el doble conteo: medido en el emulador, el hijo consume el gesto y la fila
-                // no lo recibe, asi que un toque encima alterna una sola vez igualmente. Es
-                // porque si lo escuchara quedarian DOS nodos enfocables uno dentro de otro
-                // (la fila de 714 px y el cuadrito de 126), y TalkBack leeria la casilla y el
-                // texto como dos cosas en vez de un ajuste con su estado. Eso lo da
-                // `Role.Checkbox` sobre la fila.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(
-                            value = share,
-                            onValueChange = { share = it },
-                            role = androidx.compose.ui.semantics.Role.Checkbox
-                        ),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(checked = share, onCheckedChange = null)
-                    Text(stringResource(R.string.share_after_export), fontSize = 13.sp)
-                }
                 Text(
                     stringResource(R.string.export_save_hint),
                     fontSize = 12.sp,
@@ -125,12 +104,18 @@ fun ExportDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onExport(ExportOptions(png = png, quality = quality, maxSide = maxSide), share) }) {
-                Text(stringResource(R.string.export))
+            val opciones = ExportOptions(png = png, quality = quality, maxSide = maxSide)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { onExport(opciones, true) }) {
+                    Text(stringResource(R.string.share))
+                }
+                Button(onClick = { onExport(opciones, false) }) {
+                    Text(stringResource(R.string.save))
+                }
             }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
     )
 }
