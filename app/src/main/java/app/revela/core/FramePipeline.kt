@@ -19,7 +19,8 @@ data class OverlayFrame(val pixels: IntArray, val w: Int, val h: Int)
  * que habia segun la densidad pintada. Una capa de color con mascara no se puede plegar
  * con sus vecinas, asi que corta la pasada y va por su cuenta.
  *
- * El recorte, el enderezado fino, el texto y el marco se aplican fuera.
+ * El recorte y el enderezado fino se aplican fuera. El texto y el marco tambien, salvo los
+ * que van en su sitio de la pila (#420), que se pintan aqui con el [OverlayPainter].
  */
 object FramePipeline {
 
@@ -90,7 +91,11 @@ object FramePipeline {
         // mitad de la pila (#275). Sin el, la ventana se queda como llego, que es lo que
         // hacia antes: bueno para los tests que pasan la ventana a mano y para las pilas
         // sin Expand, que son casi todas.
-        geometry: GeometryModel? = null
+        geometry: GeometryModel? = null,
+        // Quien pinta el texto y el marco que van en su sitio de la pila (#420). Null = no
+        // se pintan aqui, que es lo que necesitan los tests de JVM sin Canvas. Los que van
+        // encima de todo no pasan nunca por aqui: los pone TextCompositor al final.
+        overlayPainter: OverlayPainter? = null
     ): Triple<IntArray, Int, Int> {
         // El lienzo deja de ser fijo: Expand lo agranda EN SU SITIO de la pila (#275), asi
         // que a partir de ahi los pases corren sobre el lienzo nuevo y quien llama recibe el
@@ -145,6 +150,15 @@ object FramePipeline {
         }
 
         for ((k, e) in expandedEdits.withIndex()) {
+            // Texto y marco en su sitio (#420): el color pendiente se vuelca antes, porque
+            // lo que va delante de la capa no le afecta y lo que va detras si. Sin mascara,
+            // igual que cuando van encima de todo: no son capas que admitan una.
+            if (OverlayOrder.isPositional(e)) {
+                flushColour()
+                overlayPainter?.paint(pixels, w, h, e, window ?: FrameWindow.whole(w, h))
+                continue
+            }
+
             val density = MaskMath.density(expandedMasks[k], w, h, window)
 
             if (isGlobalColour(e) && density == null) {
@@ -297,8 +311,9 @@ object FramePipeline {
                         if (geometry != null) window = FrameWindow.of(geometry, w, h)
                     }
 
-                // El texto y el marco no son del pase de marco: los pone TextCompositor
-                // despues, cuando el lienzo ya no va a cambiar mas.
+                // El texto y el marco de sesiones viejas no son del pase de marco: los pone
+                // TextCompositor despues, cuando el lienzo ya no va a cambiar mas. Los que van
+                // en su sitio ya se han pintado arriba.
                 else -> {}
             }
 

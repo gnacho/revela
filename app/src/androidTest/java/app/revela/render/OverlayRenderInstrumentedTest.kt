@@ -92,6 +92,33 @@ class OverlayRenderInstrumentedTest {
     }
 
     @Test
+    fun en_su_sitio_y_el_ultimo_sale_igual_que_encima_de_todo() {
+        // #420: el pintor del pase de marco dibuja con el mismo codigo que el compositor
+        // final, asi que una capa en su sitio que quede la ultima no cambia ni un pixel.
+        val encima = render(
+            Edit.TextOverlay(content = "AB", sizePct = 0.3f),
+            Edit.Frame(widthPct = 0.1f)
+        )
+        val enSuSitio = render(
+            Edit.TextOverlay(content = "AB", sizePct = 0.3f, positional = true),
+            Edit.Frame(widthPct = 0.1f, positional = true)
+        )
+        assertTrue(encima.sameAs(enSuSitio), "la capa en su sitio no pinta lo mismo")
+    }
+
+    @Test
+    fun en_su_sitio_lo_de_detras_le_afecta_al_marco() {
+        val rojo = 0xFFFF0000L
+        val encima = render(Edit.Frame(colorInt = rojo, widthPct = 0.1f), Edit.Saturation(-1f))
+        assertEquals(Color.RED, encima.getPixel(2, 2), "encima de todo el marco no se toca")
+        val enSuSitio = render(
+            Edit.Frame(colorInt = rojo, widthPct = 0.1f, positional = true), Edit.Saturation(-1f)
+        )
+        val p = enSuSitio.getPixel(2, 2)
+        assertEquals(Color.red(p), Color.green(p), "el marco en su sitio no se ha desaturado")
+    }
+
+    @Test
     fun el_bitmap_del_render_es_mutable() {
         val bmp = render(Edit.Exposure(0.2f))
         assertTrue(bmp.isMutable, "si vuelve inmutable, el texto y el marco vuelven a morir")

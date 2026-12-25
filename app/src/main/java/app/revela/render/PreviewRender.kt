@@ -260,7 +260,8 @@ object PreviewRender {
             // ha enderezado (#179), en ese mismo orden, que es el que se hornea aqui.
             quarterTurns = quarterTurns, mirror = geometry.mirrorX,
             straightenDeg = geometry.straightenDeg,
-            geometry = geometry
+            geometry = geometry,
+            overlayPainter = TextCompositor.painter
         )
         val bmp = mutableBitmap(gFrame, gW, gH)
         // Expand puede haber cambiado el lienzo, asi que la ventana se vuelve a medir sobre

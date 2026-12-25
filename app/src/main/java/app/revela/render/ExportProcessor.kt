@@ -278,7 +278,8 @@ object ExportProcessor {
                 quarterTurns = geometry.quarterTurns,
                 mirror = geometry.mirrorX,
                 straightenDeg = geometry.straightenDeg,
-                geometry = geometry
+                geometry = geometry,
+                overlayPainter = TextCompositor.painter
             )
             // El lienzo sale del propio pase: Expand lo agranda en su sitio de la pila
             // (#275), asi que el que entra y el que sale no tienen por que medir lo mismo.

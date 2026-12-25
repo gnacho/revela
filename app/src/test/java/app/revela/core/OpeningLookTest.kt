@@ -176,7 +176,10 @@ class OpeningLookTest {
         // El panel lee los valores por defecto de la clase cuando no hay nada en la pila,
         // asi que el look de apertura TIENE que coincidir con ellos: si se separan, el
         // deslizador volveria a decir un numero distinto del que se ve en la foto.
-        assertEquals(Edit.Frame(), OpeningLook.frame(), "el panel y la apertura discrepan")
+        // Lo unico que cambia es donde se compone (#420): la capa nueva va en su sitio, y los
+        // valores que ensena el panel siguen siendo los de la clase.
+        assertEquals(Edit.Frame(), OpeningLook.frame().copy(positional = false), "el panel y la apertura discrepan")
+        assertTrue(OpeningLook.frame().positional, "el marco nuevo tiene que ir en su sitio")
     }
 
     @Test
