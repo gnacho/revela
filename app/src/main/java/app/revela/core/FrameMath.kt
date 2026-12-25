@@ -690,10 +690,13 @@ object FrameMath {
         blur: Float,
         seed: Int,
         style: String,
-        saturation: Float = 0f
+        saturation: Float = 0f,
+        styleNumber: Int = 0
     ) {
         if (strength <= 0f && brightness == 0f && contrast == 0f && saturation == 0f && blur <= 0f) return
-        val sp = GrungeStyle.spec(style)
+        // Con numero, el tinte y la tonalidad salen de la variacion numerada; sin el (0),
+        // del estilo con nombre, que es el camino de las capas guardadas antes (#425).
+        val sp = if (styleNumber in 1..1500) GrungeStyle.specFromNumber(styleNumber) else GrungeStyle.spec(style)
         val t = strength.coerceIn(0f, 1f)
         val adj = ColorMath.Adjustments(
             exposureStops = brightness,
