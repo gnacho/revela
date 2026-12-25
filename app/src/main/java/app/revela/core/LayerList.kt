@@ -64,6 +64,21 @@ object LayerList {
                 )
             }
 
+    /**
+     * Numero de filas que muestra la hoja de ediciones con estos datos: el encuadre (una
+     * fila, solo si se toco y hay [geometryLabel]) mas una por cada capa del stack. Las
+     * capas ocultas y la capa Develop cuentan: tambien son filas de la hoja, y asi el
+     * numero del icono de la barra coincide siempre con lo que se ve al abrirla (#449).
+     */
+    fun rowCount(
+        stack: EditStack,
+        geometry: GeometryModel = GeometryModel(),
+        geometryLabel: String = ""
+    ): Int {
+        val geometryRows = if (geometryLabel.isEmpty() || geometry == GeometryModel()) 0 else 1
+        return geometryRows + stack.edits.size
+    }
+
     /** Id de la fila del encuadre: la misma herramienta que se abre al tocarla. */
     const val GEOMETRY_ROW = Tool.CROP
 

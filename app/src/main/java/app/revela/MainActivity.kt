@@ -89,6 +89,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
@@ -205,6 +207,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Details
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material.icons.outlined.Vignette
@@ -6150,6 +6153,28 @@ fun EditorScreen(
                 onClick = {},
                 interactionSource = compareInteraction
             ) { Icon(Icons.Outlined.Visibility, stringResource(R.string.compare_original), tint = Ui.icon) }
+            // Acceso directo a la pila de ediciones, como Snapseed: el numero del badge
+            // es el de filas de la hoja (encuadre tocado + una por capa, ocultas incluidas).
+            // A cero no se pinta el badge, pero el boton sigue: la pila esta a un toque.
+            val editCount = LayerList.rowCount(stack, geometry, stringResource(R.string.tool_crop))
+            val editsDescription = if (editCount > 0) {
+                stringResource(R.string.edits_count, editCount)
+            } else {
+                stringResource(R.string.layers_title)
+            }
+            BadgedBox(
+                badge = {
+                    if (editCount > 0) {
+                        Badge(containerColor = Ui.accent, contentColor = Color.White) {
+                            Text("$editCount")
+                        }
+                    }
+                }
+            ) {
+                IconButton(onClick = { showLayers = true }) {
+                    Icon(Icons.Outlined.Layers, editsDescription, tint = Ui.icon)
+                }
+            }
             Box {
                 IconButton(
                     onClick = { showMenu = true },
@@ -6176,13 +6201,8 @@ fun EditorScreen(
                             showNote = true
                         }
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.layers_menu)) },
-                        onClick = {
-                            showMenu = false
-                            showLayers = true
-                        }
-                    )
+                    // La pila de ediciones ya vive en la barra superior (icono de capas
+                    // con su numero, #449): no se duplica aqui.
                     // Histograma en la pantalla principal, como en Snapseed (#412).
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.histogram)) },
