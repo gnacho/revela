@@ -117,7 +117,7 @@
     <string name="brush_size_percent">Brush: %1$d%%</string>
 
     <!-- Perspective -->
-    <string name="perspective_hint">Perspective: drag the blue points over the photo</string>
+    <string name="perspective_hint">Perspective: drag the blue points, pinch to scale. In Tilt drag off the points, in Rotate drag or twist the photo</string>
     <string name="free">Free</string>
     <string name="original">Original</string>
     <string name="scale">Scale</string>

@@ -3081,29 +3081,72 @@ fun EditorScreen(
 
                         EditorTool.PERSPECTIVE -> {
                             val cur = (workingEdit as? Edit.Perspective)?.corners ?: perspCorners
-                            var dragging by remember { mutableIntStateOf(-1) }
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .pointerInput(perspMode) {
-                                        detectDragGestures(
-                                            onDragStart = { pos ->
-                                                val u = pos.x / size.width
-                                                val v = pos.y / size.height
-                                                dragging = perspNearestHandle(perspMode, cur, u, v)
-                                            },
-                                            onDrag = { change, _ ->
-                                                change.consume()
-                                                if (dragging >= 0) {
-                                                    val u = change.position.x / size.width
-                                                    val v = change.position.y / size.height
-                                                    perspCorners = perspMoveHandle(perspMode, cur, dragging, u, v)
-                                                    workingEdit = Edit.Perspective(perspCorners, perspMode, perspFill, fillVersion = app.revela.core.SmartFill.VERSION)
-                                                }
-                                            },
-                                            onDragEnd = { dragging = -1 }
-                                        )
+                            // Los dedos de Perspectiva (#448) entran por el MISMO detector que el
+                            // resto de herramientas: el tirador mas cercano se arrastra como
+                            // siempre, fuera de el Inclinar inclina y Girar gira, y los dos
+                            // dedos escalan el plano o lo rotan segun el modo. Igual que los
+                            // deslizadores, nada se confirma al soltar: la capa se queda en
+                            // curso hasta el tick, asi que todo el gesto es un solo paso.
+                            var perspArrastre by remember { mutableStateOf<app.revela.core.PerspectiveGesture.Drag?>(null) }
+                            val pg = app.revela.core.PerspectiveGesture
+                            fun escribeGiro() {
+                                workingEdit = Edit.Perspective(
+                                    app.revela.core.PerspectiveMath.rotatedPlane(perspYaw, perspPitch, perspRoll),
+                                    pg.MODE_ROTATE, perspFill, fillVersion = app.revela.core.SmartFill.VERSION
+                                )
+                            }
+                            ParamSwipeOverlay(
+                                toolId = Tool.PERSPECTIVE,
+                                params = emptyList<ToolParams.Bound<Edit.Perspective>>(),
+                                viewportWpx = viewportWpx,
+                                onParam = {},
+                                handle = ParamHandle(
+                                    grab = { pos ->
+                                        val u = pos.x / photoBoxW
+                                        val v = pos.y / photoBoxH
+                                        val idx = perspNearestHandle(perspMode, cur, u, v)
+                                        perspArrastre = when {
+                                            idx >= 0 -> {
+                                                val (hu, hv) = perspHandles(perspMode, cur)[idx]
+                                                app.revela.core.PerspectiveGesture.Drag(cur, idx, hu, hv)
+                                            }
+                                            pg.dragTilts(perspMode) || pg.dragTurns(perspMode) -> app.revela.core.PerspectiveGesture.Drag(cur, -1)
+                                            else -> null
+                                        }
+                                        perspArrastre != null
+                                    },
+                                    drag = { amount ->
+                                        val d = perspArrastre?.moved(amount.x, amount.y)
+                                        perspArrastre = d
+                                        when {
+                                            d == null -> {}
+                                            d.handle >= 0 -> {
+                                                val (u, v) = d.handleTarget(photoBoxW, photoBoxH)
+                                                perspCorners = perspMoveHandle(perspMode, d.start, d.handle, u, v)
+                                                workingEdit = Edit.Perspective(perspCorners, perspMode, perspFill, fillVersion = app.revela.core.SmartFill.VERSION)
+                                            }
+                                            pg.dragTurns(perspMode) -> {
+                                                perspYaw = pg.yawAfterDrag(perspYaw, amount.x, photoBoxW)
+                                                perspPitch = pg.pitchAfterDrag(perspPitch, amount.y, photoBoxH)
+                                                escribeGiro()
+                                            }
+                                            else -> {
+                                                perspCorners = d.tilted(photoBoxW, photoBoxH)
+                                                workingEdit = Edit.Perspective(perspCorners, perspMode, perspFill, fillVersion = app.revela.core.SmartFill.VERSION)
+                                            }
+                                        }
                                     }
+                                ),
+                                transform = ParamTransform { _, zoom, rotation ->
+                                    if (pg.twistRolls(perspMode)) {
+                                        perspRoll = pg.rollAfterTwist(perspRoll, rotation)
+                                        escribeGiro()
+                                    } else if (pg.pinchScales(perspMode)) {
+                                        val now = (workingEdit as? Edit.Perspective)?.corners ?: perspCorners
+                                        perspCorners = pg.scaled(now, zoom)
+                                        workingEdit = Edit.Perspective(perspCorners, perspMode, perspFill, fillVersion = app.revela.core.SmartFill.VERSION)
+                                    }
+                                }
                             )
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 // Las esquinas son fracciones del LIENZO y la caja ensena
@@ -4553,7 +4596,7 @@ fun EditorScreen(
                                                         ), "rotate", perspFill, fillVersion = app.revela.core.SmartFill.VERSION
                                                     )
                                                 },
-                                                valueRange = -30f..30f,
+                                                valueRange = -app.revela.core.PerspectiveGesture.YAW_MAX_DEG..app.revela.core.PerspectiveGesture.YAW_MAX_DEG,
                                                 modifier = Modifier.sliderSemantics(
                                                     stringResource(R.string.param_horizontal),
                                                     app.revela.core.ParamFormat.signedDegrees(perspYaw)
@@ -4573,7 +4616,7 @@ fun EditorScreen(
                                                         ), "rotate", perspFill, fillVersion = app.revela.core.SmartFill.VERSION
                                                     )
                                                 },
-                                                valueRange = -30f..30f,
+                                                valueRange = -app.revela.core.PerspectiveGesture.PITCH_MAX_DEG..app.revela.core.PerspectiveGesture.PITCH_MAX_DEG,
                                                 modifier = Modifier.sliderSemantics(
                                                     stringResource(R.string.param_vertical),
                                                     app.revela.core.ParamFormat.signedDegrees(perspPitch)
@@ -4593,7 +4636,7 @@ fun EditorScreen(
                                                         ), "rotate", perspFill, fillVersion = app.revela.core.SmartFill.VERSION
                                                     )
                                                 },
-                                                valueRange = -20f..20f,
+                                                valueRange = -app.revela.core.PerspectiveGesture.ROLL_MAX_DEG..app.revela.core.PerspectiveGesture.ROLL_MAX_DEG,
                                                 modifier = Modifier.sliderSemantics(
                                                     stringResource(R.string.param_rotation),
                                                     app.revela.core.ParamFormat.signedDegrees(perspRoll)
