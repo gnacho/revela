@@ -1,0 +1,40 @@
+# Draft of metadata/club.cloudless.revela.yml for fdroiddata (#473).
+# Not read by anything in this repository: it is kept here so the merge request
+# to https://gitlab.com/fdroid/fdroiddata starts from something already checked
+# with fdroid lint and a local fdroid build. See docs/fdroid/README.md.
+Categories:
+  - Graphics
+License: AGPL-3.0-or-later
+AuthorName: gnacho
+SourceCode: https://github.com/gnacho/revela
+IssueTracker: https://github.com/gnacho/revela/issues
+Changelog: https://github.com/gnacho/revela/releases
+
+AutoName: Revela
+
+RepoType: git
+Repo: https://github.com/gnacho/revela.git
+
+# fdroiddata asks for the full commit hash of the tag, not its name, so a moved
+# tag cannot change what gets built.
+Builds:
+  - versionName: 0.2.4
+    versionCode: 12
+    commit: 5443d497bc42fb671db3c0623d59afe6237b0e5e
+    subdir: app
+    gradle:
+      - fdroid
+
+# Optional, from the first release that includes #478: F-Droid rebuilds the
+# signed fdroid APK named here, checks that it matches apart from the
+# signature, and ships ours, so switching between the GitHub and F-Droid builds
+# needs no uninstall. Where to host that APK is still open (docs/fdroid/README.md).
+# Add to the build entry above:
+#     binary: <URL of revela-%v-fdroid.apk>
+# and at the top level:
+# AllowedAPKSigningKeys: a11e2bf7e6973fc572beb2071866d9315e1a46b94eba53ea151c0fc0d73043d4
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.2.4
+CurrentVersionCode: 12
