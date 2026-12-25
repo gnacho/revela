@@ -185,10 +185,11 @@ class ToolParamsTest {
 
     @Test
     fun `las capas que se tocan con los dedos no entran en el gesto`() {
-        // Recorte, perspectiva, texto, marco, pincel y companyia: ahi el dedo ya hace otra
-        // cosa, y robarselo seria el choque que mas molestaria.
+        // Recorte, perspectiva, texto, pincel y companyia: ahi el dedo ya hace otra
+        // cosa, y robarselo seria el choque que mas molestaria. El marco si entra (#426):
+        // su unico parametro, el grosor, se mueve con el deslizamiento horizontal.
         for (e in listOf(
-            Edit.Perspective(), Edit.TextOverlay(), Edit.Frame(),
+            Edit.Perspective(), Edit.TextOverlay(),
             Edit.DoubleExpo(), Edit.Expand(), Edit.Brush(), Edit.Heal(),
             Edit.Selective(), Edit.Curves(), Edit.HeadPose()
         )) {

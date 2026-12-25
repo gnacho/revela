@@ -527,7 +527,13 @@ sealed interface Edit {
         val colorInt: Long = 0xFFFFFFFFL,
         val widthPct: Float = 0.02f,
         /** Como se reparte ese grosor; el de fabrica es el borde recto de siempre. */
-        val style: String = FrameStyle.DEFAULT
+        val style: String = FrameStyle.DEFAULT,
+        /**
+         * Variacion del estilo (#426): el mismo look con un parametro suyo cambiado. La 0 es
+         * la de fabrica, identica al render de antes de que existiera este campo, asi que
+         * una sesion vieja se revela pixel a pixel igual. La serializacion la omite en 0.
+         */
+        val variation: Int = 0
     ) : Edit {
         override val toolId: String get() = Tool.FRAME
     }

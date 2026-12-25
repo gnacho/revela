@@ -5837,8 +5837,32 @@ fun EditorScreen(
                                                 ids = app.revela.core.FrameStyle.ids,
                                                 selected = cur.style,
                                                 label = { frameStyleLabel(it) },
-                                                onSelect = { workingEdit = cur.copy(style = it) }
+                                                onSelect = { id ->
+                                                    // Tocar el chip ya elegido pasa a la
+                                                    // variacion siguiente; elegir otro estilo
+                                                    // vuelve a la variacion de fabrica (#426).
+                                                    workingEdit = if (id == cur.style) {
+                                                        cur.copy(
+                                                            variation = app.revela.core.FrameVariation.cycle(
+                                                                id, cur.variation
+                                                            )
+                                                        )
+                                                    } else {
+                                                        cur.copy(style = id, variation = 0)
+                                                    }
+                                                }
                                             )
+                                            val variaciones = app.revela.core.FrameVariation.count(cur.style)
+                                            if (variaciones > 1) {
+                                                Text(
+                                                    stringResource(
+                                                        R.string.frame_variation,
+                                                        app.revela.core.FrameVariation.normalise(cur.style, cur.variation) + 1,
+                                                        variaciones
+                                                    ),
+                                                    color = Ui.textDim, fontSize = 12.sp
+                                                )
+                                            }
                                             Text(stringResource(R.string.thickness_percent, (cur.widthPct * 100).toInt()), color = Ui.text, fontSize = 13.sp)
                                             Slider(
                                                 value = cur.widthPct,
