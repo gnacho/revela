@@ -23,6 +23,20 @@ object ToolCompare {
     fun offered(toolId: String?): Boolean = toolId != null && toolId !in NOT_OFFERED
 
     /**
+     * Herramientas donde el dedo quieto sobre la foto ya hace algo: pinta o sana nada mas
+     * bajar. Ahi un manten pulsado no puede ser "ver el antes" (#441), porque el trazo ya
+     * ha empezado; el ojo de la barra sigue disponible.
+     */
+    val HOLD_BLOCKED: Set<String> = setOf(Tool.BRUSH, Tool.HEAL)
+
+    /**
+     * Si mantener pulsada la foto dentro de [toolId] ensena la imagen de antes de abrirla.
+     * Snapseed (answer/6155517): "Tap and hold within a Tool or Filter to reveal the before
+     * image." Vale donde se ofrece el ojo, menos donde el dedo quieto ya pinta.
+     */
+    fun holdOffered(toolId: String?): Boolean = offered(toolId) && toolId !in HOLD_BLOCKED
+
+    /**
      * Pila a pintar. Sin comparar, o sin instantanea, lo de siempre: [live]. Comparando, la
      * instantanea con las capas ocultas fuera, igual que [live] ya viene filtrada.
      */

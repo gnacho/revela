@@ -73,4 +73,22 @@ class ToolCompareTest {
         assertEquals(m1, ToolCompare.stack(live, atOpen, comparing = false, hidden = emptySet()).layerMasks[Tool.VIGNETTE])
         assertEquals(m1, ToolCompare.stack(live, null, comparing = true, hidden = emptySet()).layerMasks[Tool.VIGNETTE])
     }
+
+    /** #441: el manten pulsado sobre la foto vale donde el ojo, salvo al pintar. */
+    @Test
+    fun holdOnThePhotoRevealsBeforeExceptWherePaintingStarts() {
+        for (t in listOf(EditorTool.BRUSH, EditorTool.HEAL)) {
+            assertFalse(ToolCompare.holdOffered(t.id), t.name)
+        }
+        for (t in listOf(EditorTool.CROP, EditorTool.ROTATE, EditorTool.MASK)) {
+            assertFalse(ToolCompare.holdOffered(t.id), t.name)
+        }
+        assertFalse(ToolCompare.holdOffered(null), "sin herramienta manda showOriginal (#423)")
+        val fuera = setOf(
+            EditorTool.CROP, EditorTool.ROTATE, EditorTool.MASK, EditorTool.BRUSH, EditorTool.HEAL
+        )
+        for (t in EditorTool.entries - fuera) {
+            assertTrue(ToolCompare.holdOffered(t.id), t.name)
+        }
+    }
 }

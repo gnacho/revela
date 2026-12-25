@@ -2304,7 +2304,15 @@ fun EditorScreen(
                 // principal, sin herramienta abierta. El detector del visor puede seguir
                 // vivo al abrir una herramienta (sus claves no cambian), asi que la
                 // condicion se lee por referencia, que siempre trae el valor de ahora.
-                val holdEnabled = rememberUpdatedState(toolNow == null)
+                // Manten pulsado: sin herramienta, la original (#423); dentro de una, la
+                // imagen de antes de abrirla, el mismo estado que el ojo de la barra (#441).
+                val holdEnabled = rememberUpdatedState(
+                    toolNow == null || ToolCompare.holdOffered(toolNow.id)
+                )
+                val holdInTool = rememberUpdatedState(toolNow != null)
+                val setHold: (Boolean) -> Unit = { on ->
+                    if (holdInTool.value) comparingTool = on else showOriginal = on
+                }
                 Box(
                     modifier = Modifier
                         .requiredSize(boxWdp, boxHdp)
@@ -2390,7 +2398,7 @@ fun EditorScreen(
                                                     if (hold.showing) {
                                                         if (holdEnabled.value) {
                                                             mantuvo = true
-                                                            showOriginal = true
+                                                            setHold(true)
                                                         } else {
                                                             hold = app.revela.core.HoldOriginal.abort(hold)
                                                         }
@@ -2412,7 +2420,7 @@ fun EditorScreen(
                                                 if (hold.showing) {
                                                     if (holdEnabled.value) {
                                                         mantuvo = true
-                                                        showOriginal = true
+                                                        setHold(true)
                                                     } else {
                                                         hold = app.revela.core.HoldOriginal.abort(hold)
                                                     }
@@ -2430,7 +2438,7 @@ fun EditorScreen(
                                                         .getDistance() > viewConfiguration.touchSlop
                                                 ) {
                                                     arrastrado = true
-                                                    if (hold.showing) showOriginal = false
+                                                    if (hold.showing) setHold(false)
                                                     hold = app.revela.core.HoldOriginal.abort(hold)
                                                     // Sin herramienta delante, el dedo no
                                                     // tiene otro cometido: arrastra la foto.
@@ -2458,7 +2466,7 @@ fun EditorScreen(
                                                 continue
                                             }
                                             dosDedos = true
-                                            if (hold.showing) showOriginal = false
+                                            if (hold.showing) setHold(false)
                                             hold = app.revela.core.HoldOriginal.abort(hold)
                                             val nueva = app.revela.core.ZoomNavigator
                                                 .scaled(viewScale, ev.calculateZoom())
@@ -2485,7 +2493,7 @@ fun EditorScreen(
                                         }
                                         // Al levantar el dedo el manten termina: la
                                         // original se suelta si estaba puesta.
-                                        if (hold.showing) showOriginal = false
+                                        if (hold.showing) setHold(false)
 
                                         // El doble toque se decide con el gesto ya visto
                                         // entero, para no haber consumido nada por el
