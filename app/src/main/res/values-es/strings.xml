@@ -344,9 +344,9 @@
 
     <!-- Capas / stack de ediciones -->
     <string name="layers_title">Modificaciones</string>
+    <string name="edits_count">Modificaciones, %1$d</string>
     <string name="histogram">Histograma</string>
     <string name="histogram_hide">Ocultar histograma</string>
-    <string name="layers_menu">Ver modificaciones</string>
     <string name="layers_empty">Todavía no hay ninguna modificación.</string>
     <string name="layer_show">Mostrar capa</string>
     <string name="layer_hide">Ocultar capa</string>
