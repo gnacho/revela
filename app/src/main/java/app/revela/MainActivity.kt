@@ -1408,6 +1408,30 @@ fun EditorScreen(
         return LayerList.visibleStack(copy, hiddenLayers)
     }
 
+    /**
+     * Camino del encuadre final al lienzo de un texto que se pinta en su sitio (#464). Nulo
+     * si el texto va encima de todo, que es justo el encuadre final y no necesita cuenta.
+     * La capa se busca en la pila de render, que coloca la que esta en curso donde la
+     * dejara el tick.
+     */
+    fun textDragMapper(text: Edit.TextOverlay): app.revela.core.OverlayDrag.Mapper? {
+        if (!text.positional) return null
+        val b = base ?: return null
+        val edits = renderStack().edits
+        val i = edits.indexOfLast { it == text }
+        if (i < 0) return null
+        val m = app.revela.core.SourcePoint.mapper(
+            geometry.quarterTurns, geometry.straightenDeg, edits.subList(0, i), b.width, b.height,
+            geometry.mirrorX
+        ) ?: return null
+        return app.revela.core.OverlayDrag.mapper(
+            edits.drop(i + 1), m.canvasW, m.canvasH,
+            app.revela.core.OverlayDrag.Crop(
+                geometry.cropLeft, geometry.cropTop, geometry.cropWidthNorm, geometry.cropHeightNorm
+            )
+        )
+    }
+
     /** Etiqueta legible de una capa (nombre de la herramienta que la genero). */
     fun layerLabel(edit: Edit): String {
         val res = toolLabelRes(edit.toolId)
@@ -3643,7 +3667,7 @@ fun EditorScreen(
                                     modifier = Modifier
                                         .matchParentSize()
                                         .pointerInput(curT.content, photoBoxW, photoBoxH) {
-                                            detectTransformGestures { _, pan, zoom, rotation ->
+                                            detectTransformGestures { centroid, pan, zoom, rotation ->
                                                 val b = (workingEdit as? Edit.TextOverlay)
                                                     ?: stack.edits
                                                         .filterIsInstance<Edit.TextOverlay>()
@@ -3665,11 +3689,29 @@ fun EditorScreen(
                                                 }
                                                 val g = app.revela.core.OverlayGesture
                                                 val t = app.revela.core.OverlayGesture.Text
-                                                workingEdit = b.copy(
+                                                // Un texto en su sitio de la pila con un Ampliar
+                                                // o una Perspectiva detras vive en otro lienzo:
+                                                // el dedo se lleva a el para que no se descuadre
+                                                // (#464). Encima de todo, la cuenta de siempre.
+                                                val mapa = textDragMapper(b)
+                                                val pos = if (mapa != null && photoBoxW > 0f && photoBoxH > 0f) {
+                                                    mapa.moved(
+                                                        Pair(sx, sy),
+                                                        Pair((centroid.x - pan.x) / photoBoxW, (centroid.y - pan.y) / photoBoxH),
+                                                        Pair(centroid.x / photoBoxW, centroid.y / photoBoxH),
+                                                        t.MARGIN
+                                                    )
+                                                } else {
                                                     // Se deja siempre dentro del marco: fuera no
                                                     // habria forma de volver a agarrarlo.
-                                                    posX = g.movedInFrame(sx, pan.x, photoBoxW, t.MARGIN),
-                                                    posY = g.movedInFrame(sy, pan.y, photoBoxH, t.MARGIN),
+                                                    Pair(
+                                                        g.movedInFrame(sx, pan.x, photoBoxW, t.MARGIN),
+                                                        g.movedInFrame(sy, pan.y, photoBoxH, t.MARGIN)
+                                                    )
+                                                }
+                                                workingEdit = b.copy(
+                                                    posX = pos.first,
+                                                    posY = pos.second,
                                                     sizePct = g.scaled(
                                                         b.sizePct, zoom, t.SIZE_MIN, t.SIZE_MAX
                                                     ),
