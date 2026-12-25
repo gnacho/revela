@@ -522,7 +522,14 @@ sealed interface Edit {
          * Recorta el texto sobre un velo del color elegido, en vez de pintarlo: la foto
          * se ve POR DENTRO de las letras.
          */
-        val inverted: Boolean = false
+        val inverted: Boolean = false,
+        /**
+         * Se compone en SU sitio de la pila y no encima de todo (#420), asi que lo que venga
+         * detras (desenfoque, grano, filtros) le afecta. False = encima de todo, que es como
+         * se pintaba antes: una sesion vieja no trae el campo y se ve igual. Lo ponen a true
+         * las capas nuevas de la herramienta ([OverlayOrder.newLayer]).
+         */
+        val positional: Boolean = false
     ) : Edit {
         override val toolId: String get() = Tool.TEXT
 
@@ -542,7 +549,9 @@ sealed interface Edit {
          * la de fabrica, identica al render de antes de que existiera este campo, asi que
          * una sesion vieja se revela pixel a pixel igual. La serializacion la omite en 0.
          */
-        val variation: Int = 0
+        val variation: Int = 0,
+        /** En su sitio de la pila o encima de todo; ver [TextOverlay.positional] (#420). */
+        val positional: Boolean = false
     ) : Edit {
         override val toolId: String get() = Tool.FRAME
     }

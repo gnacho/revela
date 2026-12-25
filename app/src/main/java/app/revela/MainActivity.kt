@@ -3516,7 +3516,7 @@ fun EditorScreen(
                         EditorTool.TEXT -> {
                             val curT = (workingEdit as? Edit.TextOverlay)
                                 ?: stack.stepLayers().filterIsInstance<Edit.TextOverlay>().lastOrNull()
-                                ?: Edit.TextOverlay()
+                                ?: app.revela.core.OpeningLook.text()
                             if (curT.content.isNotEmpty()) {
                                 Box(
                                     modifier = Modifier
@@ -5876,7 +5876,7 @@ fun EditorScreen(
                                     EditorTool.TEXT -> {
                                         val cur = (workingEdit as? Edit.TextOverlay)
                                             ?: stack.stepLayers().filterIsInstance<Edit.TextOverlay>().firstOrNull()
-                                            ?: Edit.TextOverlay()
+                                            ?: app.revela.core.OpeningLook.text()
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -6023,7 +6023,7 @@ fun EditorScreen(
                                     EditorTool.FRAME -> {
                                         val cur = (workingEdit as? Edit.Frame)
                                             ?: stack.stepLayers().filterIsInstance<Edit.Frame>().firstOrNull()
-                                            ?: Edit.Frame()
+                                            ?: app.revela.core.OpeningLook.frame()
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()

@@ -158,7 +158,8 @@ object ThumbRender {
             // (#176) y del enderezado (#179).
             quarterTurns = prep.turns, mirror = geometry.mirrorX,
             straightenDeg = geometry.straightenDeg,
-            geometry = geometry
+            geometry = geometry,
+            overlayPainter = TextCompositor.painter
         )
         // El otro pase que corren la previa y la exportacion y aqui faltaba (#203): el del
         // texto, que pinta tambien el marco. Sin el una foto con texto salia sin texto en la

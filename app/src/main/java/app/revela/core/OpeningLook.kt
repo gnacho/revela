@@ -95,8 +95,16 @@ object OpeningLook {
      * panel: el deslizador arrancaba en "Grosor: 2 %%" y el estilo en el borde recto encima
      * de una foto SIN marco, y el boton `Aplicar` pintaba ese mismo marco. O sea que el
      * valor estaba bien y lo unico que faltaba era ensenarlo.
+     *
+     * Va en su sitio de la pila (#420): es la capa NUEVA que crea la herramienta.
      */
-    fun frame() = Edit.Frame()
+    fun frame() = OverlayOrder.newLayer(Edit.Frame())
+
+    /**
+     * El texto con el que arranca Texto cuando crea una capa nueva: vacio, como siempre, y
+     * en su sitio de la pila (#420). No cuenta como efecto de apertura porque vacio no pinta.
+     */
+    fun text() = OverlayOrder.newLayer(Edit.TextOverlay())
 
     /** El efecto de apertura de una herramienta, o null si no tiene (geometria, texto, color). */
     fun forTool(toolId: String): Edit? =

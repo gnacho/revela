@@ -13,6 +13,8 @@ import app.revela.core.FrameGeometry
 import app.revela.core.FrameShape
 import app.revela.core.FrameStyle
 import app.revela.core.FrameWindow
+import app.revela.core.OverlayOrder
+import app.revela.core.OverlayPainter
 import app.revela.core.TextFont
 import kotlin.math.min
 
@@ -20,6 +22,7 @@ import kotlin.math.min
  * Composicion de overlays sobre el marco terminado (tras FramePipeline):
  * texto (TextOverlay) y marco (Frame). Se aplica en preview y export en el MISMO
  * punto para que preview == export. Nada de android.graphics entra en core.
+ * Los que van en su sitio de la pila (#420) los pinta el pase de marco con [painter].
  */
 object TextCompositor {
 
@@ -31,7 +34,25 @@ object TextCompositor {
      * que es lo que se hacia siempre.
      */
     fun apply(bitmap: Bitmap, edits: List<Edit>, window: FrameWindow? = null) {
-        if (edits.none { it is Edit.TextOverlay || it is Edit.Frame }) return
+        // Solo los de encima de todo: los que van en su sitio de la pila ya los ha pintado
+        // el pase de marco con [painter] (#420).
+        draw(bitmap, OverlayOrder.onTop(edits), window)
+    }
+
+    /**
+     * El pintor que recibe el pase de marco para el texto y el marco que van en su sitio
+     * de la pila (#420). Dibuja con el MISMO codigo que [apply], asi que una capa en su sitio
+     * que quede la ultima de la pila sale igual que encima de todo.
+     */
+    val painter = OverlayPainter { pixels, w, h, edit, window ->
+        val bmp = mutableBitmap(pixels, w, h)
+        draw(bmp, listOf(edit), window)
+        bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+        bmp.recycle()
+    }
+
+    private fun draw(bitmap: Bitmap, edits: List<Edit>, window: FrameWindow?) {
+        if (edits.none { OverlayOrder.isOverlay(it) }) return
         val win = window ?: FrameWindow.whole(bitmap.width, bitmap.height)
         val canvas = Canvas(bitmap)
         for (e in edits) {
