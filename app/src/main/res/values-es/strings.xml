@@ -137,8 +137,6 @@
     <string name="brush_intensity_up">Subir la intensidad del pincel</string>
     <string name="brush_eraser_combo">Brocha: %1$d%% | Goma</string>
     <string name="brush_intensity_combo">Brocha: %1$d%% | Intensidad: %2$d%%</string>
-    <string name="apply_stroke">Aplicar trazo</string>
-    <string name="discard">Descartar</string>
 
     <!-- Head pose -->
     <string name="head_pose_step1">Paso 1: toca el ojo izquierdo</string>
