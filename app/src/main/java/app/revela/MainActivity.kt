@@ -149,6 +149,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.revela.core.ControlPoint
+import app.revela.core.CropRatio
 import app.revela.core.Edit
 import app.revela.core.EditStack
 import app.revela.core.GeometryModel
@@ -613,6 +614,10 @@ fun EditorScreen(
     var appSettings by remember { mutableStateOf(app.revela.core.SettingsStore.load(context.filesDir)) }
     var showFavEditor by remember { mutableStateOf(false) }
     var cropDrawMode by remember { mutableStateOf(false) }
+    // Proporcion bloqueada mientras la herramienta Recortar esta abierta (#446). Vive aqui y
+    // no en GeometryModel a proposito: es estado de UI de la visita, no del encuadre guardado,
+    // asi una sesion anterior se lee exactamente igual que siempre.
+    var cropRatio by remember { mutableStateOf(CropRatio.FREE) }
     var viewScale by remember { mutableFloatStateOf(1f) }
     var viewOffset by remember { mutableStateOf(Offset.Zero) }
 
@@ -1090,6 +1095,8 @@ fun EditorScreen(
         comparingTool = false
         activeTool = t
         bottomTab = BottomTab.NONE
+        // Cada visita a Recortar arranca sin proporcion bloqueada, como antes (#446).
+        if (t == EditorTool.CROP) cropRatio = CropRatio.FREE
     }
 
     // Atras: cierra lo de dentro antes que lo de fuera (#227). Antes no habia manejo
@@ -3720,6 +3727,7 @@ fun EditorScreen(
                                     geometry = cropWorking,
                                     frameAspect = frameAspect,
                                     drawMode = cropDrawMode,
+                                    ratio = cropRatio,
                                     onGeometry = { workingGeometry = it }
                                 )
                             }
@@ -4774,6 +4782,8 @@ fun EditorScreen(
                                             geometry = cropWorking ?: geometry,
                                             frameAspect = frameAspect0,
                                             drawMode = cropDrawMode,
+                                            selectedRatio = cropRatio,
+                                            onRatioChange = { cropRatio = it },
                                             onDrawModeChange = { cropDrawMode = it },
                                             onChange = { workingGeometry = it },
                                             // El mismo giro que la herramienta Rotar, ni uno
