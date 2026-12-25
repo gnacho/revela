@@ -948,10 +948,11 @@ fun EditorScreen(
         }
     }
 
-    // Doble exposicion: la 2a imagen ya decodificada. Quien manda es la URI que guarda la
-    // capa (#126); esto es solo lo que se tiene cargado de ella ahora mismo.
-    var overlayImage by remember { mutableStateOf<BaseImage?>(null) }
-    var overlayLoadedFor by remember { mutableStateOf<String?>(null) }
+    // Doble exposicion: las 2as imagenes ya decodificadas, por uri de capa (#416). Quien
+    // manda es la URI que guarda cada capa (#126); esto es solo lo que se tiene cargado de
+    // ellas ahora mismo, acotado a tamano de previa. El nulo guarda el fallo de apertura,
+    // para no reintentar en cada repintado, y se suelta en cuanto su capa deja de existir.
+    var overlayImages by remember { mutableStateOf<Map<String, BaseImage?>>(emptyMap()) }
 
     // Las segundas fotos de los estilos del carrusel (#198). Aparte de la de arriba a
     // proposito: aquella es la capa que se esta editando y manda sobre el lienzo; estas son
@@ -980,8 +981,16 @@ fun EditorScreen(
      */
     fun currentDoubleExpo(): Edit.DoubleExpo =
         (workingEdit as? Edit.DoubleExpo)
-            ?: Edit.DoubleExpo.layerIn(stack.edits)
+            ?: stack.stepLayers().filterIsInstance<Edit.DoubleExpo>().lastOrNull()
             ?: Edit.DoubleExpo()
+
+    /**
+     * Las 2as fotos cargadas de verdad, listas para el render. Las que no se pudieron abrir
+     * viven como nulo en [overlayImages] para no reintentarlas, y aqui se descartan: una capa
+     * sin foto no mezcla nada, que es lo mismo que pintaba antes de #126.
+     */
+    fun loadedOverlays(): Map<String, BaseImage> =
+        overlayImages.mapNotNull { (uri, img) -> img?.let { uri to it } }.toMap()
 
     val cropWorking = if (activeTool == EditorTool.CROP) (workingGeometry ?: geometry) else null
 
@@ -1163,7 +1172,7 @@ fun EditorScreen(
         runCatching {
             val bmp = withContext(Dispatchers.Default) {
                 app.revela.render.ThumbRender.forEdits(
-                    b, stack, hiddenLayers, overlayImage, geometry, 256
+                    b, stack, hiddenLayers, loadedOverlays(), geometry, 256
                 )
             }
             val stream = ByteArrayOutputStream()
@@ -1499,8 +1508,7 @@ fun EditorScreen(
                 strokeY.clear()
                 workingEdit = null
                 workingRemoval = null
-                overlayImage = null
-                overlayLoadedFor = null
+                overlayImages = emptyMap()
                 // Cambiar de foto sin pasar por la biblioteca es cambiar de foto igual: la
                 // sesion de la nueva se busca por su URI, y sus capas ocultas con ella, que
                 // si no se quedarian aplicandose las de la foto que acabamos de dejar.
@@ -1745,7 +1753,7 @@ fun EditorScreen(
     // `detectedFace` esta entre las claves porque la busqueda tarda y termina DESPUES del
     // primer render: sin ella, un look con capa de Retrato se quedaba pintado con el ovalo
     // de apano hasta que el usuario tocase cualquier otra cosa (#172).
-    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImage, maskTarget, maskInverted, maskStrokes, windowKey, detectedFace, comparingTool, developBase, developReady, previewlessRaw) {
+    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImages, maskTarget, maskInverted, maskStrokes, windowKey, detectedFace, comparingTool, developBase, developReady, previewlessRaw) {
         val b = currentBase() ?: return@LaunchedEffect
         renderJob?.cancel()
         // Con el ojo de la herramienta pulsado, la pila de antes de abrirla (#370). Exige
@@ -1755,10 +1763,11 @@ fun EditorScreen(
         val snapshotStack = ToolCompare.stack(renderStack(), toolOpenStack, comparandoHerramienta, hiddenLayers)
         val quarter = renderTurns
         val snapshotGeometry = geometry.copy(quarterTurns = quarter)
+        val mezclas = loadedOverlays()
         renderJob = scope.launch(Dispatchers.Default) {
             val bmp = PreviewRender.render(
                 b, snapshotStack, quarter, showOriginal, snapshotGeometry,
-                overlayImage, detectedFace
+                mezclas, detectedFace
             )
             preview = bmp
             previewBakedDeg = snapshotGeometry.totalRotationDeg
@@ -1768,12 +1777,12 @@ fun EditorScreen(
     }
 
     // Miniaturas del carrusel de estilos (se regeneran al cambiar foto o pila, y tambien al
-    // cargarse la 2a foto: hasta entonces la tira estaria pintando otra foto distinta)
-    LaunchedEffect(base, stackVersion, overlayImage, geometry, developBase, developReady, previewlessRaw) {
+    // cargarse las 2as fotos: hasta entonces la tira estaria pintando otra foto distinta)
+    LaunchedEffect(base, stackVersion, overlayImages, geometry, developBase, developReady, previewlessRaw) {
         val b = currentBase() ?: return@LaunchedEffect
         val edits = renderStack()
         val g = geometry
-        val mezcla = overlayImage
+        val mezcla = loadedOverlays()
         launch(Dispatchers.Default) {
             lookThumbs = app.revela.render.ThumbRender.looks(b, edits, mezcla, g)
         }
@@ -1828,33 +1837,38 @@ fun EditorScreen(
         }
     }
 
-    // La 2a foto de la doble exposicion la manda la capa, y de cargarla se encarga SOLO
-    // este sitio: el selector, reabrir la sesion al dia siguiente y deshacer la capa pasan
-    // todos por aqui (#126). La capa guarda la URI; esto es lo que hay cargado de ella.
-    val overlayUri = currentDoubleExpo().uri
-    LaunchedEffect(overlayUri) {
-        if (overlayUri == null) {
-            overlayImage = null
-            overlayLoadedFor = null
-            return@LaunchedEffect
-        }
-        if (overlayLoadedFor == overlayUri && overlayImage != null) return@LaunchedEffect
-        val loaded = withContext(Dispatchers.IO) {
-            runCatching {
-                PreviewRender.decode(context.contentResolver, overlayUri.toUri())
-            }.getOrNull()
-        }
-        if (loaded != null) {
-            overlayImage = loaded
-            overlayLoadedFor = overlayUri
-        } else {
-            // La 2a foto ya no esta. Se dice, en vez de dejar una capa que no pinta nada y
-            // que el editor sigue ofreciendo enmascarar: eso era el fallo.
-            overlayImage = null
-            overlayLoadedFor = null
-            Toast.makeText(
-                context, resources.getString(R.string.second_photo_missing), Toast.LENGTH_LONG
-            ).show()
+    // Las 2as fotos de la doble exposicion las manda cada capa, y de cargarlas se encarga
+    // SOLO este sitio: el selector, reabrir la sesion al dia siguiente y deshacer la capa
+    // pasan todos por aqui (#126, #416). La capa guarda la URI; esto es lo que hay cargado
+    // de cada una, y se suelta en cuanto su capa deja de existir para no crecer sin tope.
+    LaunchedEffect(stackVersion, workingEdit) {
+        // Todas las capas de doble exposicion vivas, con la que se esta tocando encima. Va por
+        // la pila entera y no por el render: una capa oculta sigue existiendo, y soltar su
+        // foto para recargarla al volver a mostrarla no aporta nada (#416).
+        val edits = stack.edits + listOfNotNull(workingEdit as? Edit.DoubleExpo)
+        val needed = Edit.DoubleExpo.neededUris(edits).toSet()
+        // Se sueltan las fotos de capas que ya no estan.
+        val stale = Edit.DoubleExpo.staleUris(overlayImages, edits)
+        if (stale.isNotEmpty()) overlayImages = overlayImages - stale
+        // Y se cargan las que faltan.
+        for (uri in needed) {
+            if (overlayImages.containsKey(uri)) continue
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    PreviewRender.decode(context.contentResolver, uri.toUri())
+                }.getOrNull()
+            }
+            if (loaded != null) {
+                overlayImages = overlayImages + (uri to loaded)
+            } else {
+                // La 2a foto ya no esta. Se dice y se recuerda el fallo para no reintentar en
+                // cada repintado, en vez de dejar una capa que no pinta nada y que el editor
+                // sigue ofreciendo enmascarar: eso era el fallo (#126).
+                overlayImages = overlayImages + (uri to null)
+                Toast.makeText(
+                    context, resources.getString(R.string.second_photo_missing), Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
@@ -3225,7 +3239,7 @@ fun EditorScreen(
                                     .pointerInput(Unit) {
                                         detectTransformGestures { _, pan, zoom, rotation ->
                                             val cur = (workingEdit as? Edit.DoubleExpo)
-                                                ?: Edit.DoubleExpo.layerIn(stack.edits)
+                                                ?: stack.stepLayers().filterIsInstance<Edit.DoubleExpo>().lastOrNull()
                                                 ?: Edit.DoubleExpo()
                                             val g = app.revela.core.OverlayGesture
                                             val t = app.revela.core.OverlayGesture.DoubleExpo
@@ -5399,7 +5413,7 @@ fun EditorScreen(
                                                 }) { Text(stringResource(R.string.second_photo)) }
                                                 Spacer(Modifier.width(8.dp))
                                                 Text(
-                                                    if (overlayImage != null) stringResource(R.string.loaded) else stringResource(R.string.no_image),
+                                                    if (cur.uri != null && overlayImages[cur.uri] != null) stringResource(R.string.loaded) else stringResource(R.string.no_image),
                                                     color = Ui.textDim,
                                                     fontSize = 12.sp
                                                 )
@@ -6557,7 +6571,7 @@ fun EditorScreen(
                     }
                     val result = ExportProcessor.export(
                         context, sourceUri!!, stack, geometry, options, hiddenLayers,
-                        overlayImage, caraExport, previewlessRaw
+                        loadedOverlays(), caraExport, previewlessRaw
                     )
                     result.onFailure {
                         android.util.Log.e("revela", "export fallo", it)

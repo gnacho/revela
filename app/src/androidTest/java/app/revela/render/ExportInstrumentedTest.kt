@@ -376,7 +376,7 @@ class ExportInstrumentedTest {
 
         val uri = ExportProcessor.export(
             context, base, stack, GeometryModel(), ExportOptions(png = true),
-            hidden = emptySet(), overlay = cargada
+            hidden = emptySet(), overlays = mapOf("file:///no/existe.png" to cargada)
         ).getOrThrow()
         exported += uri
 

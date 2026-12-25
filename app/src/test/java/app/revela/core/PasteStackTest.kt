@@ -226,7 +226,8 @@ class PasteStackTest {
     }
 
     @Test
-    fun `insert salta la doble exposicion de A cuando B ya tiene una`() {
+    fun `insert pega la doble exposicion de A aunque B ya tenga una`() {
+        // Desde #416 cada doble exposicion lleva su foto: pueden convivir.
         val src = EditStack()
         src.apply(Edit.Exposure(0.4f))
         src.apply(Edit.DoubleExpo(opacity = 0.5f, uri = "content://a"))
@@ -239,10 +240,14 @@ class PasteStackTest {
 
         val map = dst.paste(src, replace = false, targetIsRaw = false)
 
-        assertEquals(listOf(Tool.GRAIN, Tool.DOUBLE_EXPO, Tool.EXPOSURE), dst.edits.map { it.toolId })
-        assertEquals(1, dst.edits.count { it is Edit.DoubleExpo }, "sigue habiendo una sola doble exposicion")
+        assertEquals(
+            listOf(Tool.GRAIN, Tool.DOUBLE_EXPO, Tool.EXPOSURE, Tool.DOUBLE_EXPO),
+            dst.edits.map { it.toolId }
+        )
         assertEquals(bDe, dst.layerIds[1], "la de B se queda")
-        assertEquals(setOf(src.layerIds[0]), map.keys, "la doble exposicion de A no se pega")
+        assertEquals("content://a", (dst.edits[3] as Edit.DoubleExpo).uri)
+        assertEquals(setOf(src.layerIds[0], src.layerIds[1]), map.keys)
+        assertTrue(dst.layerMasks.containsKey(map.getValue(src.layerIds[1])), "con su mascara")
     }
 
     @Test

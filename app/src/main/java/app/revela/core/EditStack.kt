@@ -457,18 +457,26 @@ sealed interface Edit {
 
         companion object {
             /**
-             * Que segunda foto le toca a una pila: la de su PRIMERA capa de doble exposicion.
+             * Las segundas fotos que las capas de doble exposicion de [edits] necesitan, en
+             * orden de pila y sin repetir (#416).
              *
-             * El pase mezcla una sola, asi que el criterio tiene que ser uno solo, y este es
-             * el que ya usaba el editor. Lo mira tambien quien pinta las miniaturas del
-             * carrusel de estilos, para que la tira ensene lo mismo que va a pasar al tocarla
-             * (#198). Nulo si la pila no lleva ninguna, o si la que lleva no tiene foto, que
-             * es lo que son las sesiones anteriores a #126.
+             * Cada capa pinta con la SUYA, asi que ya no hay una unica foto por pila: el pase
+             * busca cada capa por su uri, y quien carga (el editor, la exportacion, la tira de
+             * estilos) pide exactamente estas. Sin foto la capa no mezcla nada, asi que su uri
+             * nula no entra en la lista.
              */
-            fun uriIn(edits: List<Edit>): String? = layerIn(edits)?.uri
+            fun neededUris(edits: List<Edit>): List<String> =
+                edits.filterIsInstance<DoubleExpo>().mapNotNull { it.uri }.distinct()
 
-            /** La capa que manda, por el criterio de [uriIn]. */
-            fun layerIn(edits: List<Edit>): DoubleExpo? = edits.filterIsInstance<DoubleExpo>().firstOrNull()
+            /**
+             * Las uris de [loaded] cuya capa ya no esta en [edits], y por tanto se pueden
+             * soltar. Es lo que impide que las caches de fotos crezcan sin tope: deshacer o
+             * borrar una capa deja su foto sin dueño, y no hay por que retenerla (#416).
+             */
+            fun <T> staleUris(loaded: Map<String, T>, edits: List<Edit>): Set<String> {
+                val needed = neededUris(edits).toSet()
+                return loaded.keys.filterTo(HashSet()) { it !in needed }
+            }
         }
     }
 
@@ -921,9 +929,6 @@ class EditStack(
      */
     fun paste(source: EditStack, replace: Boolean, targetIsRaw: Boolean): Map<String, String> {
         if (source.edits.isEmpty()) return emptyMap()
-        // En Insert, si ya hay una doble exposicion, la del origen se salta (con su mascara
-        // e id oculto): solo puede haber una (#416). Replace no salta nada.
-        val skipDouble = !replace && current.any { it is Edit.DoubleExpo }
         val srcDevelop = source.edits.firstOrNull { it is Edit.Develop } as? Edit.Develop
         val targetDevelop = current.firstOrNull { it is Edit.Develop } as? Edit.Develop
         val targetDevelopId = if (targetDevelop != null) {
@@ -931,7 +936,7 @@ class EditStack(
         } else null
         // El Revelar no entra en el bloque de capas pegadas: se coloca aparte, al final.
         val keep = source.edits.indices.filter { i ->
-            !(skipDouble && source.edits[i] is Edit.DoubleExpo) && source.edits[i] !is Edit.Develop
+            source.edits[i] !is Edit.Develop
         }
         val idMap = HashMap<String, String>(keep.size)
         for (i in keep) idMap[source.layerIds[i]] = newId()

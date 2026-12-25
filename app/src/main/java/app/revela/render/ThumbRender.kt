@@ -27,13 +27,13 @@ object ThumbRender {
         base: BaseImage,
         stack: EditStack,
         /**
-         * La segunda foto de la doble exposicion de la pila, si la capa la tiene cargada.
+         * Las segundas fotos de la doble exposicion de la pila, por uri de capa (#416).
          * Sin default a proposito, por lo mismo que en [forEdits]: la tira es la foto de
-         * AHORA con cada look encima, y sin la mezcla no es esta foto (#200). La primera
+         * AHORA con cada look encima, y sin las mezclas no es esta foto (#200). La primera
          * miniatura es "None", que literalmente quiere decir "lo que ya tienes": pintarla
-         * sin la segunda foto la aleja 28,6 puntos de brillo de lo que hay en pantalla.
+         * sin las segundas fotos la aleja 28,6 puntos de brillo de lo que hay en pantalla.
          */
-        overlay: BaseImage?,
+        overlays: Map<String, BaseImage>,
         /**
          * El encuadre entero, no solo los cuartos de vuelta: el enderezado y el recorte
          * cambian lo que se ve tanto como ellos (#202).
@@ -53,7 +53,7 @@ object ThumbRender {
             val s = EditStack(stack.edits, stack.layerMasks, stack.layerIds)
             s.removeTool(Tool.LOOK)
             if (look.id != "none") s.apply(Edit.Look(look.id))
-            out[look.id] = renderEdits(baseImg, s, overlay, geometry)
+            out[look.id] = renderEdits(baseImg, s, overlays, geometry)
         }
         return out
     }
@@ -65,10 +65,10 @@ object ThumbRender {
         /** Capas ocultas (por id de capa). Sin default: la tarjeta de la biblioteca tiene que ensenar lo mismo que el editor. */
         hidden: Set<String>,
         /**
-         * La segunda foto de la doble exposicion, si la capa la tiene cargada. Sin default
-         * por lo mismo que [hidden]: una tarjeta sin la mezcla no es esta foto (#126).
+         * Las segundas fotos de la doble exposicion, por uri de capa. Sin default por lo
+         * mismo que [hidden]: una tarjeta sin las mezclas no es esta foto (#126).
          */
-        overlay: BaseImage?,
+        overlays: Map<String, BaseImage>,
         /** El encuadre entero, por lo mismo que en [looks] (#202). */
         geometry: app.revela.core.GeometryModel,
         maxSide: Int = MAX_SIDE
@@ -80,7 +80,7 @@ object ThumbRender {
             // capa de Retrato, que es lo unico que la necesita (#172).
             preparedBase(base, geometry, maxSide, app.revela.core.LookExpansion.needsFace(visible.edits)),
             visible,
-            overlay,
+            overlays,
             geometry
         )
     }
@@ -142,13 +142,13 @@ object ThumbRender {
     private fun renderEdits(
         prep: Prepared,
         stack: EditStack,
-        overlay: BaseImage?,
+        overlays: Map<String, BaseImage>,
         geometry: app.revela.core.GeometryModel
     ): ImageBitmap {
         val copy = prep.px.copyOf()
         val (gFrame, gW, gH) = FramePipeline.apply(
             copy, prep.w, prep.h, stack, stack.edits,
-            overlay = overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) },
+            overlays = overlays.mapValues { (_, img) -> app.revela.core.OverlayFrame(img.pixels, img.width, img.height) },
             // El trozo que sobrevive al recorte, que es contra lo que se miden la vineta, el
             // marco y el texto (#137, #202). El lienzo ya viene girado y enderezado, asi que
             // la ventana es solo el recorte, igual que en la exportacion.

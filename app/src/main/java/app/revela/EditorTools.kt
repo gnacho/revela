@@ -106,13 +106,10 @@ fun toolForLayer(toolId: String): EditorTool? {
  */
 /**
  * Anclas con las que se abre el paso de [tool]. Son [anchors] (vacias desde el menu, la capa
- * de la fila desde la lista), salvo la doble exposicion, que se queda de una sola capa en
- * esta fase (#416): abrirla, desde donde sea, reabre su capa en su sitio.
+ * de la fila desde la lista). La doble exposicion es repetible como el resto (#416): abrirla
+ * desde el menu crea una capa nueva, y retocarla desde la lista reabre la de su fila.
  */
-fun openStepAnchors(stack: EditStack, tool: EditorTool, anchors: Set<String>): Set<String> =
-    if (tool == EditorTool.DOUBLE_EXPO) {
-        stack.layerIds.filterIndexed { i, _ -> stack.edits[i].toolId == Tool.DOUBLE_EXPO }.toSet()
-    } else anchors
+fun openStepAnchors(stack: EditStack, tool: EditorTool, anchors: Set<String>): Set<String> = anchors
 
 fun layersKeptInPlace(stack: EditStack, tool: EditorTool, row: LayerRow): Set<String> {
     if (tool != EditorTool.TUNE) return setOf(row.layerId)
