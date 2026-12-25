@@ -46,7 +46,7 @@ object EffectiveAdjustments {
                 is Edit.Details, is Edit.Hdr, is Edit.Grain, is Edit.Glow, is Edit.LensBlur,
                 is Edit.Drama, is Edit.Vintage, is Edit.GrainyFilm, is Edit.Retrolux, is Edit.Grunge, is Edit.Noir, is Edit.Portrait,
                 is Edit.DoubleExpo, is Edit.TextOverlay, is Edit.Frame,
-                is Edit.Perspective, is Edit.Expand, is Edit.Brush, is Edit.HeadPose -> a
+                is Edit.Perspective, is Edit.Expand, is Edit.Brush, is Edit.HeadPose, is Edit.Develop -> a
             }
         }
         return a

@@ -41,6 +41,7 @@ object ToolParams {
     // Los ids de los parametros. Estan aqui y no sueltos por el codigo para que la interfaz
     // y el nucleo no puedan dejar de coincidir por una errata.
     const val INTENSITY = "intensity"
+    const val EXPOSURE = "exposure"
     const val BRIGHTNESS = "brightness"
     const val CONTRAST = "contrast"
     const val SATURATION = "saturation"
@@ -81,6 +82,16 @@ object ToolParams {
      * el texto y el marco, que tienen su propio gesto o su propio panel de colores.
      */
     fun of(edit: Edit): List<Bound<Edit>> = when (edit) {
+        is Edit.Develop -> listOf(
+            Bound(EXPOSURE, -2f, 2f, edit.exposure) { edit.copy(exposure = it) },
+            Bound(SHADOWS, -1f, 1f, edit.shadows) { edit.copy(shadows = it) },
+            Bound(HIGHLIGHTS, -1f, 1f, edit.highlights) { edit.copy(highlights = it) },
+            Bound(CONTRAST, -1f, 1f, edit.contrast) { edit.copy(contrast = it) },
+            Bound(STRUCTURE, -1f, 1f, edit.structure) { edit.copy(structure = it) },
+            Bound(TEMPERATURE, -1f, 1f, edit.temperature) { edit.copy(temperature = it) },
+            Bound(TINT, -1f, 1f, edit.tint) { edit.copy(tint = it) }
+        )
+
         is Edit.Portrait -> listOf(
             Bound(INTENSITY, 0f, 1f, edit.strength) { edit.copy(strength = it) },
             Bound(SMOOTHING, 0f, 1f, edit.smoothing) { edit.copy(smoothing = it) },

@@ -620,7 +620,8 @@ fun ImageDetailsDialog(uri: Uri?, onDismiss: () -> Unit) {
 fun FavoritesEditorDialog(
     favorites: List<String>,
     onToggle: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    showDevelop: Boolean = true
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -637,7 +638,7 @@ fun FavoritesEditorDialog(
                     color = Ui.textDim
                 )
                 Spacer(Modifier.height(8.dp))
-                toolCatalog().forEach { (tool, icon, label) ->
+                toolCatalog(showDevelop).forEach { (tool, icon, label) ->
                     val labelText = stringResource(label)
                     val fav = tool.id in favorites
                     // `toggleable` con `Role.Checkbox`, no `clickable` (#343): el cuadrito de la

@@ -107,6 +107,17 @@ object PreviewRender {
             android.util.Log.w("revela", "decode: ni imagen conocida ni previa de raw")
             return null
         }
+        // Una previa minuscula (lado menor que 1/4 del recorte por defecto) cuenta como no
+        // haber previa: el fichero se abre por el revelado neutro, no por un sello. Solo
+        // cuando el raw es revelable, que es lo que da el recorte por defecto.
+        val info = rawInfo(resolver, uri)
+        if (info != null) {
+            val cropLong = maxOf(info.cropWidth, info.cropHeight)
+            if (maxOf(found.width, found.height) < cropLong / 4) {
+                android.util.Log.i("revela", "decode: previa minuscula, se trata como sin previa")
+                return null
+            }
+        }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(found.jpeg, 0, found.jpeg.size, bounds)
         if (bounds.outWidth <= 0) return null
@@ -163,6 +174,19 @@ object PreviewRender {
         } else {
             app.revela.R.string.cannot_open_photo
         }
+
+    /**
+     * El [DngRaw.Info] del fichero si es un DNG revelable, o null.
+     *
+     * Es lo que decide si un raw tiene herramienta Revelar y si se abre por el revelado
+     * cuando no trae previa usable. Nunca lanza.
+     */
+    internal fun rawInfo(resolver: ContentResolver, uri: Uri): app.revela.core.DngRaw.Info? {
+        RawPreview.source(resolver, uri)?.use { src ->
+            return app.revela.core.DngRaw.inspect(src)
+        }
+        return null
+    }
 
     /** Lee la etiqueta EXIF Orientation del origen; identidad si no se puede leer. */
     fun readExifTransform(resolver: ContentResolver, uri: Uri): app.revela.core.ExifTransform {

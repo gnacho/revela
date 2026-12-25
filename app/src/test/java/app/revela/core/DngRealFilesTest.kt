@@ -90,6 +90,12 @@ class DngRealFilesTest {
             val neutralMean = meanPerChannel(devNeutral, w, h)
             lines += "$name neutral half: media R=${fmt(neutralMean[0])} G=${fmt(neutralMean[1])} B=${fmt(neutralMean[2])}"
 
+            // 4. Neutral Develop == fase 1: el enganche neutro es nulo, mismo camino de codigo.
+            val neutralHook = DevelopControls.hookFor(
+                Edit.Develop(), DngDevelop.headroom(info).toFloat()
+            )
+            lines += "$name Develop neutro sin enganche: ${neutralHook == null}"
+
             // 4. GainMap: ratio esquina/centro frente a la previa incrustada (solo pixel4a).
             if (name == "pixel4a") {
                 val ratio = gainMapRatio(src, info)

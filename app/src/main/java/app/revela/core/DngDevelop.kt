@@ -52,7 +52,7 @@ internal object DngDevelop {
         val exposure = if (reference) 0.0 else info.baselineExposure
         val exposureMul = 2.0.pow(exposure)
         val w = 2.0.pow(max(exposure, 0.0))
-        val lut = buildLut(w)
+        val lut = buildLut(w, tone = !reference)
         if (info.linearRaw) {
             developLinearRaw(src, info, half, reference, wb, m, exposureMul, w, lut, sink, linear)
         } else {
@@ -605,6 +605,20 @@ internal object DngDevelop {
             rgbRow[x * 3 + 2] = sb.toFloat()
         }
         linear?.apply(rgbRow, outW)
+        toneRow(rgbRow, outW, w, lut, argb)
+        sink(y, argb)
+    }
+
+    /** El margen de luces: 2^max(BaselineExposure, 0). Es el tope al que se recorta. */
+    internal fun headroom(info: DngRaw.Info): Double = 2.0.pow(max(info.baselineExposure, 0.0))
+
+    /**
+     * Recorta a [0, w], pasa por la LUT de tono y empaqueta a ARGB de 8 bits.
+     *
+     * Separado de [emitRow] para que el cache de Revelar pueda repetir solo esta cola sobre
+     * filas lineales ya capturadas, sin volver a revelar el raw entero en cada movimiento.
+     */
+    internal fun toneRow(rgbRow: FloatArray, outW: Int, w: Double, lut: IntArray, argb: IntArray) {
         val scale = 16383.0 / w
         for (x in 0 until outW) {
             val sr = rgbRow[x * 3].coerceIn(0f, w.toFloat()).toDouble()
@@ -615,7 +629,6 @@ internal object DngDevelop {
             val bi = lutAt(lut, sb * scale)
             argb[x] = (0xFF shl 24) or (ri shl 16) or (gi shl 8) or bi
         }
-        sink(y, argb)
     }
 
     private fun lutAt(lut: IntArray, f: Double): Int {
@@ -626,11 +639,16 @@ internal object DngDevelop {
         return (a + (b - a) * frac + 0.5).toInt().coerceIn(0, 255)
     }
 
-    private fun buildLut(w: Double): IntArray {
+    /**
+     * LUT de salida: hombro hasta [w], curva de tono base ([ToneCurve]) y gamma sRGB. Con
+     * [tone] a false se salta la curva (modo referencia, para comparar con LibRaw).
+     */
+    internal fun buildLut(w: Double, tone: Boolean = true): IntArray {
         val lut = IntArray(16384)
         for (i in 0 until 16384) {
             val x = i.toDouble() / 16383.0 * w
-            val t = x * (1.0 + x / (w * w)) / (1.0 + x)
+            val shoulder = x * (1.0 + x / (w * w)) / (1.0 + x)
+            val t = if (tone) ToneCurve.apply(shoulder) else shoulder
             lut[i] = (srgb(t) * 255.0 + 0.5).toInt().coerceIn(0, 255)
         }
         return lut

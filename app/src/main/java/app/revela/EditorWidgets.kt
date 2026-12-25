@@ -134,9 +134,14 @@ fun Modifier.sliderSemantics(name: String, state: String? = null): Modifier =
         if (state != null) stateDescription = state
     }
 
-/** Deslizador de una zona tonal (-1..1) con etiqueta y valor legible. */
+/** Deslizador de una zona tonal (-1..1 por defecto) con etiqueta y valor legible. */
 @Composable
-fun TonalSlider(label: String, value: Float, onChange: (Float) -> Unit) {
+fun TonalSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float> = -1f..1f,
+    onChange: (Float) -> Unit
+) {
     val shown = app.revela.core.ParamFormat.decimal(value)
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {
@@ -147,7 +152,7 @@ fun TonalSlider(label: String, value: Float, onChange: (Float) -> Unit) {
         Slider(
             value = value,
             onValueChange = onChange,
-            valueRange = -1f..1f,
+            valueRange = range,
             modifier = Modifier.sliderSemantics(label, shown)
         )
     }

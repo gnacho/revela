@@ -96,6 +96,7 @@ fun paramLabelRes(toolId: String, paramId: String): Int = when (toolId) {
 @StringRes
 private fun paramLabelComun(paramId: String): Int = when (paramId) {
     ToolParams.INTENSITY -> R.string.intensity
+    ToolParams.EXPOSURE -> R.string.exposure
     ToolParams.BRIGHTNESS -> R.string.brightness
     ToolParams.CONTRAST -> R.string.contrast
     ToolParams.SATURATION -> R.string.saturation
@@ -166,6 +167,8 @@ private fun paramLabelComun(paramId: String): Int = when (paramId) {
  *   Cuando es null, el segundo dedo no es nuestro y el gesto se retira entero.
  * @param onReadout que parametro esta elegido y cuanto vale, para el indicador que flota
  *   sobre la foto (#324). Se llama con null al cerrar la herramienta.
+ * @param selection estado del parametro elegido cuando el panel tambien lo cambia. Null
+ *   deja el estado dentro del gesto, como estaba.
  */
 @Composable
 fun <T> BoxScope.ParamSwipeOverlay(
@@ -175,14 +178,18 @@ fun <T> BoxScope.ParamSwipeOverlay(
     onParam: (T) -> Unit,
     onTap: ((Offset) -> Unit)? = null,
     pinch: ParamPinch? = null,
-    onReadout: ((ParamReadout?) -> Unit)? = null
+    onReadout: ((ParamReadout?) -> Unit)? = null,
+    selection: androidx.compose.runtime.MutableIntState? = null
 ) {
     if (params.isEmpty()) return
     val haptics = LocalHapticFeedback.current
     // El parametro elegido sobrevive al dedo levantado, no al cambio de herramienta: la
     // clave de `remember` es la herramienta, asi que cada una empieza por el primero, que es
     // el de arriba del panel.
-    var selected by remember(toolId) { mutableIntStateOf(0) }
+    // Con [selection] el panel de la herramienta comparte el parametro elegido con el dedo
+    // (Revelar, #429): sus chips y el gesto vertical mueven el mismo estado.
+    val propio = remember(toolId) { mutableIntStateOf(0) }
+    var selected by (selection ?: propio)
     var menuVisible by remember(toolId) { mutableStateOf(false) }
     // El bloque del gesto se crea una vez y vive muchas composiciones, asi que la lista que
     // captura se queda vieja en cuanto alguien toca un deslizador del panel. Medido en el

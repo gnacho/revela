@@ -35,6 +35,7 @@
     <string name="ok">OK</string>
 
     <!-- Tool labels (tools grid / favorites bar) -->
+    <string name="tool_develop">Revelar</string>
     <string name="tool_tune">Ajustar imagen</string>
     <string name="tool_details">Detalles</string>
     <string name="tool_curves">Curvas</string>
@@ -528,6 +529,7 @@
     <string name="face_found">Cara encontrada</string>
     <string name="face_not_found">No se encontró ninguna cara: se trabaja desde el centro</string>
     <string name="raw_no_preview">Este archivo raw no lleva ninguna previa que se pueda abrir</string>
+    <string name="develop_failed">No se pudo revelar el raw</string>
     <string name="share">Compartir</string>
     <string name="share_style">Compartir estilo</string>
     <string name="share_style_message">%1$s viaja como el código de abajo. Escanéalo desde el otro móvil, o manda el texto.</string>

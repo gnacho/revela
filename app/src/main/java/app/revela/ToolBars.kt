@@ -94,6 +94,7 @@ import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Details
+import androidx.compose.material.icons.outlined.Exposure
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.FaceRetouchingNatural
 import androidx.compose.material.icons.outlined.Flare
@@ -191,8 +192,9 @@ fun TabButton(
     }
 }
 
-/** Catalogo completo de herramientas (28, orden Snapseed) compartido por rejilla y barra de favoritos. Iconos outline estilo Snapseed. */
-fun toolCatalog(): List<Triple<EditorTool, androidx.compose.ui.graphics.vector.ImageVector, Int>> = listOf(
+/** Catalogo completo de herramientas (28, orden Snapseed) compartido por rejilla y barra de favoritos. Iconos outline estilo Snapseed. Revelar solo aparece en fotos RAW. */
+fun toolCatalog(showDevelop: Boolean = true): List<Triple<EditorTool, androidx.compose.ui.graphics.vector.ImageVector, Int>> = listOf(
+    Triple(EditorTool.DEVELOP, Icons.Outlined.Exposure, R.string.tool_develop),
     Triple(EditorTool.TUNE, Icons.Outlined.Tune, R.string.tool_tune),
     Triple(EditorTool.DETAILS, Icons.Outlined.Details, R.string.tool_details),
     Triple(EditorTool.CURVES, Icons.Outlined.ShowChart, R.string.tool_curves),
@@ -222,7 +224,7 @@ fun toolCatalog(): List<Triple<EditorTool, androidx.compose.ui.graphics.vector.I
     Triple(EditorTool.DOUBLE_EXPO, Icons.Outlined.Layers, R.string.tool_double_expo),
     Triple(EditorTool.TEXT, Icons.Outlined.TextFields, R.string.tool_text),
     Triple(EditorTool.FRAME, Icons.Outlined.CropFree, R.string.tool_frame)
-)
+).filter { showDevelop || it.first != EditorTool.DEVELOP }
 
 /** Barra de favoritos personalizable: franja horizontal estilo carrusel con icono + texto,
  * igual que las celdas de la rejilla; incluye acceso al editor de la barra. */
@@ -230,13 +232,14 @@ fun toolCatalog(): List<Triple<EditorTool, androidx.compose.ui.graphics.vector.I
 fun FavoritesBar(
     favorites: List<String>,
     onSelect: (EditorTool) -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    showDevelop: Boolean = true
 ) {
     // Sin favoritos la barra se queda solo con "Personalizar", y eso es a proposito: la
     // franja ocupa su alto igual (el contenedor la reserva), asi que esconder la fila no
     // ahorra sitio, solo se lleva por delante la unica puerta de vuelta que tenia el que
     // acaba de quitar el ultimo favorito (#211).
-    val catalog = toolCatalog()
+    val catalog = toolCatalog(showDevelop)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -287,9 +290,10 @@ fun ToolsGrid(
     modifier: Modifier = Modifier,
     favorites: Set<String> = emptySet(),
     onToggleFavorite: (String) -> Unit = {},
-    onSelect: (EditorTool) -> Unit
+    onSelect: (EditorTool) -> Unit,
+    showDevelop: Boolean = true
 ) {
-    val tools = toolCatalog()
+    val tools = toolCatalog(showDevelop)
     Column(
         modifier = modifier
             .fillMaxWidth()

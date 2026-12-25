@@ -31,6 +31,13 @@ object ParamFormat {
      * se escribe.
      */
     val DECIMAL_PARAMS: Set<Pair<String, String>> = setOf(
+        Tool.DEVELOP to ToolParams.EXPOSURE,
+        Tool.DEVELOP to ToolParams.SHADOWS,
+        Tool.DEVELOP to ToolParams.HIGHLIGHTS,
+        Tool.DEVELOP to ToolParams.CONTRAST,
+        Tool.DEVELOP to ToolParams.STRUCTURE,
+        Tool.DEVELOP to ToolParams.TEMPERATURE,
+        Tool.DEVELOP to ToolParams.TINT,
         Tool.TONAL to ToolParams.SHADOWS,
         Tool.TONAL to ToolParams.MIDTONES,
         Tool.TONAL to ToolParams.HIGHLIGHTS,

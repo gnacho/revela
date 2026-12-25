@@ -25,6 +25,8 @@ Let the user develop a DNG from its raw data with Snapseed's Develop tool, with 
 - Base image selection in `PreviewRender`, `ThumbRender` and `ExportProcessor`: developed raw when the stack has a Develop layer, embedded preview otherwise.
 - Tool UI: menu entry only for RAW photos, auto-open on a RAW with no session, swipe and slider controls like other tools, EN and ES strings.
 - A DNG with no usable preview but a decodable raw opens and goes to Develop.
+- Copy and paste carries Develop between RAWs and drops it onto non-RAW photos (user decision 25-Dec-2026).
+- A preview whose long side is under 1/4 of the default crop counts as no preview (user decision 25-Dec-2026).
 
 ### Excludes
 

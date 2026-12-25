@@ -48,7 +48,8 @@ object StyleLayers {
         POSITION_BOUND.any { toolId == it || toolId.startsWith("$it:") }
 
     /** La parte de una pila que vale en cualquier foto. */
-    fun reusable(edits: List<Edit>): List<Edit> = edits.filterNot { isPositionBound(it.toolId) }
+    fun reusable(edits: List<Edit>): List<Edit> =
+        edits.filterNot { isPositionBound(it.toolId) || it is Edit.Develop }
 
     /**
      * Lo mismo sobre el JSON que se guarda en un estilo, que es como viaja.

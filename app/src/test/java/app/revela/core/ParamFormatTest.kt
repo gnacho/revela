@@ -160,11 +160,13 @@ class ParamFormatTest {
         val deWb = ToolParams.ofWhiteBalance(ColorMath.Adjustments()).map { it.id }
         val deDetalles = ToolParams.of(Edit.Details(structure = 0.1f, sharpening = 0.2f))
             .map { it.id }
+        val deDevelop = ToolParams.of(Edit.Develop()).map { it.id }
         for ((toolId, paramId) in ParamFormat.DECIMAL_PARAMS) {
             val lista = when (toolId) {
                 Tool.TONAL -> deTonal
                 Tool.WHITE_BALANCE -> deWb
                 Tool.DETAILS -> deDetalles
+                Tool.DEVELOP -> deDevelop
                 else -> error("herramienta sin comprobar en el test: $toolId")
             }
             assertTrue(paramId in lista, "$toolId no tiene el parametro $paramId")

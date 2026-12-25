@@ -51,7 +51,8 @@ object FramePipeline {
     }
 
     fun isMaskable(e: Edit): Boolean = when (e) {
-        is Edit.Perspective, is Edit.Expand, is Edit.TextOverlay, is Edit.Frame, is Edit.HeadPose -> false
+        is Edit.Perspective, is Edit.Expand, is Edit.TextOverlay, is Edit.Frame, is Edit.HeadPose,
+        is Edit.Develop -> false
         else -> true
     }
 
@@ -185,6 +186,7 @@ object FramePipeline {
                     }
 
                 is Edit.Bnw -> applyBnw(pixels, e.filter, e.brightness, e.contrast, e.grain, w, h)
+                is Edit.Develop -> FrameMath.applyDetails(pixels, w, h, e.structure, 0f)
                 is Edit.Details -> FrameMath.applyDetails(pixels, w, h, e.structure, e.sharpening)
                 is Edit.Drama -> FrameMath.applyDrama(pixels, w, h, e.strength, e.saturation, e.style)
                 is Edit.Portrait -> FrameMath.applyPortrait(

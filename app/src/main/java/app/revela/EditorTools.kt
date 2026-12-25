@@ -20,6 +20,7 @@ import app.revela.core.PortraitMath
 fun toolLabelRes(toolId: String): Int = when (toolId.substringBefore(':')) {
     Tool.EXPOSURE, Tool.CONTRAST, Tool.SATURATION,
     Tool.AMBIANCE, Tool.HIGHLIGHTS, Tool.SHADOWS -> R.string.tool_tune
+    Tool.DEVELOP -> R.string.tool_develop
     Tool.CURVES -> R.string.tool_curves
     Tool.TONAL -> R.string.tool_tone
     Tool.VIGNETTE -> R.string.tool_vignette
@@ -152,6 +153,7 @@ fun layerReopen(toolId: String): LayerReopen {
 
 enum class EditorTool(val id: String) {
     TUNE("tune"),
+    DEVELOP(Tool.DEVELOP),
     CURVES(Tool.CURVES),
     TONE(Tool.TONAL),
     VIGNETTE(Tool.VIGNETTE),
