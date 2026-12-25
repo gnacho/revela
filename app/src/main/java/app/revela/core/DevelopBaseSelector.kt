@@ -22,4 +22,11 @@ object DevelopBaseSelector {
         previewlessRaw -> DevelopBaseChoice.NEUTRAL
         else -> DevelopBaseChoice.TODAY
     }
+
+    /**
+     * La capa Develop que manda en la base: la del paso en curso, si no la comprometida
+     * visible, y con la herramienta abierta, el neutro si no hay ninguna (#435).
+     */
+    fun visibleDevelop(working: Edit.Develop?, committed: Edit.Develop?, toolOpen: Boolean): Edit.Develop? =
+        working ?: committed ?: if (toolOpen) Edit.Develop() else null
 }

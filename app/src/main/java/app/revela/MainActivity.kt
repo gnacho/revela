@@ -1131,14 +1131,18 @@ fun EditorScreen(
 
     /**
      * La capa Develop que se esta viendo: la del paso en curso si la herramienta esta
-     * abierta, si no la comprometida que no este oculta (#429).
+     * abierta, si no la comprometida que no este oculta (#429). Con Revelar abierto y sin
+     * tocar nada todavia ya se ve el revelado (la capa que hubiera o el neutro), como en
+     * Snapseed, para que Aplicar no cambie la foto (#435).
      */
-    fun developForBase(): Edit.Develop? {
-        (workingEdit as? Edit.Develop)?.let { return it }
-        return stack.edits.indices.firstOrNull { i ->
-            stack.edits[i] is Edit.Develop && stack.layerIds[i] !in hiddenLayers
-        }?.let { stack.edits[it] as Edit.Develop }
-    }
+    fun developForBase(): Edit.Develop? =
+        app.revela.core.DevelopBaseSelector.visibleDevelop(
+            working = workingEdit as? Edit.Develop,
+            committed = stack.edits.indices.firstOrNull { i ->
+                stack.edits[i] is Edit.Develop && stack.layerIds[i] !in hiddenLayers
+            }?.let { stack.edits[it] as Edit.Develop },
+            toolOpen = activeTool == EditorTool.DEVELOP
+        )
 
     /**
      * La base de la foto segun la regla de Revelar: la de siempre, el revelado neutro o el
