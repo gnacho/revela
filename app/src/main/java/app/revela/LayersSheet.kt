@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Brush
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -30,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -111,6 +113,8 @@ fun LayersSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                // Lo de detras del punto de insercion, en gris (#474).
+                                .alpha(if (row.pending) 0.4f else 1f)
                                 .background(Ui.card, RoundedCornerShape(10.dp))
                                 .clickable { onEdit(row) }
                                 .padding(start = 12.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
@@ -142,10 +146,14 @@ fun LayersSheet(
                             }
                             if (row.layerId != LayerList.GEOMETRY_ROW) {
                                 IconButton(onClick = { onInsertAfter(row) }) {
+                                    // En la fila del punto de insercion el boton lo cancela.
                                     Icon(
-                                        Icons.Outlined.Add,
-                                        contentDescription = stringResource(R.string.layer_insert_after),
-                                        tint = Ui.icon
+                                        if (row.insertionPoint) Icons.Outlined.Close else Icons.Outlined.Add,
+                                        contentDescription = stringResource(
+                                            if (row.insertionPoint) R.string.layer_insert_cancel
+                                            else R.string.layer_insert_after
+                                        ),
+                                        tint = if (row.insertionPoint) Ui.accent else Ui.icon
                                     )
                                 }
                             }

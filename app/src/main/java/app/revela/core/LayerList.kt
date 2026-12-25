@@ -27,7 +27,14 @@ data class LayerRow(
      * [label] y no pegado a el para pintarse como subtitulo: pegado, "Ajustar imagen ·
      * Ambiente" se partia en tres lineas contra los tres botones de la fila.
      */
-    val detail: String = ""
+    val detail: String = "",
+    /**
+     * La capa va detras del punto de insercion pendiente (#474): no se pinta en la previa
+     * mientras se inserta y la hoja la atenua. Se vuelve a aplicar al confirmar.
+     */
+    val pending: Boolean = false,
+    /** Es la capa tras la que caera la proxima edicion ("Insertar despues", #474). */
+    val insertionPoint: Boolean = false
 )
 
 object LayerList {
@@ -49,8 +56,9 @@ object LayerList {
         geometryLabel: String = "",
         detailFor: (Edit) -> String = { "" },
         labelFor: (Edit) -> String
-    ): List<LayerRow> =
-        geometryRow(geometry, geometryLabel) +
+    ): List<LayerRow> {
+        val pendientes = afterSlot(stack.layerIds, stack.insertAfter)
+        return geometryRow(geometry, geometryLabel) +
             stack.edits.mapIndexed { i, edit ->
                 val id = stack.layerIds[i]
                 LayerRow(
@@ -60,9 +68,27 @@ object LayerList {
                     tool = edit.toolId,
                     masked = stack.layerMasks[id]?.isEmpty == false,
                     maskable = FramePipeline.isMaskable(edit),
-                    detail = detailFor(edit)
+                    detail = detailFor(edit),
+                    pending = id in pendientes,
+                    insertionPoint = id == stack.insertAfter
                 )
             }
+    }
+
+    /**
+     * Capas que van detras del punto de insercion [slot], o ninguna si no hay slot o ya no
+     * esta en la pila (#474).
+     *
+     * Snapseed, al insertar en mitad de la pila, ensena la foto tal y como estaba en ese
+     * paso y pone en gris lo posterior, que se vuelve a aplicar al terminar. Sin esto la
+     * previa seguia mostrando las capas de despues y no se veia donde caia la nueva. Es
+     * solo cosa de la previa y de la hoja: la pila no cambia, y exportar o la miniatura
+     * siguen pintandola entera.
+     */
+    fun afterSlot(layerIds: List<String>, slot: String?): Set<String> {
+        val i = slot?.let { layerIds.indexOf(it) } ?: -1
+        return if (i < 0) emptySet() else layerIds.subList(i + 1, layerIds.size).toSet()
+    }
 
     /**
      * Numero de filas que muestra la hoja de ediciones con estos datos: el encuadre (una
