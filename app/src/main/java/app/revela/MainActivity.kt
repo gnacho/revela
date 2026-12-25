@@ -807,6 +807,9 @@ fun EditorScreen(
     // Opacidad de cada trazo de mascara y la que tiene el pincel ahora (#408).
     var maskOpacities by remember { mutableStateOf<List<Float>>(emptyList()) }
     var maskOpacity by remember { mutableFloatStateOf(1f) }
+    // Ver lo ya pintado en la mascara, igual que el pincel (#451). Apagado por defecto:
+    // el resultado se ve limpio mientras se pinta. El tinte es para consultarlo.
+    var maskShown by remember { mutableStateOf(false) }
     var hpLeft by remember { mutableStateOf<ControlPoint?>(null) }
     var hpRight by remember { mutableStateOf<ControlPoint?>(null) }
     var hpMouth by remember { mutableStateOf<ControlPoint?>(null) }
@@ -3280,13 +3283,20 @@ fun EditorScreen(
                                 // menos opaco es el trazo (#408).
                                 fun tono(op: Float) = if (op <= 0f) Color(0xFFF44336).copy(alpha = 0.25f)
                                 else tint.copy(alpha = 0.35f * (0.4f + 0.6f * op))
-                                for ((n, st) in maskStrokes.withIndex()) {
-                                    val rs = st.radiusNorm * size.minDimension
-                                    val c = tono(maskOpacities.getOrElse(n) { 1f })
-                                    for (i in st.xs.indices) {
-                                        drawCircle(c, radius = rs, center = enLaCaja(st.xs[i], st.ys[i]))
+                                // Tinte de lo YA pintado en la mascara, como el pincel (#451).
+                                // Oculto por defecto: el resultado se ve limpio. El interruptor
+                                // del panel lo ensena cuando se quiere consultar.
+                                if (maskShown) {
+                                    for ((n, st) in maskStrokes.withIndex()) {
+                                        val rs = st.radiusNorm * size.minDimension
+                                        val c = tono(maskOpacities.getOrElse(n) { 1f })
+                                        for (i in st.xs.indices) {
+                                            drawCircle(c, radius = rs, center = enLaCaja(st.xs[i], st.ys[i]))
+                                        }
                                     }
                                 }
+                                // El trazo en curso se ve SIEMPRE: es la unica senal de donde
+                                // se pinta ahora, ya que el efecto solo aparece al confirmar (#451).
                                 val cEnCurso = tono(maskOpacity)
                                 for (i in strokeX.indices) {
                                     drawCircle(cEnCurso, radius = r, center = enLaCaja(strokeX[i], strokeY[i]))
@@ -4538,6 +4548,18 @@ fun EditorScreen(
                                                 selected = maskInverted,
                                                 onClick = { maskInverted = !maskInverted },
                                                 label = { Text(stringResource(R.string.mask_invert), maxLines = 1) }
+                                            )
+                                            // Ver lo ya pintado (#451). Interruptor de vista:
+                                            // no toca la pila ni la foto.
+                                            FilterChip(
+                                                selected = maskShown,
+                                                onClick = { maskShown = !maskShown },
+                                                label = {
+                                                    Text(
+                                                        stringResource(R.string.brush_show_mask),
+                                                        maxLines = 1
+                                                    )
+                                                }
                                             )
                                             OutlinedButton(
                                                 onClick = {
