@@ -72,18 +72,6 @@ object ExpandMath {
     }
 
     /**
-     * Lado del parche con el que se sintetiza, atado al tamano de la foto.
-     *
-     * Con parches pequenos la banda salia en rejilla: el mismo motivo de una docena de
-     * pixeles repetido en mosaico. Cuanto mas grande es el trozo que se copia, menos
-     * veces se repite y mas se parece a la foto de la que sale.
-     */
-    private fun blockSize(w: Int, h: Int): Int = (minOf(w, h) / 14).coerceIn(16, 128)
-
-    /** Candidatos que se prueban por bloque antes de quedarse con el mejor. */
-    private const val CANDIDATES = 48
-
-    /**
      * Rellena el lienzo nuevo copiando trozos de la propia foto (relleno inteligente).
      *
      * Replicar el borde estira una fila de pixeles por toda la banda: donde habia
@@ -96,28 +84,26 @@ object ExpandMath {
      *
      * No puede ser identico en vista previa y exportacion, porque el bloque depende del
      * tamano: lo que se mantiene es el aspecto, no el pixel. El original no se toca.
+     *
+     * Los primitivos de costura y pegado estan en [SmartFill]; aqui solo se decide que
+     * pixeles son la foto (el rectangulo corrido por el margen) y en que orden se llenan
+     * los bloques (#427).
      */
     private fun synthesize(
         out: IntArray, ow: Int, oh: Int,
         src: IntArray, w: Int, h: Int,
         offX: Int, offY: Int
     ) {
-        val block = blockSize(w, h)
-        val ov = (block / 3).coerceAtLeast(3)
-        // Margen para que el parche tenga vecindario propio con el que comparar.
-        val maxSx = w - block - ov
-        val maxSy = h - block - ov
-        if (maxSx <= ov || maxSy <= ov) return
-
-        val known = BooleanArray(ow * oh)
+        val block = SmartFill.blockSize(w, h)
+        val protected = BooleanArray(ow * oh)
         for (y in offY until offY + h) {
             val row = y * ow
-            for (x in offX until offX + w) known[row + x] = true
+            for (x in offX until offX + w) protected[row + x] = true
         }
 
         // Bloques pendientes, de dentro hacia fuera.
         data class Pending(val bx: Int, val by: Int, val dist: Int)
-        val pending = ArrayList<Pending>()
+        val pend = ArrayList<Pending>()
         var by = 0
         while (by < oh) {
             var bx = 0
@@ -127,150 +113,14 @@ object ExpandMath {
                 if (!(insideX && insideY)) {
                     val dx = maxOf(offX - (bx + block), bx - (offX + w), 0)
                     val dy = maxOf(offY - (by + block), by - (offY + h), 0)
-                    pending.add(Pending(bx, by, dx + dy))
+                    pend.add(Pending(bx, by, dx + dy))
                 }
                 bx += block
             }
             by += block
         }
-        pending.sortBy { it.dist }
-
-        // Semilla fija: dos exportaciones de la misma foto tienen que dar lo mismo.
-        val rnd = kotlin.random.Random(0x5EED)
-        val chosen = HashMap<Long, Pair<Int, Int>>()
-
-        for (p in pending) {
-            var bestSx = -1
-            var bestSy = -1
-            var bestCost = Long.MAX_VALUE
-            var tried = 0
-            // Lo que ya funciono al lado suele funcionar aqui: asi el relleno sale
-            // continuo en vez de un mosaico de trozos sin relacion.
-            val seeds = ArrayList<Pair<Int, Int>>(4)
-            chosen[key(p.bx - block, p.by, ow)]?.let { seeds.add(Pair(it.first + block, it.second)) }
-            chosen[key(p.bx + block, p.by, ow)]?.let { seeds.add(Pair(it.first - block, it.second)) }
-            chosen[key(p.bx, p.by - block, ow)]?.let { seeds.add(Pair(it.first, it.second + block)) }
-            chosen[key(p.bx, p.by + block, ow)]?.let { seeds.add(Pair(it.first, it.second - block)) }
-            while (tried < CANDIDATES + seeds.size) {
-                val cand = if (tried < seeds.size) {
-                    seeds[tried]
-                } else {
-                    Pair(ov + rnd.nextInt(maxSx - ov), ov + rnd.nextInt(maxSy - ov))
-                }
-                tried++
-                val sx = cand.first.coerceIn(ov, maxSx)
-                val sy = cand.second.coerceIn(ov, maxSy)
-                val cost = seamCost(out, ow, oh, known, src, w, p.bx, p.by, sx, sy, block, ov)
-                if (cost in 0 until bestCost) {
-                    bestCost = cost
-                    bestSx = sx
-                    bestSy = sy
-                }
-            }
-            if (bestSx < 0) continue
-            chosen[key(p.bx, p.by, ow)] = Pair(bestSx, bestSy)
-            paste(
-                out, ow, oh, known, src, w, p.bx, p.by, bestSx, bestSy, block, ov,
-                offX, offY, offX + w, offY + h
-            )
-        }
-    }
-
-    private fun key(bx: Int, by: Int, ow: Int): Long = by.toLong() * ow + bx
-
-    /**
-     * Cuanto se parecen dos pixeles, canal a canal.
-     *
-     * Comparar solo el brillo no vale: medido en una foto de colores saturados, el
-     * relleno empalmaba parches naranjas con azules porque tenian la misma luminancia,
-     * y la banda salia a trozos. Con los tres canales eso no pasa.
-     */
-    private fun diff(a: Int, b: Int): Int =
-        Math.abs(((a ushr 16) and 0xFF) - ((b ushr 16) and 0xFF)) +
-            Math.abs(((a ushr 8) and 0xFF) - ((b ushr 8) and 0xFF)) +
-            Math.abs((a and 0xFF) - (b and 0xFF))
-
-    /**
-     * Cuanto desentona el parche con lo que ya hay alrededor del bloque. -1 si no hay
-     * ni un vecino conocido con el que comparar.
-     */
-    @Suppress("LongParameterList")
-    private fun seamCost(
-        out: IntArray, ow: Int, oh: Int, known: BooleanArray,
-        src: IntArray, w: Int,
-        bx: Int, by: Int, sx: Int, sy: Int, block: Int, ov: Int
-    ): Long {
-        var cost = 0L
-        var n = 0
-        for (d in 1..ov) {
-            var i = 0
-            while (i < block) {
-                // Arriba y abajo del bloque.
-                for (dy in intArrayOf(-d, block - 1 + d)) {
-                    val oy = by + dy
-                    val ox = bx + i
-                    if (oy in 0 until oh && ox in 0 until ow && known[oy * ow + ox]) {
-                        cost += diff(out[oy * ow + ox], src[(sy + dy) * w + (sx + i)]).toLong()
-                        n++
-                    }
-                }
-                // Izquierda y derecha.
-                for (dx in intArrayOf(-d, block - 1 + d)) {
-                    val oy = by + i
-                    val ox = bx + dx
-                    if (oy in 0 until oh && ox in 0 until ow && known[oy * ow + ox]) {
-                        cost += diff(out[oy * ow + ox], src[(sy + i) * w + (sx + dx)]).toLong()
-                        n++
-                    }
-                }
-                i += 2
-            }
-        }
-        return if (n == 0) -1L else cost / n
-    }
-
-    /** Copia el parche en el bloque, fundiendo el borde con lo que ya estaba. */
-    @Suppress("LongParameterList")
-    private fun paste(
-        out: IntArray, ow: Int, oh: Int, known: BooleanArray,
-        src: IntArray, w: Int,
-        bx: Int, by: Int, sx: Int, sy: Int, block: Int, ov: Int,
-        origX0: Int, origY0: Int, origX1: Int, origY1: Int
-    ) {
-        for (dy in 0 until block) {
-            val oy = by + dy
-            if (oy !in 0 until oh) continue
-            val dentroY = oy in origY0 until origY1
-            for (dx in 0 until block) {
-                val ox = bx + dx
-                if (ox !in 0 until ow) continue
-                // La foto original no se toca: el relleno solo ocupa lo que se ha anadido.
-                if (dentroY && ox in origX0 until origX1) continue
-                val idx = oy * ow + ox
-                val s = src[(sy + dy) * w + (sx + dx)]
-                // Funde los `ov` pixeles del borde para que no se vea el corte.
-                val edge = minOf(dx, dy, block - 1 - dx, block - 1 - dy)
-                out[idx] = if (known[idx] && edge < ov) {
-                    mix(out[idx], s, (edge + 1f) / (ov + 1f))
-                } else {
-                    s
-                }
-                known[idx] = true
-            }
-        }
-    }
-
-    private fun mix(a: Int, b: Int, t: Float): Int {
-        val ar = (a ushr 16) and 0xFF
-        val ag = (a ushr 8) and 0xFF
-        val ab = a and 0xFF
-        val br = (b ushr 16) and 0xFF
-        val bg = (b ushr 8) and 0xFF
-        val bb = b and 0xFF
-        val r = (ar + (br - ar) * t).toInt().coerceIn(0, 255)
-        val g = (ag + (bg - ag) * t).toInt().coerceIn(0, 255)
-        val bl = (ab + (bb - ab) * t).toInt().coerceIn(0, 255)
-        return (0xFF shl 24) or (r shl 16) or (g shl 8) or bl
+        pend.sortBy { it.dist }
+        SmartFill.synthesize(out, ow, oh, src, w, h, protected, pend.map { Pair(it.bx, it.by) })
     }
 
     /** Coordenada origen para una coordenada de salida relativa (puede ser negativa o mayor que n). */

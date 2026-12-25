@@ -4154,6 +4154,7 @@ fun EditorScreen(
                                         ) {
                                             listOf(
                                                 "" to R.string.edge_fill,
+                                                app.revela.core.ExpandFill.SMART to R.string.smart_fill,
                                                 app.revela.core.ExpandFill.WHITE to R.string.white_fill,
                                                 app.revela.core.ExpandFill.BLACK to R.string.black_fill
                                             ).forEach { (id, label) ->
@@ -4168,6 +4169,13 @@ fun EditorScreen(
                                                     label = { Text(stringResource(label), fontSize = 12.sp, maxLines = 1) }
                                                 )
                                             }
+                                        }
+                                        if (perspFill == app.revela.core.ExpandFill.SMART) {
+                                            Text(
+                                                stringResource(R.string.smart_fill_hint),
+                                                color = Ui.textDim,
+                                                fontSize = 12.sp
+                                            )
                                         }
                                         if (perspMode == "rotate") {
                                             Text(
