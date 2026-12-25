@@ -275,7 +275,16 @@ sealed interface Edit {
         val saturation: Float = 0f,  // -1..1, encima de la del estilo (#378)
         val blur: Float = 0f,        // 0..1
         val seed: Int = 1,
-        val style: String = GrungeStyle.DEFAULT
+        val style: String = GrungeStyle.DEFAULT,
+        /**
+         * Variacion numerada de color y tonalidad, como en Snapseed (#425).
+         *
+         * 0 = el camino de siempre, el estilo con nombre de [style], byte a byte igual que
+         * antes de existir este campo. De 1 a 1500 deriva el tinte y la tonalidad del numero
+         * con [GrungeStyle.specFromNumber], y entonces [style] no pinta nada. Las capas
+         * guardadas antes no traen el campo y se leen con 0, asi que se dibujan igual.
+         */
+        val styleNumber: Int = 0
     ) : Edit {
         override val toolId: String get() = Tool.GRUNGE
     }

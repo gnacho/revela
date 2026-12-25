@@ -217,7 +217,8 @@ object FramePipeline {
                 )
                 is Edit.Grunge -> FrameMath.applyGrunge(
                     pixels, w, h, e.strength, e.brightness, e.contrast,
-                    e.texture, e.blur, e.seed, e.style, saturation = e.saturation
+                    e.texture, e.blur, e.seed, e.style, saturation = e.saturation,
+                    styleNumber = e.styleNumber
                 )
                 is Edit.Retrolux -> FrameMath.applyRetrolux(
                     pixels, w, h, e.strength, e.brightness, e.saturation,

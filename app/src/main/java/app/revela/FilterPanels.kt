@@ -1,9 +1,11 @@
 package app.revela
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.heightIn
@@ -15,18 +17,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.revela.core.DramaStyle
 import app.revela.core.Edit
+import app.revela.core.FilterShuffle
 import app.revela.core.GrainyFilmStyle
 import app.revela.core.GrungeStyle
 import app.revela.core.NoirStyle
 import app.revela.core.PortraitStyle
 import app.revela.core.RetroluxStyle
 import app.revela.core.VintageStyle
+import kotlin.random.Random
 
 /**
  * Paneles de los filtros que tienen estilos propios (#54-#59).
@@ -253,11 +264,14 @@ fun GrungePanel(
     onApply: () -> Unit
 ) {
     FilterPanel(scrollable = true) {
+        // Con variacion numerada el estilo con nombre no pinta, asi que ningun chip queda
+        // marcado hasta que el usuario vuelve a elegir uno (#425).
         StyleChips(
             ids = GrungeStyle.ids,
-            selected = cur.style,
+            selected = if (cur.styleNumber == 0) cur.style else "",
             label = { grungeStyleLabel(it) }
-        ) { onEdit(cur.copy(style = it)) }
+        ) { onEdit(cur.copy(style = it, styleNumber = 0)) }
+        GrungeStyleNumber(cur, onEdit)
         ParamSlider(stringResource(R.string.intensity), cur.strength) {
             onEdit(cur.copy(strength = it))
         }
@@ -278,11 +292,79 @@ fun GrungePanel(
         }
         FilterActions(onReset, onApply) {
             OutlinedButton(onClick = {
-                onEdit(cur.copy(seed = cur.seed * 31 + 11))
+                // Barajar es sortear la capa entera: estilo numerado, deslizadores y semilla.
+                // El resultado queda en la pila, asi que un deshacer lo revierte de una vez.
+                onEdit(FilterShuffle.grunge(Random.Default))
             }) { Text(stringResource(R.string.shuffle)) }
         }
     }
 }
+
+/** Cuantos pixeles hay que arrastrar para pasar a la variacion numerada siguiente (#425). */
+private const val STYLE_STEP_PX = 40f
+
+/**
+ * El numero de estilo de Grunge: deslizar a los lados lo recorre (como en Snapseed) y los
+ * botones lo pisan de una en una (#425). Con 0 ensena el estilo con nombre elegido.
+ */
+@Composable
+private fun GrungeStyleNumber(
+    cur: Edit.Grunge,
+    onEdit: (Edit.Grunge) -> Unit
+) {
+    val current = rememberUpdatedState(cur)
+    val write = rememberUpdatedState(onEdit)
+    var acc by remember { mutableFloatStateOf(0f) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { acc = 0f },
+                    onHorizontalDrag = { _, amount ->
+                        acc += amount
+                        var n = current.value.styleNumber
+                        var changed = false
+                        while (acc >= STYLE_STEP_PX) {
+                            n = GrungeStyle.stepStyleNumber(n, +1)
+                            acc -= STYLE_STEP_PX
+                            changed = true
+                        }
+                        while (acc <= -STYLE_STEP_PX) {
+                            n = GrungeStyle.stepStyleNumber(n, -1)
+                            acc += STYLE_STEP_PX
+                            changed = true
+                        }
+                        if (changed) write.value(current.value.copy(styleNumber = n))
+                    },
+                    onDragEnd = { acc = 0f },
+                    onDragCancel = { acc = 0f }
+                )
+            },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(stringResource(R.string.style_number), color = Ui.text, fontSize = 12.sp)
+        Spacer(Modifier.weight(1f))
+        OutlinedButton(onClick = {
+            onEdit(cur.copy(styleNumber = GrungeStyle.stepStyleNumber(cur.styleNumber, -1)))
+        }) { Text("-") }
+        Text(
+            text = grungeStyleNumberText(cur),
+            color = Ui.textDim,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 10.dp)
+        )
+        OutlinedButton(onClick = {
+            onEdit(cur.copy(styleNumber = GrungeStyle.stepStyleNumber(cur.styleNumber, +1)))
+        }) { Text("+") }
+    }
+}
+
+/** Lo que la fila de estilo numerado lee en voz alta: el numero o el estilo con nombre (#425). */
+@Composable
+private fun grungeStyleNumberText(cur: Edit.Grunge): String =
+    if (cur.styleNumber == 0) stringResource(grungeStyleLabel(cur.style))
+    else cur.styleNumber.toString()
 
 /** Retrolux (#57): estilos, rozones, fugas de luz y el boton de barajar. */
 @Composable
@@ -318,10 +400,9 @@ fun RetroluxPanel(
         }
         FilterActions(onReset, onApply) {
             OutlinedButton(onClick = {
-                // Barajar es cambiar la semilla: los rozones y la fuga se vuelven a
-                // sortear, y el resultado se puede volver a obtener porque queda
-                // guardado en la pila.
-                onEdit(cur.copy(seed = cur.seed * 31 + 11))
+                // Barajar es sortear la capa entera: estilo, deslizadores y semilla. El
+                // resultado queda en la pila, asi que un deshacer lo revierte de una vez.
+                onEdit(FilterShuffle.retrolux(Random.Default))
             }) { Text(stringResource(R.string.shuffle)) }
         }
     }

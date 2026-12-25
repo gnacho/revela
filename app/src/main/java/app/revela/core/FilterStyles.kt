@@ -469,6 +469,24 @@ object GrungeStyle {
 
     val ids = listOf(CLASSIC, DAMP, CONCRETE, PAPER, RUST, BURNT, ASHEN, TOXIC)
 
+    /** Cuantas variaciones numeradas de color y tonalidad hay, como en Snapseed (#425). */
+    const val STYLE_COUNT = 1500
+
+    /**
+     * Siguiente variacion numerada tras un paso de [delta] (+1 o -1), con el 0 como "estilo
+     * con nombre". Desde 0 se entra al modo numerado por el extremo que toque, y despues el
+     * recorrido se envuelve por los extremos, como el carrusel de Snapseed (#425).
+     */
+    fun stepStyleNumber(current: Int, delta: Int): Int {
+        if (current == 0) return if (delta > 0) 1 else STYLE_COUNT
+        val n = current + delta
+        return when {
+            n < 1 -> STYLE_COUNT
+            n > STYLE_COUNT -> 1
+            else -> n
+        }
+    }
+
     /**
      * @param contrast escala del contraste de la receta.
      * @param saturation escala de la saturacion de la receta.
@@ -544,6 +562,70 @@ object GrungeStyle {
             shadows = Cast(), mids = Cast(), highs = Cast(), fade = 0f,
             texture = Textures.Spec(Textures.SCRATCHED, scale = 6f, bias = 0.3f, colour = Cast(r = 0.9f, g = 0.9f, b = 0.9f))
         )
+    }
+
+    /**
+     * Variacion numerada de color y tonalidad, como en Snapseed (#425).
+     *
+     * Snapseed llama "Style" a 1500 variaciones de color y tonalidad que se recorren
+     * deslizando. Aqui cada numero de 1 a 1500 deriva de forma determinista una receta
+     * completa: el numero se mezcla para sacar el tinte (matiz), el contraste, la
+     * saturacion, el grano y el lavado, y la textura sale de un juego fijo de cuatro. La
+     * misma entrada da SIEMPRE la misma salida, que es lo que permite leer el numero y
+     * volver a el.
+     */
+    @Suppress("MagicNumber")
+    fun specFromNumber(number: Int): Spec {
+        val n = number.coerceIn(1, STYLE_COUNT)
+        val h = mix(n)
+        val hue = (h ushr 24) and 0xFF
+        val contrast = 0.5f + ((h ushr 16) and 0xFF) / 255f * 1.5f   // 0.5..2.0
+        val saturation = -0.6f + ((h ushr 8) and 0xFF) / 255f * 1.8f // -0.6..1.2
+        val grain = 0.6f + (h and 0xFF) / 255f * 0.9f                // 0.6..1.5
+        val fade = ((h ushr 6) and 0x3F) / 63f * 0.5f                // 0..0.5
+        val (sr, sg, sb) = hueOffsets(hue / 255f * 360f)
+        val amp = 0.3f
+        val shadows = Cast(r = sr * amp, g = sg * amp, b = sb * amp)
+        val mids = Cast(r = sr * amp * 0.6f, g = sg * amp * 0.6f, b = sb * amp * 0.6f)
+        val highs = Cast(r = sr * amp * 0.35f, g = sg * amp * 0.35f, b = sb * amp * 0.35f)
+        val tex = NUMERIC_TEXTURES[(h ushr 3) and 0x3]
+        return Spec(contrast, saturation, grain, shadows, mids, highs, fade, tex)
+    }
+
+    /** Texturas entre las que reparte las variaciones numeradas. */
+    private val NUMERIC_TEXTURES = listOf(
+        Textures.Spec(Textures.BLOTCHES, scale = 4f, bias = 0.5f, colour = Cast(r = 0.9f, g = 0.9f, b = 0.9f)),
+        Textures.Spec(Textures.SCRATCHED, scale = 6f, bias = 0.3f, colour = Cast(r = 0.9f, g = 0.9f, b = 0.9f)),
+        Textures.Spec(Textures.PAPER, scale = 12f, bias = 0.3f, colour = Cast(r = 0.8f, g = 0.78f, b = 0.72f)),
+        Textures.Spec(Textures.SPOTS, scale = 5f, bias = 0.6f, colour = Cast(r = 0.9f, g = 0.9f, b = 0.9f))
+    )
+
+    /** Mezcla determinista de un entero a otro de 32 bits, estable entre plataformas (#425). */
+    private fun mix(n: Int): Int {
+        var x = n * 0x9E3779B9.toInt()
+        x = x xor (x ushr 16)
+        x *= 0x85EBCA6B.toInt()
+        x = x xor (x ushr 13)
+        return x
+    }
+
+    /**
+     * Desplazamiento de canal (suma cero) para un matiz, de modo que el tinte no suba ni baje
+     * la luminancia de la foto. Devuelve offsets en -0.67..0.67.
+     */
+    private fun hueOffsets(hueDeg: Float): Triple<Float, Float, Float> {
+        val h = hueDeg / 60f
+        val x = 1f - kotlin.math.abs((h % 2f) - 1f)
+        val (r, g, b) = when ((h.toInt() % 6 + 6) % 6) {
+            0 -> Triple(1f, x, 0f)
+            1 -> Triple(x, 1f, 0f)
+            2 -> Triple(0f, 1f, x)
+            3 -> Triple(0f, x, 1f)
+            4 -> Triple(x, 0f, 1f)
+            else -> Triple(1f, 0f, x)
+        }
+        val mid = (r + g + b) / 3f
+        return Triple(r - mid, g - mid, b - mid)
     }
 
     /** Contraste de la receta original a fuerza plena. */
