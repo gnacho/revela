@@ -13,20 +13,33 @@ class ZoomNavigatorTest {
 
     @Test
     fun `sin herramienta se amplia siempre`() {
-        assertTrue(ZoomNavigator.allowsViewportPinch(null))
+        assertTrue(ZoomNavigator.allowsViewportPinch(null, false))
     }
 
     @Test
     fun `las herramientas que ya usan dos dedos conservan su pellizco`() {
-        // Selectivo pellizca el alcance de la marca (#263) y Vineta el tamano del
-        // centro (#303): ceder el gesto al visor pondria dos significados encima.
-        assertFalse(ZoomNavigator.allowsViewportPinch(Tool.SELECTIVE))
-        assertFalse(ZoomNavigator.allowsViewportPinch(Tool.VIGNETTE))
-        // Texto escala y gira el rotulo, Doble exposicion la capa de encima.
-        assertFalse(ZoomNavigator.allowsViewportPinch(Tool.TEXT))
-        assertFalse(ZoomNavigator.allowsViewportPinch(Tool.DOUBLE_EXPO))
-        // Desenfoque de lente pellizca la zona nitida y gira su angulo (#422).
-        assertFalse(ZoomNavigator.allowsViewportPinch(Tool.LENS_BLUR))
+        // Texto escala y gira el rotulo, Doble exposicion la capa de encima: ahi no hay
+        // punto que deseleccionar, asi que el pellizco es siempre suyo.
+        assertFalse(ZoomNavigator.allowsViewportPinch(Tool.TEXT, false))
+        assertFalse(ZoomNavigator.allowsViewportPinch(Tool.DOUBLE_EXPO, false))
+    }
+
+    @Test
+    fun `con el punto seleccionado el pellizco es de la herramienta`() {
+        // Selectivo pellizca el alcance de la marca (#263), Vineta el tamano del
+        // centro (#303) y Desenfoque de lente la zona nitida (#422): ceder el gesto al
+        // visor pondria dos significados encima (#447).
+        assertFalse(ZoomNavigator.allowsViewportPinch(Tool.SELECTIVE, true))
+        assertFalse(ZoomNavigator.allowsViewportPinch(Tool.VIGNETTE, true))
+        assertFalse(ZoomNavigator.allowsViewportPinch(Tool.LENS_BLUR, true))
+    }
+
+    @Test
+    fun `con el punto deseleccionado el pellizco amplia el visor`() {
+        // El punto gris deja libres los dos dedos para mirar de cerca (#447).
+        assertTrue(ZoomNavigator.allowsViewportPinch(Tool.SELECTIVE, false))
+        assertTrue(ZoomNavigator.allowsViewportPinch(Tool.VIGNETTE, false))
+        assertTrue(ZoomNavigator.allowsViewportPinch(Tool.LENS_BLUR, false))
     }
 
     @Test
@@ -34,7 +47,7 @@ class ZoomNavigatorTest {
         // Sus tiradores van pegados al borde del lienzo: ampliar los sacaria de la
         // pantalla, que es el problema que arreglo #294.
         for (t in listOf(Tool.CROP, Tool.PERSPECTIVE, Tool.EXPAND)) {
-            assertFalse(t, ZoomNavigator.allowsViewportPinch(t))
+            assertFalse(t, ZoomNavigator.allowsViewportPinch(t, false))
             assertTrue(t, ViewportMath.showsWholeCanvas(t))
         }
     }
@@ -43,7 +56,7 @@ class ZoomNavigatorTest {
     fun `las que pintan a dedo si se amplian`() {
         // Son el motivo de la issue: el pincel de Sanacion arranca al 5% del encuadre.
         for (t in listOf(Tool.HEAL, Tool.BRUSH, "mask", Tool.HEAD_POSE, Tool.CURVES)) {
-            assertTrue(t, ZoomNavigator.allowsViewportPinch(t))
+            assertTrue(t, ZoomNavigator.allowsViewportPinch(t, false))
         }
     }
 

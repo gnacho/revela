@@ -40,16 +40,15 @@ object ZoomNavigator {
      * Sin herramienta abierta se amplia siempre. Con una abierta, el pellizco solo se cede
      * cuando no significa ya otra cosa:
      *
-     * - Selectivo pellizca el alcance de la marca (#263) y Vineta el tamano del centro
-     *   (#303): ahi los dos dedos ya tienen dueno, y dos significados sobre el mismo gesto
-     *   se pelean.
+     * - Selectivo pellizca el alcance de la marca (#263), Vineta el tamano del centro
+     *   (#303) y Desenfoque de lente la zona nitida y su angulo (#422). Desde #447 el
+     *   punto se puede deseleccionar (se pone gris): con [selected] falso el pellizco
+     *   vuelve al visor, que es la unica forma de mirar de cerca en esas herramientas.
      * - Texto escala y gira el rotulo con su propio `detectTransformGestures`, que consume
      *   el gesto entero.
      * - Doble exposicion escala la capa de encima, que es lo que un pellizco significa en
      *   esa herramienta aunque hoy se haga con el deslizador: cederlo al visor dejaria el
      *   gesto ocupado por lo que no es.
-     * - Desenfoque de lente pellizca el tamano de la zona nitida y gira su angulo con dos
-     *   dedos (#422), igual que Texto y Doble exposicion.
      * - Recortar, Perspectiva y Expandir ensenan el LIENZO entero a proposito (#294) porque
      *   sus tiradores van pegados al borde. Ampliar los sacaria de la pantalla, que es el
      *   problema que #294 arreglo.
@@ -58,10 +57,14 @@ object ZoomNavigator {
      * mascara de capa) son justo donde mirar de cerca hace falta. Medido: el pincel de
      * Sanacion arranca al 5% del encuadre, que a tamano ajustado es menos de lo que tapa
      * un dedo.
+     *
+     * [selected] solo importa para las tres herramientas con punto; para el resto no
+     * cambia nada.
      */
-    fun allowsViewportPinch(toolId: String?): Boolean = when (toolId) {
+    fun allowsViewportPinch(toolId: String?, selected: Boolean): Boolean = when (toolId) {
         null -> true
-        Tool.SELECTIVE, Tool.VIGNETTE, Tool.TEXT, Tool.DOUBLE_EXPO, Tool.LENS_BLUR -> false
+        Tool.SELECTIVE, Tool.VIGNETTE, Tool.LENS_BLUR -> !selected
+        Tool.TEXT, Tool.DOUBLE_EXPO -> false
         else -> !ViewportMath.showsWholeCanvas(toolId)
     }
 

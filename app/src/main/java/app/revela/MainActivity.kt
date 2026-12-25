@@ -744,6 +744,14 @@ fun EditorScreen(
     // brillo interior y centro y los tres se previsualizan juntos.
     var workingVignette by remember { mutableStateOf<Edit.Vignette?>(null) }
 
+    // Si el punto sobre la foto de Vineta y de Desenfoque esta seleccionado (azul) o
+    // deseleccionado (gris) (#447). Con el punto seleccionado el pellizco moldea el
+    // efecto; deseleccionado, amplia el visor. Selectivo usa `activePoint` para lo mismo.
+    // Nacen seleccionados para que el pellizco siga moldeando nada mas abrir la
+    // herramienta, igual que antes del cambio.
+    var vignetteSelected by remember { mutableStateOf(true) }
+    var lensBlurSelected by remember { mutableStateOf(true) }
+
     // Sanar
     var brushSize by remember { mutableFloatStateOf(0.05f) }
     // Radio del trazo pendiente, congelado en su primer punto: el deslizador es el tamano en
@@ -857,8 +865,16 @@ fun EditorScreen(
     // exposicion, y las tres que ensenan el lienzo entero) vuelven a la foto ajustada al
     // abrirse: entrar en ellas con la foto ampliada dejaba al usuario mirando un trozo sin
     // ninguna forma de alejarse, porque el gesto que alejaria significa ahi otra cosa (#307).
+    // Con el punto deseleccionado (#447) Selectivo, Vineta y Desenfoque SI ceden el
+    // pellizco, asi que no se resetean: entrar asi es entrar mirando de cerca a proposito.
     LaunchedEffect(activeTool) {
-        if (!app.revela.core.ZoomNavigator.allowsViewportPinch(activeTool?.id)) {
+        val sel = when (activeTool) {
+            EditorTool.SELECTIVE -> activePoint >= 0
+            EditorTool.VIGNETTE -> vignetteSelected
+            EditorTool.LENS_BLUR -> lensBlurSelected
+            else -> false
+        }
+        if (!app.revela.core.ZoomNavigator.allowsViewportPinch(activeTool?.id, sel)) {
             viewScale = 1f
             viewOffset = Offset.Zero
         }
@@ -1078,6 +1094,8 @@ fun EditorScreen(
         workingGeometry = null
         workingPoint = null
         activePoint = -1
+        vignetteSelected = true
+        lensBlurSelected = true
         dragValue = Float.NaN
         workingVignette = null
         strokeX.clear(); strokeBreaks.clear()
@@ -1102,6 +1120,9 @@ fun EditorScreen(
         toolOpenStack = EditStack(stack.edits, stack.layerMasks, stack.layerIds)
         comparingTool = false
         activeTool = t
+        // Cada visita a Vineta o Desenfoque empieza con el punto seleccionado (#447).
+        vignetteSelected = true
+        lensBlurSelected = true
         bottomTab = BottomTab.NONE
     }
 
@@ -2300,6 +2321,15 @@ fun EditorScreen(
                 val imgHdp = if (oddTurnsImg) frameWdp else frameHdp
 
                 val toolNow = activeTool
+                // Si el punto sobre la foto de la herramienta activa esta seleccionado
+                // (azul) o deseleccionado (gris) (#447). Solo lo usan las tres herramientas
+                // con punto; para el resto no cambia el reparto del pellizco.
+                val dotSelected = when (toolNow) {
+                    EditorTool.SELECTIVE -> activePoint >= 0
+                    EditorTool.VIGNETTE -> vignetteSelected
+                    EditorTool.LENS_BLUR -> lensBlurSelected
+                    else -> false
+                }
                 // Manten pulsado para ver la original (#423): solo en la pantalla
                 // principal, sin herramienta abierta. El detector del visor puede seguir
                 // vivo al abrir una herramienta (sus claves no cambian), asi que la
@@ -2348,7 +2378,7 @@ fun EditorScreen(
                             // Con un solo dedo mira y NO consume, de modo que el gesto de
                             // cada herramienta sigue su camino intacto; en cuanto aparece
                             // el segundo, consume y el trazo a medias se cancela solo.
-                            if (app.revela.core.ZoomNavigator.allowsViewportPinch(toolNow?.id)) {
+                            if (app.revela.core.ZoomNavigator.allowsViewportPinch(toolNow?.id, dotSelected)) {
                                 Modifier.pointerInput(b, g, frameW, frameH, w, h) {
                                     // Hora y sitio del toque anterior, para contar el doble
                                     // toque a mano: `detectTapGestures` se queda el `down`
@@ -2607,13 +2637,30 @@ fun EditorScreen(
                                                 val near = pts.indexOfFirst {
                                                     abs(it.x - fx) < 0.04f && abs(it.y - fy) < 0.06f
                                                 }
-                                                if (near >= 0) {
-                                                    activePoint = near
-                                                } else if (pts.size < app.revela.core.SelectivePointMenu.MAX_POINTS) {
-                                                    stack.applySelectivePoint(ControlPoint(fx, fy))
-                                                    activePoint = stack.selectivePoints().lastIndex
-                                                    stackVersion++
-                                                    persistSession()
+                                                // El toque decide segun la regla de Snapseed
+                                                // (#447): tocar un punto lo selecciona, tocar
+                                                // un hueco con uno seleccionado lo deselecciona
+                                                // y tocar un hueco sin nada seleccionado anade.
+                                                val r = app.revela.core.DotSelection.selective(
+                                                    selected = activePointRef.value >= 0,
+                                                    hit = near >= 0,
+                                                    canAdd = pts.size < app.revela.core.SelectivePointMenu.MAX_POINTS
+                                                )
+                                                when (r.action) {
+                                                    app.revela.core.DotSelection.Action.Select ->
+                                                        activePoint = near
+
+                                                    app.revela.core.DotSelection.Action.Deselect ->
+                                                        activePoint = -1
+
+                                                    app.revela.core.DotSelection.Action.Add -> {
+                                                        stack.applySelectivePoint(ControlPoint(fx, fy))
+                                                        activePoint = stack.selectivePoints().lastIndex
+                                                        stackVersion++
+                                                        persistSession()
+                                                    }
+
+                                                    else -> {}
                                                 }
                                             },
                                             onLongPress = { pos ->
@@ -2742,6 +2789,10 @@ fun EditorScreen(
                                                     if (abajo.isEmpty()) break else continue
                                                 }
                                                 if (idx < 0) {
+                                                    // Sin marca seleccionada el pellizco no
+                                                    // redimensiona nada: es del visor, que ya
+                                                    // lo consume en el pase Initial (#447).
+                                                    if (activePointRef.value < 0) break
                                                     val pts = ptsNowRef.value
                                                     val centro = abajo.fold(Offset.Zero) { a, c ->
                                                         a + c.position
@@ -2799,8 +2850,10 @@ fun EditorScreen(
                                     )
                                 }
                                 fun drawPt(cx: Float, cy: Float, active: Boolean) {
+                                    // Azul si esta seleccionada, gris si no (#447), como
+                                    // el punto de Snapseed.
                                     drawCircle(
-                                        if (active) Color(0xFF7AA2FF) else Color.White,
+                                        if (active) Color(0xFF7AA2FF) else Color.Gray,
                                         radius = if (active) 16f else 10f,
                                         center = Offset(cx, cy)
                                     )
@@ -3547,6 +3600,11 @@ fun EditorScreen(
                             val curV = workingVignette
                                 ?: stack.stepLayers().filterIsInstance<Edit.Vignette>().firstOrNull()
                                 ?: app.revela.core.OpeningLook.vignette()
+                            // Radio del tirador: lo bastante ancho para el dedo, sin llegar
+                            // a robar el deslizamiento de parametros de media pantalla.
+                            val agarrePx = with(density) { 40.dp.toPx() }
+                            // Azul si el punto esta seleccionado, gris si no (#447).
+                            val dotColor = if (vignetteSelected) Color(0xFF7AA2FF) else Color.Gray
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val cx = ((curV.centerX - g.cropLeft) / g.cropWidthNorm) * size.width
                                 val cy = ((curV.centerY - g.cropTop) / g.cropHeightNorm) * size.height
@@ -3558,14 +3616,14 @@ fun EditorScreen(
                                 )
                                 if (anillo > 0f) {
                                     drawCircle(
-                                        Color.White.copy(alpha = 0.65f),
+                                        dotColor.copy(alpha = 0.65f),
                                         radius = anillo,
                                         center = Offset(cx, cy),
                                         style = Stroke(2f)
                                     )
                                 }
-                                drawCircle(Color.White, radius = 22f, center = Offset(cx, cy), style = Stroke(3f))
-                                drawCircle(Color.White, radius = 5f, center = Offset(cx, cy))
+                                drawCircle(dotColor, radius = 22f, center = Offset(cx, cy), style = Stroke(3f))
+                                drawCircle(dotColor, radius = 5f, center = Offset(cx, cy))
                             }
                             // El tamano de la vineta sigue siendo del pellizco y el centro del
                             // toque; lo que el gesto anade es el brillo de fuera y el de
@@ -3581,21 +3639,61 @@ fun EditorScreen(
                                 viewportWpx = viewportWpx,
                                 onParam = { workingVignette = it },
                                 // Pellizco para el tamano del centro (#303), ahora dentro del
-                                // mismo detector que el resto del dedo (#318).
-                                pinch = ParamPinch(
-                                    start = { curV.size },
-                                    scale = { t, z -> app.revela.core.VignetteSize.scaled(t, z) },
-                                    write = { workingVignette = curV.copy(size = it) }
+                                // mismo detector que el resto del dedo (#318). Solo con el
+                                // punto seleccionado; deseleccionado, el pellizco es del visor
+                                // (#447).
+                                pinch = if (vignetteSelected) {
+                                    ParamPinch(
+                                        start = { curV.size },
+                                        scale = { t, z -> app.revela.core.VignetteSize.scaled(t, z) },
+                                        write = { workingVignette = curV.copy(size = it) }
+                                    )
+                                } else {
+                                    null
+                                },
+                                // Un dedo que empieza sobre el centro lo arrastra, como en
+                                // Snapseed (#447); antes el centro solo se movia con un toque.
+                                handle = ParamHandle(
+                                    grab = { pos ->
+                                        val hit = app.revela.core.LensBlurGesture.grabsCenter(
+                                            pos.x, pos.y,
+                                            curV.centerX, curV.centerY,
+                                            photoBoxW, photoBoxH,
+                                            g.cropLeft, g.cropTop,
+                                            g.cropWidthNorm, g.cropHeightNorm,
+                                            agarrePx
+                                        )
+                                        if (hit) vignetteSelected = true
+                                        hit
+                                    },
+                                    drag = { amount ->
+                                        val cur = workingVignette
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Vignette>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.vignette()
+                                        workingVignette = cur.copy(
+                                            centerX = app.revela.core.LensBlurGesture.movedCenter(
+                                                cur.centerX, amount.x, photoBoxW, g.cropWidthNorm
+                                            ),
+                                            centerY = app.revela.core.LensBlurGesture.movedCenter(
+                                                cur.centerY, amount.y, photoBoxH, g.cropHeightNorm
+                                            )
+                                        )
+                                    }
                                 ),
                                 onTap = { pos ->
-                                    val (fx, fy) = app.revela.core.ViewportMath.normalized(
-                                        pos.x, pos.y, photoBoxW, photoBoxH,
-                                        g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
+                                    // Tocar el centro selecciona, tocar fuera deselecciona o
+                                    // mueve el centro y selecciona, segun la regla de Snapseed
+                                    // (#447).
+                                    val hit = app.revela.core.LensBlurGesture.grabsCenter(
+                                        pos.x, pos.y,
+                                        curV.centerX, curV.centerY,
+                                        photoBoxW, photoBoxH,
+                                        g.cropLeft, g.cropTop,
+                                        g.cropWidthNorm, g.cropHeightNorm,
+                                        agarrePx
                                     )
-                                    workingVignette = curV.copy(
-                                        centerX = fx.coerceIn(0f, 1f),
-                                        centerY = fy.coerceIn(0f, 1f)
-                                    )
+                                    val r = app.revela.core.DotSelection.center(vignetteSelected, hit)
+                                    vignetteSelected = r.selected
                                 },
                                 onReadout = { swipeReadout = it }
                             )
@@ -3609,14 +3707,16 @@ fun EditorScreen(
                             val curL = (workingEdit as? Edit.LensBlur)
                                 ?: stack.stepLayers().filterIsInstance<Edit.LensBlur>().firstOrNull()
                                 ?: app.revela.core.OpeningLook.lensBlur()
-                            // Blanco del tirador: lo bastante ancho para el dedo, sin llegar
+                            // Radio del tirador: lo bastante ancho para el dedo, sin llegar
                             // a robar el deslizamiento de parametros de media pantalla.
                             val agarrePx = with(density) { 40.dp.toPx() }
+                            // Azul si el punto esta seleccionado, gris si no (#447).
+                            val dotColor = if (lensBlurSelected) Color(0xFF7AA2FF) else Color.Gray
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val cx = ((curL.centerX - g.cropLeft) / g.cropWidthNorm) * size.width
                                 val cy = ((curL.centerY - g.cropTop) / g.cropHeightNorm) * size.height
-                                drawCircle(Color.White, radius = 22f, center = Offset(cx, cy), style = Stroke(3f))
-                                drawCircle(Color.White, radius = 5f, center = Offset(cx, cy))
+                                drawCircle(dotColor, radius = 22f, center = Offset(cx, cy), style = Stroke(3f))
+                                drawCircle(dotColor, radius = 5f, center = Offset(cx, cy))
                             }
                             ParamSwipeOverlay(
                                 toolId = Tool.LENS_BLUR,
@@ -3624,20 +3724,25 @@ fun EditorScreen(
                                 viewportWpx = viewportWpx,
                                 onParam = { workingEdit = it },
                                 onTap = { pos ->
-                                    val (fx, fy) = app.revela.core.ViewportMath.normalized(
-                                        pos.x, pos.y, photoBoxW, photoBoxH,
-                                        g.cropLeft, g.cropTop, g.cropWidthNorm, g.cropHeightNorm
+                                    // Tocar el centro selecciona, tocar fuera deselecciona o
+                                    // mueve el centro y selecciona, segun la regla de Snapseed
+                                    // (#447).
+                                    val hit = app.revela.core.LensBlurGesture.grabsCenter(
+                                        pos.x, pos.y,
+                                        curL.centerX, curL.centerY,
+                                        photoBoxW, photoBoxH,
+                                        g.cropLeft, g.cropTop,
+                                        g.cropWidthNorm, g.cropHeightNorm,
+                                        agarrePx
                                     )
-                                    workingEdit = curL.copy(
-                                        centerX = fx.coerceIn(0f, 1f),
-                                        centerY = fy.coerceIn(0f, 1f)
-                                    )
+                                    val r = app.revela.core.DotSelection.center(lensBlurSelected, hit)
+                                    lensBlurSelected = r.selected
                                 },
                                 // Un dedo que empieza sobre el centro lo arrastra; fuera de
                                 // ahi, el deslizamiento de parametros de siempre.
                                 handle = ParamHandle(
                                     grab = { pos ->
-                                        app.revela.core.LensBlurGesture.grabsCenter(
+                                        val hit = app.revela.core.LensBlurGesture.grabsCenter(
                                             pos.x, pos.y,
                                             curL.centerX, curL.centerY,
                                             photoBoxW, photoBoxH,
@@ -3645,6 +3750,8 @@ fun EditorScreen(
                                             g.cropWidthNorm, g.cropHeightNorm,
                                             agarrePx
                                         )
+                                        if (hit) lensBlurSelected = true
+                                        hit
                                     },
                                     drag = { amount ->
                                         val cur = (workingEdit as? Edit.LensBlur)
@@ -3658,16 +3765,21 @@ fun EditorScreen(
                                     }
                                 ),
                                 // Dos dedos: pellizco agranda la zona nitida y el giro la
-                                // inclina (solo en la forma con orientacion).
-                                transform = ParamTransform { pan, zoom, rotation ->
-                                    val cur = (workingEdit as? Edit.LensBlur)
-                                        ?: stack.stepLayers().filterIsInstance<Edit.LensBlur>().firstOrNull()
-                                        ?: app.revela.core.OpeningLook.lensBlur()
-                                    workingEdit = app.revela.core.LensBlurGesture.apply(
-                                        cur, pan.x, pan.y, zoom, rotation,
-                                        photoBoxW, photoBoxH,
-                                        g.cropWidthNorm, g.cropHeightNorm
-                                    )
+                                // inclina (solo en la forma con orientacion). Solo con el punto
+                                // seleccionado; deseleccionado, el pellizco es del visor (#447).
+                                transform = if (lensBlurSelected) {
+                                    ParamTransform { pan, zoom, rotation ->
+                                        val cur = (workingEdit as? Edit.LensBlur)
+                                            ?: stack.stepLayers().filterIsInstance<Edit.LensBlur>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.lensBlur()
+                                        workingEdit = app.revela.core.LensBlurGesture.apply(
+                                            cur, pan.x, pan.y, zoom, rotation,
+                                            photoBoxW, photoBoxH,
+                                            g.cropWidthNorm, g.cropHeightNorm
+                                        )
+                                    }
+                                } else {
+                                    null
                                 },
                                 onReadout = { swipeReadout = it }
                             )
