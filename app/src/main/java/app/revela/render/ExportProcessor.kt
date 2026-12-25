@@ -57,12 +57,16 @@ object ExportProcessor {
         // La MISMA cara que uso la previa, no una que se busque aqui: buscarla otra vez
         // sobre el fichero a tamano completo da un radio un 3% distinto, y el editor y el
         // fichero tienen que contar lo mismo (#172).
-        face: app.revela.core.PortraitMath.Face? = null
+        face: app.revela.core.PortraitMath.Face? = null,
+        // El fichero no tiene previa usable y se abrio por el revelado: exportar sin capa
+        // Develop usa el revelado neutro, como la pantalla (#429).
+        previewlessRaw: Boolean = false
     ): Result<Uri> {
         var ultimo: Throwable? = null
         repeat(MAX_RENDER_ATTEMPTS) { intento ->
             val r = exportOnce(
-                context, sourceUri, fullStack, geometry, options, hidden, overlay, intento, face
+                context, sourceUri, fullStack, geometry, options, hidden, overlay, intento, face,
+                previewlessRaw
             )
             val fallo = r.exceptionOrNull()
             if (fallo is OutOfMemoryError) {
@@ -89,7 +93,8 @@ object ExportProcessor {
         overlay: BaseImage?,
         /** 0 es el tamano pedido; cada incremento parte el lado por dos. */
         intento: Int,
-        face: app.revela.core.PortraitMath.Face?
+        face: app.revela.core.PortraitMath.Face?,
+        previewlessRaw: Boolean
     ): Result<Uri> = withContext(Dispatchers.IO) {
         runCatching {
             val stack = app.revela.core.LayerList.visibleStack(fullStack, hidden)
@@ -99,73 +104,109 @@ object ExportProcessor {
 
             // 1. Decodificar fuente acotada
             android.util.Log.i("revela", "export: uri=$sourceUri")
-            // Un DNG se abre por su previa incrustada (#67), que es lo unico del fichero
-            // que `BitmapFactory` sabe decodificar. Se mira ANTES de traerse el fichero a
-            // memoria: un DNG pasa de 50 MB y la previa es una fraccion de eso.
-            var rawOrientation = 0
-            var bytes = RawPreview.open(resolver, sourceUri)?.let {
-                rawOrientation = it.orientation
-                android.util.Log.i("revela", "export: previa de raw ${it.jpeg.size} bytes")
-                it.jpeg
-            } ?: resolver.openInputStream(sourceUri)?.use { it.readBytes() }
-                ?: error("no se pudo abrir la imagen de origen")
-            android.util.Log.i("revela", "export: bytes leidos=${bytes.size}")
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                error("no se pudieron leer las dimensiones de la imagen de origen")
-            }
-            android.util.Log.i("revela", "export: fuente ${bounds.outWidth}x${bounds.outHeight}")
-            val srcMax = maxOf(bounds.outWidth, bounds.outHeight)
-            // Por ENCIMA del techo, no por debajo: `inSampleSize` solo da potencias de dos
-            // y redondear a la de abajo era lo que tiraba los pixeles (#160). Lo que sobre
-            // se quita escalando, justo despues de decodificar.
-            // "Original" es un techo tambien: el de la propia foto. Asi el reintento por
-            // memoria tiene algo que partir por dos.
-            val pedido = if (options.maxSide > 0) options.maxSide else srcMax
-            val techo = maxOf(1, pedido shr intento)
-            val sample = app.revela.core.SampleSize.forAtLeast(srcMax, techo)
+            // Con una capa Develop (o un raw sin previa) la base es el raw revelado, y sin
+            // ello, la de siempre, que no cambia (#429).
+            val developLayer = stack.edits.firstOrNull { it is Edit.Develop } as? Edit.Develop
+            val useDevelop = app.revela.core.DevelopBaseSelector.choose(
+                developLayer != null, previewlessRaw
+            ) != app.revela.core.DevelopBaseChoice.TODAY
 
-            // El EXIF se lee antes de decodificar para poder soltar los bytes del origen
-            // en cuanto exista el bitmap.
-            // En un raw manda la orientacion del TIFF: la previa extraida a pelo puede no
-            // llevar EXIF propio, y entonces saldria tumbada.
-            val exif = if (rawOrientation > 0) {
-                rawOrientation
+            var exifTransform = app.revela.core.ExifOrientation.transformOf(
+                app.revela.core.ExifOrientation.NORMAL
+            )
+            val src: Bitmap
+            if (useDevelop) {
+                val info = app.revela.core.DngRaw.inspect(
+                    RawPreview.source(resolver, sourceUri) ?: error("no se pudo abrir el raw")
+                ) ?: error("no se pudo revelar el raw")
+                val devBase = DevelopBase(info) { RawPreview.source(resolver, sourceUri) }
+                val desarrollada = devBase.exportBase(
+                    developLayer ?: Edit.Develop(), halfRetry = intento > 0
+                ) ?: error("no se pudo revelar el raw")
+                val srcMax = maxOf(desarrollada.width, desarrollada.height)
+                val pedido = if (options.maxSide > 0) options.maxSide else srcMax
+                val techo = maxOf(1, pedido shr intento)
+                val (destinoW, destinoH) = app.revela.core.ExportSize.fit(
+                    desarrollada.width, desarrollada.height, techo
+                )
+                val bmp = desarrollada.toBitmap()
+                src = if (destinoW != desarrollada.width || destinoH != desarrollada.height) {
+                    bmp.scale(destinoW, destinoH).also { if (it != bmp) bmp.recycle() }
+                } else bmp
+                android.util.Log.i(
+                    "revela",
+                    "export: revelado ${desarrollada.width}x${desarrollada.height} -> ${src.width}x${src.height}"
+                )
+                // La orientacion del TIFF ya viene horneada en el revelado.
             } else {
-                runCatching {
-                    ExifInterface(java.io.ByteArrayInputStream(bytes)).getAttributeInt(
-                        ExifInterface.TAG_ORIENTATION, app.revela.core.ExifOrientation.NORMAL
-                    )
-                }.getOrDefault(app.revela.core.ExifOrientation.NORMAL)
-            }
-            val exifTransform = app.revela.core.ExifOrientation.transformOf(exif)
-            android.util.Log.i(
-                "revela",
-                "export: exif tag=$exif turns=${exifTransform.quarterTurns} mirror=${exifTransform.mirrorX}"
-            )
-
-            // Si la memoria no da, se reintenta con la mitad de lado antes de rendirse.
-            val decodificada = decodeWithFallback(bytes, sample)
-                ?: error("no se pudo decodificar la imagen de origen")
-            android.util.Log.i(
-                "revela",
-                "export: decodificada ${decodificada.width}x${decodificada.height} sample=$sample"
-            )
-            // Ajuste al techo EXACTO (#160). Si el reintento por memoria ya dejo el bitmap
-            // por debajo, aqui no se toca nada: encoger mas seria volver al problema.
-            val (destinoW, destinoH) = app.revela.core.ExportSize.fit(
-                decodificada.width, decodificada.height, techo
-            )
-            val src = if (destinoW != decodificada.width || destinoH != decodificada.height) {
-                decodificada.scale(destinoW, destinoH).also {
-                    if (it != decodificada) decodificada.recycle()
-                    android.util.Log.i("revela", "export: escalada al tope ${destinoW}x$destinoH")
+                // Un DNG se abre por su previa incrustada (#67), que es lo unico del fichero
+                // que `BitmapFactory` sabe decodificar. Se mira ANTES de traerse el fichero a
+                // memoria: un DNG pasa de 50 MB y la previa es una fraccion de eso.
+                var rawOrientation = 0
+                var bytes = RawPreview.open(resolver, sourceUri)?.let {
+                    rawOrientation = it.orientation
+                    android.util.Log.i("revela", "export: previa de raw ${it.jpeg.size} bytes")
+                    it.jpeg
+                } ?: resolver.openInputStream(sourceUri)?.use { it.readBytes() }
+                    ?: error("no se pudo abrir la imagen de origen")
+                android.util.Log.i("revela", "export: bytes leidos=${bytes.size}")
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                    error("no se pudieron leer las dimensiones de la imagen de origen")
                 }
-            } else {
-                decodificada
+                android.util.Log.i("revela", "export: fuente ${bounds.outWidth}x${bounds.outHeight}")
+                val srcMax = maxOf(bounds.outWidth, bounds.outHeight)
+                // Por ENCIMA del techo, no por debajo: `inSampleSize` solo da potencias de dos
+                // y redondear a la de abajo era lo que tiraba los pixeles (#160). Lo que sobre
+                // se quita escalando, justo despues de decodificar.
+                // "Original" es un techo tambien: el de la propia foto. Asi el reintento por
+                // memoria tiene algo que partir por dos.
+                val pedido = if (options.maxSide > 0) options.maxSide else srcMax
+                val techo = maxOf(1, pedido shr intento)
+                val sample = app.revela.core.SampleSize.forAtLeast(srcMax, techo)
+
+                // El EXIF se lee antes de decodificar para poder soltar los bytes del origen
+                // en cuanto exista el bitmap.
+                // En un raw manda la orientacion del TIFF: la previa extraida a pelo puede no
+                // llevar EXIF propio, y entonces saldria tumbada.
+                val exif = if (rawOrientation > 0) {
+                    rawOrientation
+                } else {
+                    runCatching {
+                        ExifInterface(java.io.ByteArrayInputStream(bytes)).getAttributeInt(
+                            ExifInterface.TAG_ORIENTATION, app.revela.core.ExifOrientation.NORMAL
+                        )
+                    }.getOrDefault(app.revela.core.ExifOrientation.NORMAL)
+                }
+                exifTransform = app.revela.core.ExifOrientation.transformOf(exif)
+                android.util.Log.i(
+                    "revela",
+                    "export: exif tag=$exif turns=${exifTransform.quarterTurns} mirror=${exifTransform.mirrorX}"
+                )
+
+                // Si la memoria no da, se reintenta con la mitad de lado antes de rendirse.
+                val decodificada = decodeWithFallback(bytes, sample)
+                    ?: error("no se pudo decodificar la imagen de origen")
+                android.util.Log.i(
+                    "revela",
+                    "export: decodificada ${decodificada.width}x${decodificada.height} sample=$sample"
+                )
+                // Ajuste al techo EXACTO (#160). Si el reintento por memoria ya dejo el bitmap
+                // por debajo, aqui no se toca nada: encoger mas seria volver al problema.
+                val (destinoW, destinoH) = app.revela.core.ExportSize.fit(
+                    decodificada.width, decodificada.height, techo
+                )
+                src = if (destinoW != decodificada.width || destinoH != decodificada.height) {
+                    decodificada.scale(destinoW, destinoH).also {
+                        if (it != decodificada) decodificada.recycle()
+                        android.util.Log.i("revela", "export: escalada al tope ${destinoW}x$destinoH")
+                    }
+                } else {
+                    decodificada
+                }
+                bytes = ByteArray(0)   // el origen ya no hace falta: fuera de la cuenta de memoria
             }
-            bytes = ByteArray(0)   // el origen ya no hace falta: fuera de la cuenta de memoria
 
             // 2. Geometria: orientacion EXIF + rotacion total + enderezado + recorte.
             //    El EXIF va PRIMERO para que el lienzo coincida con el de la preview.

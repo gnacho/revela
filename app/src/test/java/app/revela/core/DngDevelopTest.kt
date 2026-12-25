@@ -158,6 +158,19 @@ class DngDevelopTest {
     }
 
     @Test
+    fun `modo referencia sin curva de tono y modo normal con ella`() {
+        val width = 4
+        val height = 4
+        val flat = IntArray(width * height) { 46 }
+        val dng = developDng(width, height, 8, flat, whiteLevel = 255, useForwardMatrix = true)
+        val lin = 46.0 / 255.0
+        val ref = developToArgb(dng, half = true, reference = true)[0][0]
+        val normal = developToArgb(dng, half = true, reference = false)[0][0]
+        assertEquals(DngDevelop.srgb(lin) * 255.0, ((ref shr 8) and 0xFF).toDouble(), 1.0)
+        assertEquals(DngDevelop.srgb(ToneCurve.apply(lin)) * 255.0, ((normal shr 8) and 0xFF).toDouble(), 1.0)
+    }
+
+    @Test
     fun `MHC reproduce campo plano y rampa`() {
         val width = 16
         val height = 16

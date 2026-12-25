@@ -8,6 +8,8 @@ package app.revela
 object Tutorials {
 
     private val tips: Map<String, Pair<String, String>> = mapOf(
+        "develop" to ("Revela el sensor del raw: exposición, sombras, luces, contraste, estructura y color." to
+            "Develop the raw sensor: exposure, shadows, highlights, contrast, structure and colour."),
         "tune" to ("Arrastra en vertical para elegir el ajuste y en horizontal para cambiar el valor." to
             "Drag vertically to pick an adjustment, horizontally to change its value."),
         "curves" to ("Cada punto de la curva se arrastra. Dobla la línea para recuperar sombras o luces." to

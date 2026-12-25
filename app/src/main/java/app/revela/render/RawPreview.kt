@@ -62,7 +62,7 @@ object RawPreview {
         return false
     }
 
-    private fun source(resolver: ContentResolver, uri: Uri): Source? = try {
+    internal fun source(resolver: ContentResolver, uri: Uri): Source? = try {
         resolver.openFileDescriptor(uri, "r")?.let { Source(it) }
     } catch (e: Exception) {
         android.util.Log.w("revela", "raw: no se pudo abrir ${e.javaClass.simpleName}")
@@ -76,7 +76,7 @@ object RawPreview {
      * fichero, y un DNG pasa facilmente de 50 MB. Leerlo entero para mirar una cabecera
      * de unos pocos kilobytes es justo lo que no se puede hacer en un movil.
      */
-    private class Source(
+    internal class Source(
         private val pfd: android.os.ParcelFileDescriptor
     ) : Tiff.ByteSource, Closeable {
         private val stream = FileInputStream(pfd.fileDescriptor)

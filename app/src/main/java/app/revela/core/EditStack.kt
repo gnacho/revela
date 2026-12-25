@@ -22,6 +22,7 @@ object Tool {
     const val BNW = "bnw"
     const val TONAL = "tonalContrast"
     const val DETAILS = "details"
+    const val DEVELOP = "develop"
     const val HDR = "hdr"
     const val GRAIN = "grain"
     const val GLOW = "glow"
@@ -190,6 +191,27 @@ sealed interface Edit {
     @SerialName("details")
     data class Details(val structure: Float = 0f, val sharpening: Float = 0f) : Edit {
         override val toolId: String get() = Tool.DETAILS
+    }
+
+    /**
+     * Revelar (#429): el revelado del raw con los siete controles de Snapseed.
+     *
+     * Es una capa real: aunque todos sus campos esten a cero cambia la base de la foto de la
+     * previa incrustada al raw revelado. Vive SIEMPRE al principio de la pila, como la base
+     * sobre la que se pinta todo lo demas, y es una por foto.
+     */
+    @Serializable
+    @SerialName("develop")
+    data class Develop(
+        val exposure: Float = 0f,    // -2..2 EV
+        val shadows: Float = 0f,     // -1..1
+        val highlights: Float = 0f,  // -1..1
+        val contrast: Float = 0f,    // -1..1
+        val structure: Float = 0f,   // -1..1
+        val temperature: Float = 0f, // -1..1
+        val tint: Float = 0f         // -1..1
+    ) : Edit {
+        override val toolId: String get() = Tool.DEVELOP
     }
 
     /**
@@ -767,6 +789,21 @@ class EditStack(
      * fase 1, sustituir la capa de la herramienta y mandarla al final conservando su id.
      */
     private fun place(edits: MutableList<Edit>, ids: MutableList<String>, edit: Edit): String {
+        // Revelar no se inserta detras de nadie: es la base de la foto y vive en el indice 0.
+        // Sustituye a la que ya hubiera en su sitio conservando su id.
+        if (edit is Edit.Develop) {
+            val i = edits.indexOfFirst { it is Edit.Develop }
+            val id = if (i >= 0) ids[i] else newId()
+            if (i >= 0) {
+                edits[i] = edit
+                ids[i] = id
+            } else {
+                edits.add(0, edit)
+                ids.add(0, id)
+            }
+            stepAnchors = stepAnchors + id
+            return id
+        }
         if (!stepOpen) {
             val i = edits.indexOfFirst { it.toolId == edit.toolId }
             val id = if (i >= 0) ids.removeAt(i).also { edits.removeAt(i) } else newId()
@@ -863,9 +900,15 @@ class EditStack(
      * viajan con su capa, re-claveadas al id nuevo, y las que no casan con una capa pegada se
      * descartan.
      *
-     * Replace deja exactamente las capas y mascaras de [source]. El encuadre no se toca, que
-     * es lo que "la geometria no se copia" quiere decir aqui. Insert mete el bloque entero
-     * justo detras del slot [insertAfter], o encima si no hay, sin tocar lo que ya habia.
+     * El Revelar viaja entre RAWs (decision del 25-Dic-2026): sobre un RAW el del origen, si
+     * lo trae, sustituye al del destino en el indice 0 con id nuevo. Si el origen no trae
+     * ninguno, el del destino se queda (es parte de su base, como el encuadre). Sobre un
+     * no-RAW se descarta en ambos modos. Los estilos siguen sin llevarlo (ver [StyleLayers]).
+     *
+     * Replace deja exactamente las capas y mascaras de [source] (mas el Revelar segun la regla
+     * de arriba). El encuadre no se toca, que es lo que "la geometria no se copia" quiere
+     * decir aqui. Insert mete el bloque entero justo detras del slot [insertAfter], o encima
+     * si no hay, sin tocar lo que ya habia.
      *
      * En Insert, si esta pila ya lleva una doble exposicion, la del origen se salta con su
      * mascara e id oculto: solo puede haber una (#416, decision del 24-Dic-2026). Replace no
@@ -876,12 +919,20 @@ class EditStack(
      * Devuelve el mapa id-origen -> id-nuevo de las capas pegadas (vacio si no se pego nada),
      * que es lo que el que llama necesita para trasladar las ocultaciones.
      */
-    fun paste(source: EditStack, replace: Boolean): Map<String, String> {
+    fun paste(source: EditStack, replace: Boolean, targetIsRaw: Boolean): Map<String, String> {
         if (source.edits.isEmpty()) return emptyMap()
         // En Insert, si ya hay una doble exposicion, la del origen se salta (con su mascara
         // e id oculto): solo puede haber una (#416). Replace no salta nada.
         val skipDouble = !replace && current.any { it is Edit.DoubleExpo }
-        val keep = source.edits.indices.filter { i -> !(skipDouble && source.edits[i] is Edit.DoubleExpo) }
+        val srcDevelop = source.edits.firstOrNull { it is Edit.Develop } as? Edit.Develop
+        val targetDevelop = current.firstOrNull { it is Edit.Develop } as? Edit.Develop
+        val targetDevelopId = if (targetDevelop != null) {
+            currentIds[current.indexOfFirst { it is Edit.Develop }]
+        } else null
+        // El Revelar no entra en el bloque de capas pegadas: se coloca aparte, al final.
+        val keep = source.edits.indices.filter { i ->
+            !(skipDouble && source.edits[i] is Edit.DoubleExpo) && source.edits[i] !is Edit.Develop
+        }
         val idMap = HashMap<String, String>(keep.size)
         for (i in keep) idMap[source.layerIds[i]] = newId()
         val newEdits = keep.map { source.edits[it] }
@@ -899,6 +950,22 @@ class EditStack(
             currentIds = currentIds.toMutableList().apply { addAll(at, newIds) }
             currentMasks = currentMasks + newMasks
             if (slotIndex >= 0) insertAfter = null
+        }
+        if (targetIsRaw) {
+            val dev = srcDevelop ?: targetDevelop
+            if (dev != null) {
+                val devId = if (srcDevelop != null) {
+                    val id = newId()
+                    idMap[source.layerIds[source.edits.indexOf(srcDevelop)]] = id
+                    id
+                } else {
+                    targetDevelopId!!
+                }
+                val sinDev = current.filterNot { it is Edit.Develop }
+                val sinDevIds = currentIds.filterIndexed { i, _ -> current[i] !is Edit.Develop }
+                current = listOf(dev) + sinDev
+                currentIds = listOf(devId) + sinDevIds
+            }
         }
         return idMap
     }
@@ -1036,19 +1103,20 @@ class EditStack(
      * Cada edit reutiliza el id de la capa de su herramienta, si la hay, y con el su mascara.
      */
     fun reset(edits: List<Edit>, geometry: GeometryModel = this.geometry, ids: List<String>? = null) {
+        val (normEdits, normIds) = normalizeDevelop(edits, ids)
         pushUndo()
         val finalIds: List<String>
-        if (ids != null && ids.size == edits.size && ids.toSet().size == ids.size) {
-            finalIds = ids
+        if (normIds != null && normIds.size == normEdits.size && normIds.toSet().size == normIds.size) {
+            finalIds = normIds
         } else {
             val usados = HashSet<String>()
-            finalIds = edits.map { e ->
+            finalIds = normEdits.map { e ->
                 val i = current.indexOfFirst { it.toolId == e.toolId }
                 val id = if (i >= 0) currentIds[i] else newId()
                 if (usados.add(id)) id else newId().also { usados.add(it) }
             }
         }
-        current = edits.toList()
+        current = normEdits.toList()
         currentIds = finalIds
         currentMasks = currentMasks.filterKeys { it in finalIds.toHashSet() }
         this.geometry = geometry
@@ -1173,7 +1241,32 @@ class EditStack(
             // La capa descartada se lleva su id: si no, los ids se desalinean y se ignoran.
             val vale = state.edits.map { !(it is Edit.DoubleExpo && it.uri == null) }
             val ids = state.ids.takeIf { it.size == state.edits.size }?.filterIndexed { i, _ -> vale[i] }
-            return EditStack(state.edits.filterIndexed { i, _ -> vale[i] }, state.masks, ids)
+            val edits = state.edits.filterIndexed { i, _ -> vale[i] }
+            val (normEdits, normIds) = normalizeDevelop(edits, ids)
+            return EditStack(normEdits, state.masks, normIds)
+        }
+
+        /**
+         * Un solo Revelar, al principio de la pila con su id.
+         *
+         * Lo que viene de disco (o de un fichero extrano) puede traerlo en otro sitio o
+         * repetido. Aqui se deja canonico para que [place] y [paste] puedan dar por hecho que
+         * el sitio del Revelar es siempre el indice 0 y que no hay dos.
+         */
+        private fun normalizeDevelop(
+            edits: List<Edit>,
+            ids: List<String>?
+        ): Pair<List<Edit>, List<String>?> {
+            val first = edits.indexOfFirst { it is Edit.Develop }
+            val count = edits.count { it is Edit.Develop }
+            if (first < 0 || (first == 0 && count == 1)) return edits to ids
+            val dev = edits[first]
+            val kept = edits.filterNot { it is Edit.Develop }
+            val newEdits = listOf(dev) + kept
+            val newIds = ids?.let { list ->
+                listOf(list[first]) + list.filterIndexed { i, _ -> edits[i] !is Edit.Develop }
+            }
+            return newEdits to newIds
         }
 
         /**

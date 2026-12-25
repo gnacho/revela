@@ -35,6 +35,7 @@
     <string name="ok">OK</string>
 
     <!-- Tool labels (tools grid / favorites bar) -->
+    <string name="tool_develop">Develop</string>
     <string name="tool_tune">Tune image</string>
     <string name="tool_details">Details</string>
     <string name="tool_curves">Curves</string>
@@ -533,6 +534,7 @@
     <string name="face_found">Face found</string>
     <string name="face_not_found">No face found: working from the centre</string>
     <string name="raw_no_preview">This raw file carries no preview that can be opened</string>
+    <string name="develop_failed">The raw could not be developed</string>
     <string name="share">Share</string>
     <string name="share_style">Share look</string>
     <string name="share_style_message">%1$s travels as the code below. Scan it from the other phone, or send the text.</string>

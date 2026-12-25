@@ -46,7 +46,7 @@ class PasteStackTest {
         dst.adoptGeometry(GeometryModel(quarterTurns = 1))
         val bIds = dst.layerIds.toSet()
 
-        val map = dst.paste(src, replace = true)
+        val map = dst.paste(src, replace = true, targetIsRaw = false)
 
         assertEquals(src.edits, dst.edits, "las capas son las de A, en su orden")
         assertEquals(src.layerIds.toSet(), map.keys, "todas las capas de A se pegan")
@@ -63,7 +63,7 @@ class PasteStackTest {
         val bIds = dst.layerIds.toList()
         dst.insertAfter = bIds[0]
 
-        dst.paste(src, replace = false)
+        dst.paste(src, replace = false, targetIsRaw = false)
 
         assertEquals(
             listOf(Tool.GRAIN, Tool.EXPOSURE, Tool.VIGNETTE, Tool.DETAILS, Tool.CONTRAST),
@@ -81,7 +81,7 @@ class PasteStackTest {
     fun `insert sin slot o con slot perdido anade A encima`() {
         val src = a()
         val dst = b()
-        dst.paste(src, replace = false)
+        dst.paste(src, replace = false, targetIsRaw = false)
         assertEquals(
             listOf(Tool.GRAIN, Tool.DETAILS, Tool.CONTRAST, Tool.EXPOSURE, Tool.VIGNETTE),
             dst.edits.map { it.toolId }
@@ -89,7 +89,7 @@ class PasteStackTest {
 
         val dst2 = b()
         dst2.insertAfter = "id-que-ya-no-existe"
-        dst2.paste(src, replace = false)
+        dst2.paste(src, replace = false, targetIsRaw = false)
         assertEquals(
             listOf(Tool.GRAIN, Tool.DETAILS, Tool.CONTRAST, Tool.EXPOSURE, Tool.VIGNETTE),
             dst2.edits.map { it.toolId },
@@ -102,9 +102,9 @@ class PasteStackTest {
         val src = a()
         val dst = b()
         dst.insertAfter = dst.layerIds[0]
-        val map1 = dst.paste(src, replace = false)
+        val map1 = dst.paste(src, replace = false, targetIsRaw = false)
         dst.insertAfter = dst.layerIds[0]
-        val map2 = dst.paste(src, replace = false)
+        val map2 = dst.paste(src, replace = false, targetIsRaw = false)
 
         val set1 = map1.values.toSet()
         val set2 = map2.values.toSet()
@@ -135,7 +135,7 @@ class PasteStackTest {
         val rIds = replaceDst.layerIds
         val rMasks = replaceDst.layerMasks
         val rDepth = replaceDst.undoDepth
-        replaceDst.paste(src, replace = true)
+        replaceDst.paste(src, replace = true, targetIsRaw = false)
         assertEquals(rDepth + 1, replaceDst.undoDepth, "el pegado gasta un solo paso de deshacer")
         assertTrue(replaceDst.undo())
         assertEquals(rEdits, replaceDst.edits)
@@ -147,7 +147,7 @@ class PasteStackTest {
         val iIds = insertDst.layerIds
         val iMasks = insertDst.layerMasks
         insertDst.insertAfter = iIds[0]
-        insertDst.paste(src, replace = false)
+        insertDst.paste(src, replace = false, targetIsRaw = false)
         assertTrue(insertDst.undo())
         assertEquals(iEdits, insertDst.edits)
         assertEquals(iIds, insertDst.layerIds)
@@ -159,7 +159,7 @@ class PasteStackTest {
         val dst = b()
         val depth = dst.undoDepth
 
-        val map = dst.paste(EditStack(), replace = true)
+        val map = dst.paste(EditStack(), replace = true, targetIsRaw = false)
 
         assertTrue(map.isEmpty())
         assertEquals(depth, dst.undoDepth, "no gasta ningun paso de deshacer")
@@ -237,7 +237,7 @@ class PasteStackTest {
         dst.apply(Edit.DoubleExpo(opacity = 0.8f, uri = "content://b"))
         val bDe = dst.layerIds[1]
 
-        val map = dst.paste(src, replace = false)
+        val map = dst.paste(src, replace = false, targetIsRaw = false)
 
         assertEquals(listOf(Tool.GRAIN, Tool.DOUBLE_EXPO, Tool.EXPOSURE), dst.edits.map { it.toolId })
         assertEquals(1, dst.edits.count { it is Edit.DoubleExpo }, "sigue habiendo una sola doble exposicion")
@@ -254,7 +254,7 @@ class PasteStackTest {
         val dst = EditStack()
         dst.apply(Edit.Grain(0.3f))
 
-        val map = dst.paste(src, replace = false)
+        val map = dst.paste(src, replace = false, targetIsRaw = false)
 
         assertEquals(listOf(Tool.GRAIN, Tool.EXPOSURE, Tool.DOUBLE_EXPO), dst.edits.map { it.toolId })
         assertEquals(1, dst.edits.count { it is Edit.DoubleExpo })
@@ -271,7 +271,7 @@ class PasteStackTest {
         dst.apply(Edit.Grain(0.3f))
         dst.apply(Edit.DoubleExpo(opacity = 0.8f, uri = "content://b"))
 
-        dst.paste(src, replace = true)
+        dst.paste(src, replace = true, targetIsRaw = false)
 
         assertEquals(listOf(Tool.EXPOSURE, Tool.DOUBLE_EXPO), dst.edits.map { it.toolId })
         assertEquals(1, dst.edits.count { it is Edit.DoubleExpo })

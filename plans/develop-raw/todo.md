@@ -23,9 +23,15 @@ updated: "2026-12-25"
 - [x] Phase 1 implementation plan (GainMap in, user decision) <!-- completed: 2026-12-25 -->
 - [x] Phase 1 implemented: decoder + neutral development, MAD vs LibRaw <= 5.22, GainMap corner/centre 1.11, mutation 15/15 <!-- completed: 2026-12-25 -->
 
+### Completed (phase 2)
+
+- [x] Phase 2: Develop tool, base selection, own tone curve fitted to Android's render, compact panel, mutation 16/16, emulator walk-through <!-- completed: 2026-12-25 -->
+
 ### Pending
 
-- [ ] Phase 2 <!-- added: 2026-12-25 -->
+- Leica M 240 saturated blues colour difference, tracked in #431
+
+
 
 ## Changelog
 

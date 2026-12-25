@@ -71,9 +71,9 @@ class TutorialsTest {
 
     @Test
     fun everyTipIsReachable() {
-        // El mapa tiene 31 y el catalogo 29: si alguno deja de resolverse, el test de arriba
+        // El mapa tiene 32 y el catalogo 30: si alguno deja de resolverse, el test de arriba
         // dejaria de mirarlo sin avisar.
-        assertEquals(31, Tutorials.ids.size)
+        assertEquals(32, Tutorials.ids.size)
         assertTrue(Tutorials.ids.all { Tutorials.tipFor(it, "es") != null })
     }
 

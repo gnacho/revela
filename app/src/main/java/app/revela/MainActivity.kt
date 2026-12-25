@@ -157,10 +157,16 @@ import app.revela.core.EffectiveAdjustments
 import app.revela.core.ToolCompare
 import app.revela.core.ParamSwipe
 import app.revela.core.ToolParams
+import app.revela.core.DngRaw
+import app.revela.core.DevelopBaseSelector
+import app.revela.core.SessionAutoDevelop
+import app.revela.core.DevelopBaseChoice
 import app.revela.core.HiddenLayers
 import app.revela.core.LayerList
 import app.revela.core.StackClipboard
 import app.revela.render.ExportProcessor
+import app.revela.render.DevelopBase
+import app.revela.render.RawPreview
 import app.revela.core.withFace
 import app.revela.render.FaceFinder
 import app.revela.render.PreviewRender
@@ -557,6 +563,15 @@ fun EditorScreen(
 
     var sourceUri by remember { mutableStateOf<Uri?>(null) }
     var base by remember { mutableStateOf<BaseImage?>(null) }
+    // Estado del revelado del raw (#429): si el fichero es un DNG revelable, el cache de
+    // media resolucion y si este fichero no tenia previa usable y se abrio por el revelado.
+    var rawInfo by remember { mutableStateOf<DngRaw.Info?>(null) }
+    var developBase by remember { mutableStateOf<DevelopBase?>(null) }
+    // Parametro elegido en Revelar: lo comparten los chips del panel y el gesto (#429).
+    val developParam = remember { mutableIntStateOf(0) }
+    var developReady by remember { mutableStateOf(false) }
+    var developFailed by remember { mutableStateOf(false) }
+    var previewlessRaw by remember { mutableStateOf(false) }
     var originalBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     // Grados que la previa YA lleva horneados (cuartos de vuelta + enderezado). El visor gira
@@ -989,6 +1004,7 @@ fun EditorScreen(
             ?: when (t) {
                 EditorTool.BNW -> Edit.Bnw()
                 EditorTool.DETAILS -> Edit.Details()
+                EditorTool.DEVELOP -> Edit.Develop()
                 else -> null
             }
     }
@@ -1113,10 +1129,33 @@ fun EditorScreen(
         app.revela.core.TopBarScrim.TAIL_DP.dp.toPx()
     }
 
+    /**
+     * La capa Develop que se esta viendo: la del paso en curso si la herramienta esta
+     * abierta, si no la comprometida que no este oculta (#429).
+     */
+    fun developForBase(): Edit.Develop? {
+        (workingEdit as? Edit.Develop)?.let { return it }
+        return stack.edits.indices.firstOrNull { i ->
+            stack.edits[i] is Edit.Develop && stack.layerIds[i] !in hiddenLayers
+        }?.let { stack.edits[it] as Edit.Develop }
+    }
+
+    /**
+     * La base de la foto segun la regla de Revelar: la de siempre, el revelado neutro o el
+     * de la capa Develop. Igual para preview, miniaturas y exportacion (#429).
+     */
+    fun currentBase(): BaseImage? = when (
+        DevelopBaseSelector.choose(developForBase() != null, previewlessRaw)
+    ) {
+        DevelopBaseChoice.TODAY -> base
+        DevelopBaseChoice.NEUTRAL -> developBase?.base(null)
+        DevelopBaseChoice.DEVELOPED -> developBase?.base(developForBase())
+    }
+
     /** Miniatura de la sesion actual para la biblioteca HOME (PNG en filesDir/thumbs). */
     suspend fun flushThumb() {
         val u = sourceUri ?: return
-        val b = base ?: return
+        val b = currentBase() ?: return
         runCatching {
             val bmp = withContext(Dispatchers.Default) {
                 app.revela.render.ThumbRender.forEdits(
@@ -1431,8 +1470,18 @@ fun EditorScreen(
                     "revela",
                     "perf decode=${android.os.SystemClock.elapsedRealtime() - t0}ms ok=${loaded != null} ${loaded?.width}x${loaded?.height}"
                 )
-                // URI no abrible: se conserva el estado actual (sin reset ni crash)
-                if (loaded == null) return@launch
+                val info = withContext(Dispatchers.IO) {
+                    PreviewRender.rawInfo(context.contentResolver, uri)
+                }
+                // Ni imagen abrible ni DNG revelable: se conserva el estado actual.
+                if (loaded == null && info == null) return@launch
+                rawInfo = info
+                previewlessRaw = loaded == null
+                developBase = if (info != null) {
+                    DevelopBase(info) { RawPreview.source(context.contentResolver, uri) }
+                } else null
+                developReady = false
+                developFailed = false
                 base = loaded
                 originalBitmap = loaded?.toBitmap()
                 sourceUri = uri
@@ -1465,6 +1514,10 @@ fun EditorScreen(
                     context.filesDir, SessionIndexStore.idFor(uri.toString())
                 )
                 stackVersion++
+                // Un raw sin sesion, o con una sesion vacia, abre Revelar el solo (#429).
+                if (info != null && SessionAutoDevelop.opens(restored?.first?.edits, restored?.second)) {
+                    openTool(EditorTool.DEVELOP)
+                }
             }
         }
     }
@@ -1539,7 +1592,10 @@ fun EditorScreen(
         initialLoadDone = true
         val target = initialUri ?: return@LaunchedEffect
         val loaded = PreviewRender.decode(context.contentResolver, target)
-        if (loaded == null) {
+        val info = withContext(Dispatchers.IO) {
+            PreviewRender.rawInfo(context.contentResolver, target)
+        }
+        if (loaded == null && info == null) {
             android.util.Log.w("revela", "no se pudo abrir $target")
             // Una sesion guardada cuya foto ya no se alcanza no es un callejon sin salida: las
             // ediciones siguen aqui, solo falta volver a senalar donde esta la foto. Pasa al
@@ -1567,8 +1623,15 @@ fun EditorScreen(
             onHome()
             return@LaunchedEffect
         }
+        rawInfo = info
+        previewlessRaw = loaded == null
+        developBase = if (info != null) {
+            DevelopBase(info) { RawPreview.source(context.contentResolver, target) }
+        } else null
+        developReady = false
+        developFailed = false
         base = loaded
-        originalBitmap = loaded.toBitmap()
+        originalBitmap = loaded?.toBitmap()
         sourceUri = target
         // Puede ser una foto que ya tiene sesion con otra forma de URI: se muda a esta en
         // vez de abrir una segunda (#111). Si viene de la biblioteca su id ya es el de la
@@ -1597,6 +1660,28 @@ fun EditorScreen(
         }
         geometryState.value = restored?.second ?: GeometryModel()
         stackVersion++
+        // Un raw sin sesion, o con una sesion vacia, abre Revelar el solo (#429).
+        if (info != null && SessionAutoDevelop.opens(restored?.first?.edits, restored?.second)) {
+            openTool(EditorTool.DEVELOP)
+        }
+    }
+
+    // Prepara el cache de revelado una vez por foto, cuando hay un DNG revelable. Si el
+    // revelado falla a mitad se sigue con la base de siempre y se avisa (#429).
+    LaunchedEffect(developBase) {
+        val db = developBase ?: return@LaunchedEffect
+        db.prepare()
+        developReady = db.ready
+        if (db.failed) developFailed = true
+    }
+
+    LaunchedEffect(developFailed) {
+        if (developFailed) {
+            Toast.makeText(
+                context, resources.getString(R.string.develop_failed), Toast.LENGTH_LONG
+            ).show()
+            developFailed = false
+        }
     }
 
     // La cara se busca al abrir Retrato o Pose de cabeza, o al aplicar un look que lleve
@@ -1656,8 +1741,8 @@ fun EditorScreen(
     // `detectedFace` esta entre las claves porque la busqueda tarda y termina DESPUES del
     // primer render: sin ella, un look con capa de Retrato se quedaba pintado con el ovalo
     // de apano hasta que el usuario tocase cualquier otra cosa (#172).
-    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImage, maskTarget, maskInverted, maskStrokes, windowKey, detectedFace, comparingTool) {
-        val b = base ?: return@LaunchedEffect
+    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImage, maskTarget, maskInverted, maskStrokes, windowKey, detectedFace, comparingTool, developBase, developReady, previewlessRaw) {
+        val b = currentBase() ?: return@LaunchedEffect
         renderJob?.cancel()
         // Con el ojo de la herramienta pulsado, la pila de antes de abrirla (#370). Exige
         // herramienta abierta: el flag podria quedarse en true si la barra desaparece con
@@ -1680,8 +1765,8 @@ fun EditorScreen(
 
     // Miniaturas del carrusel de estilos (se regeneran al cambiar foto o pila, y tambien al
     // cargarse la 2a foto: hasta entonces la tira estaria pintando otra foto distinta)
-    LaunchedEffect(base, stackVersion, overlayImage, geometry) {
-        val b = base ?: return@LaunchedEffect
+    LaunchedEffect(base, stackVersion, overlayImage, geometry, developBase, developReady, previewlessRaw) {
+        val b = currentBase() ?: return@LaunchedEffect
         val edits = renderStack()
         val g = geometry
         val mezcla = overlayImage
@@ -1778,8 +1863,8 @@ fun EditorScreen(
     }
 
     // Miniaturas de los estilos personalizados
-    LaunchedEffect(base, stackVersion, customStyles, geometry) {
-        val b = base ?: return@LaunchedEffect
+    LaunchedEffect(base, stackVersion, customStyles, geometry, developBase, developReady, previewlessRaw) {
+        val b = currentBase() ?: return@LaunchedEffect
         val g = geometry
         launch(Dispatchers.Default) {
             val map = mutableMapOf<String, ImageBitmap>()
@@ -3597,6 +3682,20 @@ fun EditorScreen(
                             onReadout = { swipeReadout = it }
                         )
 
+                        EditorTool.DEVELOP -> {
+                            val capa = capaEnCurso(toolNow)
+                            if (capa is Edit.Develop) {
+                                ParamSwipeOverlay(
+                                    toolId = Tool.DEVELOP,
+                                    params = ToolParams.of(capa),
+                                    viewportWpx = viewportWpx,
+                                    onParam = { workingEdit = it },
+                                    onReadout = { swipeReadout = it },
+                                    selection = developParam
+                                )
+                            }
+                        }
+
                         else -> {
                             val capa = capaEnCurso(toolNow)
                             if (capa != null) {
@@ -4857,6 +4956,70 @@ fun EditorScreen(
                                         }
                                     }
 
+                                    EditorTool.DEVELOP -> {
+                                        val developLabels = listOf(
+                                            R.string.exposure, R.string.shadows, R.string.highlights,
+                                            R.string.contrast, R.string.structure, R.string.temperature,
+                                            R.string.tint
+                                        )
+                                        val cur = (workingEdit as? Edit.Develop)
+                                            ?: stack.stepLayers().filterIsInstance<Edit.Develop>().firstOrNull()
+                                            ?: Edit.Develop()
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Ui.panel)
+                                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        ) {
+                                            LazyRow(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                items(developLabels.size) { idx ->
+                                                    FilterChip(
+                                                        selected = developParam.intValue == idx,
+                                                        onClick = { developParam.intValue = idx },
+                                                        label = { Text(stringResource(developLabels[idx]), fontSize = 12.sp) }
+                                                    )
+                                                }
+                                            }
+                                            // Un solo deslizador, el del parametro elegido: los siete
+                                            // a la vez tapaban la foto (medido en el emulador).
+                                            val elegido = developParam.intValue.coerceIn(0, developLabels.size - 1)
+                                            val valor = when (elegido) {
+                                                0 -> cur.exposure
+                                                1 -> cur.shadows
+                                                2 -> cur.highlights
+                                                3 -> cur.contrast
+                                                4 -> cur.structure
+                                                5 -> cur.temperature
+                                                else -> cur.tint
+                                            }
+                                            TonalSlider(
+                                                stringResource(developLabels[elegido]),
+                                                valor,
+                                                if (elegido == 0) -2f..2f else -1f..1f
+                                            ) { v ->
+                                                workingEdit = when (elegido) {
+                                                    0 -> cur.copy(exposure = v)
+                                                    1 -> cur.copy(shadows = v)
+                                                    2 -> cur.copy(highlights = v)
+                                                    3 -> cur.copy(contrast = v)
+                                                    4 -> cur.copy(structure = v)
+                                                    5 -> cur.copy(temperature = v)
+                                                    else -> cur.copy(tint = v)
+                                                }
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                OutlinedButton(onClick = { resetTool(Tool.DEVELOP) }) { Text(stringResource(R.string.reset)) }
+                                                Button(onClick = {
+                                                    commitWorkingEdit(workingEdit as? Edit.Develop ?: cur)
+                                                    activeTool = null
+                                                }) { Text(stringResource(R.string.apply)) }
+                                            }
+                                        }
+                                    }
+
                                     EditorTool.DETAILS -> {
                                         val cur = (workingEdit as? Edit.Details)
                                             ?: stack.stepLayers().filterIsInstance<Edit.Details>().firstOrNull()
@@ -5533,7 +5696,8 @@ fun EditorScreen(
                     onToggleFavorite = { toggleFavorite(it) },
                     onSelect = {
                         openTool(it)
-                    }
+                    },
+                    showDevelop = rawInfo != null
                 )
             }
         }
@@ -5623,7 +5787,8 @@ fun EditorScreen(
                     onSelect = {
                         openTool(it)
                     },
-                    onEdit = { showFavEditor = true }
+                    onEdit = { showFavEditor = true },
+                    showDevelop = rawInfo != null
                 )
             }
         }
@@ -6104,7 +6269,8 @@ fun EditorScreen(
         FavoritesEditorDialog(
             favorites = favorites,
             onToggle = { toggleFavorite(it) },
-            onDismiss = { showFavEditor = false }
+            onDismiss = { showFavEditor = false },
+            showDevelop = rawInfo != null
         )
     }
 
@@ -6179,7 +6345,7 @@ fun EditorScreen(
             onPaste = { replace ->
                 val c = copiedStack
                 if (c != null) {
-                    val idMap = stack.paste(StackClipboard.stackOf(c), replace)
+                    val idMap = stack.paste(StackClipboard.stackOf(c), replace, rawInfo != null)
                     if (idMap.isNotEmpty()) {
                         hiddenLayers = StackClipboard.pastedHidden(hiddenLayers, c, idMap, replace)
                         stackVersion++
@@ -6387,7 +6553,7 @@ fun EditorScreen(
                     }
                     val result = ExportProcessor.export(
                         context, sourceUri!!, stack, geometry, options, hiddenLayers,
-                        overlayImage, caraExport
+                        overlayImage, caraExport, previewlessRaw
                     )
                     result.onFailure {
                         android.util.Log.e("revela", "export fallo", it)
