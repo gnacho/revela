@@ -105,6 +105,8 @@ Requisitos: Android 10 (API 29) o posterior.
 
 A partir de ahí, la aplicación te avisa cuando hay una versión nueva y puede instalarla ella misma (ver [Privacidad y actualizaciones](#privacidad-y-actualizaciones)).
 
+También puedes instalarla desde el repositorio F-Droid de las apps de cloudless.club, en F-Droid, Droid-ify o Neo Store: añade `https://fdroid.cloudless.club/repo` con la huella `A48781F4D34B36BD22F64093BEFD5AA184047E42388758EFD7167FD224176F4A`, o abre [este enlace](fdroidrepos://fdroid.cloudless.club/repo?fingerprint=a48781f4d34b36bd22f64093befd5aa184047e42388758efd7167fd224176f4a) en el móvil. Sirve el sabor `fdroid` (sin actualizador ni acceso a la red; lo actualiza F-Droid), firmado con la misma clave que el APK de Releases, así que puedes pasar de uno a otro sin reinstalar.
+
 **Si ya tienes la 0.1.11 o anterior, la 0.2.0 necesita un empujón.** Le ha cambiado el identificador de aplicación, porque el anterior invertido daba un dominio que es de otra persona, así que Android la ve como una aplicación distinta: se instala al lado de la que tienes y acabas con dos iconos iguales. Instala la nueva, comprueba que abre y luego desinstala la revela vieja. Tus fotos no se tocan, porque la aplicación nunca escribe en ellas, pero las sesiones de edición y los estilos guardados viven en el almacenamiento privado de la aplicación antigua y no viajan. Así que antes de desinstalar la antigua, entra en sus Ajustes y exporta una copia de seguridad: la aplicación nueva puede importarla y tu trabajo viaja contigo.
 
 <details>
