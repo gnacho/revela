@@ -17,7 +17,7 @@ import kotlin.math.abs
 class DngRealFilesTest {
 
     // Umbrales fijados por medicion (ver plan develop-raw, fase 1).
-    private val maxMad = 7
+    private val maxMad = 4 // peor caso tras #431: 3,35 (Pixel 4a, ruta ForwardMatrix)
     private val maxFullVsHalfMad = 12
 
     private val expectedCrop = mapOf(
