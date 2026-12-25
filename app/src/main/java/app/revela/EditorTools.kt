@@ -190,9 +190,16 @@ enum class EditorTool(val id: String) {
 /** Pestañas inferiores disponibles. */
 enum class BottomTab { NONE, LOOKS, TOOLS }
 
-/** Parametros de la herramienta Ajustar (gesto vertical para elegir, horizontal para valor). */
+/**
+ * Parametros de la herramienta Ajustar (gesto vertical para elegir, horizontal para valor).
+ *
+ * El primero se llama Brillo, como en Snapseed ("Brightness: Darken or lighten the entire
+ * image", #477), aunque por dentro sea la capa de exposicion de siempre: solo cambia la
+ * etiqueta, las sesiones y el render no se tocan. Revelar y Pincel siguen diciendo
+ * Exposicion, que es lo que Snapseed dice en ellos.
+ */
 enum class TuneParam(val toolId: String, val wbParam: WbParam, @StringRes val labelRes: Int) {
-    EXPOSURE(Tool.EXPOSURE, WbParam.TEMPERATURE, R.string.exposure),
+    EXPOSURE(Tool.EXPOSURE, WbParam.TEMPERATURE, R.string.brightness),
     CONTRAST(Tool.CONTRAST, WbParam.TEMPERATURE, R.string.contrast),
     SATURATION(Tool.SATURATION, WbParam.TEMPERATURE, R.string.saturation),
     AMBIANCE(Tool.AMBIANCE, WbParam.TEMPERATURE, R.string.ambiance),
