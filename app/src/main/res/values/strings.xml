@@ -118,6 +118,7 @@
     <!-- Perspective -->
     <string name="perspective_hint">Perspective: drag the blue points over the photo</string>
     <string name="free">Free</string>
+    <string name="original">Original</string>
     <string name="scale">Scale</string>
     <string name="tilt">Tilt</string>
     <string name="rotate">Rotate</string>

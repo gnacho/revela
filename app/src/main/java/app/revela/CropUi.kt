@@ -48,6 +48,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.revela.core.CropHandle
+import app.revela.core.CropRatio
+import app.revela.core.CropRatioMath
 import app.revela.core.GeometryModel
 import kotlin.math.abs
 import kotlin.math.max
@@ -60,6 +63,8 @@ fun CropPanel(
     geometry: GeometryModel,
     frameAspect: Float,
     drawMode: Boolean,
+    selectedRatio: CropRatio,
+    onRatioChange: (CropRatio) -> Unit,
     onDrawModeChange: (Boolean) -> Unit,
     onChange: (GeometryModel) -> Unit,
     /**
@@ -100,28 +105,44 @@ fun CropPanel(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
         ) {
+            // Libre ya no reinicia el encuadre: solo desbloquea y deja la caja como esta
+            // (#446). Cada proporcion fija coloca una caja centrada Y se queda seleccionada:
+            // al arrastrar cualquier tirador la proporcion sigue bloqueada.
             listOf(
-                stringResource(R.string.free) to null,
-                "1:1" to 1f,
-                "4:3" to 4f / 3f,
-                "3:4" to 3f / 4f,
-                "16:9" to 16f / 9f,
-                "9:16" to 9f / 16f
-            ).forEach { (label, ratio) ->
+                CropRatio.FREE,
+                CropRatio.ORIGINAL,
+                CropRatio.SQUARE,
+                CropRatio.THREE_TWO,
+                CropRatio.TWO_THREE,
+                CropRatio.FOUR_THREE,
+                CropRatio.THREE_FOUR,
+                CropRatio.SIXTEEN_NINE,
+                CropRatio.NINE_SIXTEEN
+            ).forEach { preset ->
                 FilterChip(
-                    selected = false,
+                    selected = selectedRatio == preset,
                     onClick = {
-                        if (ratio == null) {
-                            onChange(
-                                geometry.copy(
-                                    cropLeft = 0f, cropTop = 0f, cropRight = 1f, cropBottom = 1f
-                                )
-                            )
-                        } else {
+                        onRatioChange(preset)
+                        preset.pixelRatio(frameAspect)?.let { ratio ->
                             onChange(centeredRatioRect(geometry, ratio, frameAspect))
                         }
                     },
-                    label = { Text(label, fontSize = 12.sp) }
+                    label = {
+                        Text(
+                            when (preset) {
+                                CropRatio.FREE -> stringResource(R.string.free)
+                                CropRatio.ORIGINAL -> stringResource(R.string.original)
+                                CropRatio.SQUARE -> "1:1"
+                                CropRatio.THREE_TWO -> "3:2"
+                                CropRatio.TWO_THREE -> "2:3"
+                                CropRatio.FOUR_THREE -> "4:3"
+                                CropRatio.THREE_FOUR -> "3:4"
+                                CropRatio.SIXTEEN_NINE -> "16:9"
+                                CropRatio.NINE_SIXTEEN -> "9:16"
+                            },
+                            fontSize = 12.sp
+                        )
+                    }
                 )
             }
         }
@@ -202,10 +223,6 @@ private fun centeredRatioRect(
     return g.copy(cropLeft = left, cropTop = top, cropRight = left + w, cropBottom = top + h)
 }
 
-private enum class Handle {
-    TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, LEFT, RIGHT, TOP, BOTTOM
-}
-
 private enum class CropMode { NONE, RESIZE, MOVE, DRAW }
 
 @Composable
@@ -214,13 +231,15 @@ fun CropOverlay(
     geometry: GeometryModel,
     frameAspect: Float,
     drawMode: Boolean,
+    ratio: CropRatio,
     onGeometry: (GeometryModel) -> Unit
 ) {
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     val geometryRef = rememberUpdatedState(geometry)
     val onGeometryRef = rememberUpdatedState(onGeometry)
     val drawModeRef = rememberUpdatedState(drawMode)
-    var handle by remember { mutableStateOf<Handle?>(null) }
+    val ratioRef = rememberUpdatedState(ratio)
+    var handle by remember { mutableStateOf<CropHandle?>(null) }
     var mode by remember { mutableStateOf(CropMode.NONE) }
     var moveOffset by remember { mutableStateOf(Offset.Zero) }
     var drawStart by remember { mutableStateOf(Offset.Zero) }
@@ -272,36 +291,41 @@ fun CropOverlay(
                             CropMode.RESIZE -> {
                                 val dx = change.position.x / w
                                 val dy = change.position.y / h
-                                var l = g.cropLeft
-                                var t = g.cropTop
-                                var r = g.cropRight
-                                var b = g.cropBottom
-                                when (handle) {
-                                    Handle.TOP_LEFT -> {
-                                        l = dx.coerceIn(0f, r - minSize)
-                                        t = dy.coerceIn(0f, b - minSize)
+                                val locked = ratioRef.value.pixelRatio(frameAspect)
+                                val h0 = handle
+                                val next = if (locked == null || h0 == null) {
+                                    var l = g.cropLeft
+                                    var t = g.cropTop
+                                    var r = g.cropRight
+                                    var b = g.cropBottom
+                                    when (h0) {
+                                        CropHandle.TOP_LEFT -> {
+                                            l = dx.coerceIn(0f, r - minSize)
+                                            t = dy.coerceIn(0f, b - minSize)
+                                        }
+                                        CropHandle.TOP_RIGHT -> {
+                                            r = dx.coerceIn(l + minSize, 1f)
+                                            t = dy.coerceIn(0f, b - minSize)
+                                        }
+                                        CropHandle.BOTTOM_LEFT -> {
+                                            l = dx.coerceIn(0f, r - minSize)
+                                            b = dy.coerceIn(t + minSize, 1f)
+                                        }
+                                        CropHandle.BOTTOM_RIGHT -> {
+                                            r = dx.coerceIn(l + minSize, 1f)
+                                            b = dy.coerceIn(t + minSize, 1f)
+                                        }
+                                        CropHandle.LEFT -> l = dx.coerceIn(0f, r - minSize)
+                                        CropHandle.RIGHT -> r = dx.coerceIn(l + minSize, 1f)
+                                        CropHandle.TOP -> t = dy.coerceIn(0f, b - minSize)
+                                        CropHandle.BOTTOM -> b = dy.coerceIn(t + minSize, 1f)
+                                        null -> {}
                                     }
-                                    Handle.TOP_RIGHT -> {
-                                        r = dx.coerceIn(l + minSize, 1f)
-                                        t = dy.coerceIn(0f, b - minSize)
-                                    }
-                                    Handle.BOTTOM_LEFT -> {
-                                        l = dx.coerceIn(0f, r - minSize)
-                                        b = dy.coerceIn(t + minSize, 1f)
-                                    }
-                                    Handle.BOTTOM_RIGHT -> {
-                                        r = dx.coerceIn(l + minSize, 1f)
-                                        b = dy.coerceIn(t + minSize, 1f)
-                                    }
-                                    Handle.LEFT -> l = dx.coerceIn(0f, r - minSize)
-                                    Handle.RIGHT -> r = dx.coerceIn(l + minSize, 1f)
-                                    Handle.TOP -> t = dy.coerceIn(0f, b - minSize)
-                                    Handle.BOTTOM -> b = dy.coerceIn(t + minSize, 1f)
-                                    null -> {}
-                                }
-                                onGeometryRef.value(
                                     g.copy(cropLeft = l, cropTop = t, cropRight = r, cropBottom = b)
-                                )
+                                } else {
+                                    CropRatioMath.resizeLocked(g, h0, dx, dy, locked, frameAspect, minSize)
+                                }
+                                onGeometryRef.value(next)
                             }
 
                             CropMode.MOVE -> {
@@ -398,21 +422,21 @@ private fun hitHandle(
     w: Float,
     h: Float,
     radius: Float
-): Handle? {
+): CropHandle? {
     val l = g.cropLeft * w
     val t = g.cropTop * h
     val r = g.cropRight * w
     val b = g.cropBottom * h
     fun near(x: Float, y: Float): Boolean = abs(pos.x - x) <= radius && abs(pos.y - y) <= radius
     return when {
-        near(l, t) -> Handle.TOP_LEFT
-        near(r, t) -> Handle.TOP_RIGHT
-        near(l, b) -> Handle.BOTTOM_LEFT
-        near(r, b) -> Handle.BOTTOM_RIGHT
-        abs(pos.x - l) <= radius && pos.y in t..b -> Handle.LEFT
-        abs(pos.x - r) <= radius && pos.y in t..b -> Handle.RIGHT
-        abs(pos.y - t) <= radius && pos.x in l..r -> Handle.TOP
-        abs(pos.y - b) <= radius && pos.x in l..r -> Handle.BOTTOM
+        near(l, t) -> CropHandle.TOP_LEFT
+        near(r, t) -> CropHandle.TOP_RIGHT
+        near(l, b) -> CropHandle.BOTTOM_LEFT
+        near(r, b) -> CropHandle.BOTTOM_RIGHT
+        abs(pos.x - l) <= radius && pos.y in t..b -> CropHandle.LEFT
+        abs(pos.x - r) <= radius && pos.y in t..b -> CropHandle.RIGHT
+        abs(pos.y - t) <= radius && pos.x in l..r -> CropHandle.TOP
+        abs(pos.y - b) <= radius && pos.x in l..r -> CropHandle.BOTTOM
         else -> null
     }
 }

@@ -118,6 +118,7 @@
     <!-- Perspective -->
     <string name="perspective_hint">Perspectiva: arrastra los puntos azules sobre la foto</string>
     <string name="free">Libre</string>
+    <string name="original">Original</string>
     <string name="scale">Escala</string>
     <string name="tilt">Inclinar</string>
     <string name="rotate">Rotar</string>
