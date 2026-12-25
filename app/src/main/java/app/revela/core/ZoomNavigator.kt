@@ -48,6 +48,8 @@ object ZoomNavigator {
      * - Doble exposicion escala la capa de encima, que es lo que un pellizco significa en
      *   esa herramienta aunque hoy se haga con el deslizador: cederlo al visor dejaria el
      *   gesto ocupado por lo que no es.
+     * - Desenfoque de lente pellizca el tamano de la zona nitida y gira su angulo con dos
+     *   dedos (#422), igual que Texto y Doble exposicion.
      * - Recortar, Perspectiva y Expandir ensenan el LIENZO entero a proposito (#294) porque
      *   sus tiradores van pegados al borde. Ampliar los sacaria de la pantalla, que es el
      *   problema que #294 arreglo.
@@ -59,7 +61,7 @@ object ZoomNavigator {
      */
     fun allowsViewportPinch(toolId: String?): Boolean = when (toolId) {
         null -> true
-        Tool.SELECTIVE, Tool.VIGNETTE, Tool.TEXT, Tool.DOUBLE_EXPO -> false
+        Tool.SELECTIVE, Tool.VIGNETTE, Tool.TEXT, Tool.DOUBLE_EXPO, Tool.LENS_BLUR -> false
         else -> !ViewportMath.showsWholeCanvas(toolId)
     }
 

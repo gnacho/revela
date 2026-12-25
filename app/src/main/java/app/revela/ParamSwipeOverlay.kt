@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -34,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import app.revela.core.ParamSwipe
 import app.revela.core.Tool
 import app.revela.core.ToolParams
+import kotlin.math.abs
 
 /**
  * La etiqueta de un parametro, la MISMA que ensena su deslizador (#318).
@@ -165,6 +168,10 @@ private fun paramLabelComun(paramId: String): Int = when (paramId) {
  *   la zona nitida del desenfoque).
  * @param pinch el pellizco propio de la herramienta, hoy el tamano del centro de la vineta.
  *   Cuando es null, el segundo dedo no es nuestro y el gesto se retira entero.
+ * @param handle el tirador que un dedo agarra y arrastra, cuando la herramienta tiene uno. Si
+ *   el `down` cae sobre el tirador, el arrastre es suyo y no el deslizamiento de parametros.
+ * @param transform el gesto de dos dedos completo (pellizco y giro), para las herramientas que
+ *   forman su marca con los dos dedos a la vez. Tiene prioridad sobre [pinch].
  * @param onReadout que parametro esta elegido y cuanto vale, para el indicador que flota
  *   sobre la foto (#324). Se llama con null al cerrar la herramienta.
  * @param selection estado del parametro elegido cuando el panel tambien lo cambia. Null
@@ -178,6 +185,8 @@ fun <T> BoxScope.ParamSwipeOverlay(
     onParam: (T) -> Unit,
     onTap: ((Offset) -> Unit)? = null,
     pinch: ParamPinch? = null,
+    handle: ParamHandle? = null,
+    transform: ParamTransform? = null,
     onReadout: ((ParamReadout?) -> Unit)? = null,
     selection: androidx.compose.runtime.MutableIntState? = null
 ) {
@@ -198,6 +207,8 @@ fun <T> BoxScope.ParamSwipeOverlay(
     val ahora = rememberUpdatedState(params)
     val escribe = rememberUpdatedState(onParam)
     val pellizco = rememberUpdatedState(pinch)
+    val tirador = rememberUpdatedState(handle)
+    val transformacion = rememberUpdatedState(transform)
     val toque = rememberUpdatedState(onTap)
 
     // Lo que el indicador de la foto tiene que decir (#324): el parametro elegido y lo que
@@ -239,16 +250,35 @@ fun <T> BoxScope.ParamSwipeOverlay(
                     // Lo mismo para el pellizco: parte del valor que habia al aparecer el
                     // segundo dedo y se acumula, no se relee.
                     var tam = Float.NaN
+                    // Un dedo que empieza sobre el tirador de la herramienta lo arrastra en
+                    // vez de deslizar parametros (#422). Se decide una vez, en el down.
+                    val agarrado = tirador.value?.grab?.invoke(down.position) == true
+                    var agarradoArrastre = false
 
                     while (true) {
                         val ev = awaitPointerEvent()
                         val abajo = ev.changes.filter { it.pressed }
                         if (abajo.size > 1) dosDedos = true
                         // A partir del segundo dedo el gesto ya no es de parametros: o es el
-                        // pellizco de la herramienta, o es del visor y aqui no se toca nada.
+                        // gesto de dos dedos de la herramienta (pellizco y giro), o el
+                        // pellizco escalar de antes (#318), o es del visor y aqui no se toca
+                        // nada.
                         if (dosDedos) {
-                            val pz = pellizco.value ?: break
                             menuVisible = false
+                            val tr = transformacion.value
+                            if (tr != null) {
+                                if (abajo.size > 1) {
+                                    tr.onGesture(
+                                        ev.calculatePan(),
+                                        ev.calculateZoom(),
+                                        ev.calculateRotation()
+                                    )
+                                    ev.changes.forEach { it.consume() }
+                                }
+                                if (abajo.isEmpty()) break
+                                continue
+                            }
+                            val pz = pellizco.value ?: break
                             if (abajo.size > 1) {
                                 if (tam.isNaN()) tam = pz.start()
                                 tam = pz.scale(tam, ev.calculateZoom())
@@ -263,6 +293,22 @@ fun <T> BoxScope.ParamSwipeOverlay(
                         val amount = ch.positionChange()
                         totalX += amount.x
                         totalY += amount.y
+                        if (agarrado) {
+                            // Pasado el umbral el arrastre es del tirador y ya no puede ser
+                            // un toque. Antes no se consume nada, como en el resto del dedo.
+                            if (!agarradoArrastre && (
+                                        abs(totalX) > ParamSwipe.SLOP_PX ||
+                                            abs(totalY) > ParamSwipe.SLOP_PX
+                                        )
+                            ) {
+                                agarradoArrastre = true
+                            }
+                            if (agarradoArrastre) {
+                                tirador.value?.drag?.invoke(amount)
+                                ch.consume()
+                            }
+                            continue
+                        }
                         if (mode == ParamSwipe.Mode.UNDECIDED) {
                             mode = ParamSwipe.decide(totalX, totalY)
                             if (mode == ParamSwipe.Mode.PARAM) menuVisible = true
@@ -311,8 +357,9 @@ fun <T> BoxScope.ParamSwipeOverlay(
                     // nitida del desenfoque, el centro de la vineta del vintage.
                     //
                     // Levantar el dedo NO confirma la capa (#226): el valor se queda en
-                    // curso hasta el tick, igual que si se hubiera movido el deslizador.
-                    if (!dosDedos && mode == ParamSwipe.Mode.UNDECIDED) {
+                    // curso hasta el tick, igual que si se hubiera movido el deslizador. Ni
+                    // el agarre que ya arrastro ni el segundo dedo cuentan como toque.
+                    if (!dosDedos && !agarradoArrastre && mode == ParamSwipe.Mode.UNDECIDED) {
                         toque.value?.invoke(down.position)
                     }
                 }
@@ -350,6 +397,31 @@ class ParamPinch(
     val start: () -> Float,
     val scale: (Float, Float) -> Float,
     val write: (Float) -> Unit
+)
+
+/**
+ * El tirador de una herramienta que un dedo agarra y arrastra (#422).
+ *
+ * [grab] decide, sobre la posicion del `down`, si el toque cae sobre el tirador (en
+ * coordenadas de la caja de la foto). [drag] recibe el desplazamiento de cada evento
+ * mientras se arrastra. Si el toque no cae sobre el tirador, el dedo sigue siendo del gesto
+ * de parametros de siempre, asi que el resto de herramientas que no lo pasan no cambian.
+ */
+class ParamHandle(
+    val grab: (Offset) -> Boolean,
+    val drag: (Offset) -> Unit
+)
+
+/**
+ * El gesto de dos dedos completo de una herramienta: pellizco y giro a la vez (#422).
+ *
+ * [onGesture] recibe el desplazamiento del centroide ([pan]), el factor de pellizco ([zoom])
+ * y el giro en grados ([rotation]), como `detectTransformGestures`. Tiene prioridad sobre el
+ * [ParamSwipeOverlay.pinch] escalar; si ninguno de los dos esta puesto, los dos dedos no son
+ * de la herramienta y el gesto se retira entero.
+ */
+class ParamTransform(
+    val onGesture: (pan: Offset, zoom: Float, rotation: Float) -> Unit
 )
 
 /**

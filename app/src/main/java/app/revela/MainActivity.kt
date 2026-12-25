@@ -3572,21 +3572,23 @@ fun EditorScreen(
                             )
                         }
 
-                        // Desenfoque de lente: el toque mueve la zona nitida, que es lo que
-                        // hace util la herramienta cuando el sujeto no esta centrado.
+                        // Desenfoque de lente: el toque y el arrastre sobre el centro mueven
+                        // la zona nitida, el pellizco de dos dedos la agranda y el giro la
+                        // inclina (#422). El deslizamiento de parametros de un dedo sigue
+                        // igual que antes, salvo que empiece sobre el tirador del centro.
                         EditorTool.LENS_BLUR -> {
                             val curL = (workingEdit as? Edit.LensBlur)
                                 ?: stack.stepLayers().filterIsInstance<Edit.LensBlur>().firstOrNull()
                                 ?: app.revela.core.OpeningLook.lensBlur()
+                            // Blanco del tirador: lo bastante ancho para el dedo, sin llegar
+                            // a robar el deslizamiento de parametros de media pantalla.
+                            val agarrePx = with(density) { 40.dp.toPx() }
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val cx = ((curL.centerX - g.cropLeft) / g.cropWidthNorm) * size.width
                                 val cy = ((curL.centerY - g.cropTop) / g.cropHeightNorm) * size.height
                                 drawCircle(Color.White, radius = 22f, center = Offset(cx, cy), style = Stroke(3f))
                                 drawCircle(Color.White, radius = 5f, center = Offset(cx, cy))
                             }
-                            // El gesto de parametros y el toque que pone la zona nitida salen
-                            // del MISMO detector (#318): apilar dos se midio y el toque se
-                            // perdia por el camino.
                             ParamSwipeOverlay(
                                 toolId = Tool.LENS_BLUR,
                                 params = ToolParams.of(curL),
@@ -3600,6 +3602,42 @@ fun EditorScreen(
                                     workingEdit = curL.copy(
                                         centerX = fx.coerceIn(0f, 1f),
                                         centerY = fy.coerceIn(0f, 1f)
+                                    )
+                                },
+                                // Un dedo que empieza sobre el centro lo arrastra; fuera de
+                                // ahi, el deslizamiento de parametros de siempre.
+                                handle = ParamHandle(
+                                    grab = { pos ->
+                                        app.revela.core.LensBlurGesture.grabsCenter(
+                                            pos.x, pos.y,
+                                            curL.centerX, curL.centerY,
+                                            photoBoxW, photoBoxH,
+                                            g.cropLeft, g.cropTop,
+                                            g.cropWidthNorm, g.cropHeightNorm,
+                                            agarrePx
+                                        )
+                                    },
+                                    drag = { amount ->
+                                        val cur = (workingEdit as? Edit.LensBlur)
+                                            ?: stack.stepLayers().filterIsInstance<Edit.LensBlur>().firstOrNull()
+                                            ?: app.revela.core.OpeningLook.lensBlur()
+                                        workingEdit = app.revela.core.LensBlurGesture.apply(
+                                            cur, amount.x, amount.y, 1f, 0f,
+                                            photoBoxW, photoBoxH,
+                                            g.cropWidthNorm, g.cropHeightNorm
+                                        )
+                                    }
+                                ),
+                                // Dos dedos: pellizco agranda la zona nitida y el giro la
+                                // inclina (solo en la forma con orientacion).
+                                transform = ParamTransform { pan, zoom, rotation ->
+                                    val cur = (workingEdit as? Edit.LensBlur)
+                                        ?: stack.stepLayers().filterIsInstance<Edit.LensBlur>().firstOrNull()
+                                        ?: app.revela.core.OpeningLook.lensBlur()
+                                    workingEdit = app.revela.core.LensBlurGesture.apply(
+                                        cur, pan.x, pan.y, zoom, rotation,
+                                        photoBoxW, photoBoxH,
+                                        g.cropWidthNorm, g.cropHeightNorm
                                     )
                                 },
                                 onReadout = { swipeReadout = it }

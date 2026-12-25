@@ -403,7 +403,7 @@
     <string name="blur_transition">Transition</string>
     <string name="blur_vignette">Edge darkening</string>
     <string name="blur_angle">Angle</string>
-    <string name="blur_center_hint">Tap the photo to move the sharp area.</string>
+    <string name="blur_center_hint">Tap or drag the point to move the sharp area. Pinch to resize and rotate to turn it.</string>
     <string name="curve_rgb" translatable="false">RGB</string>
     <string name="format_jpeg" translatable="false">JPEG</string>
     <string name="format_png" translatable="false">PNG</string>
