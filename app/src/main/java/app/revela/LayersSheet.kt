@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.sp
 import app.revela.core.LayerList
 import app.revela.core.LayerRow
@@ -71,6 +72,14 @@ fun LayersSheet(
     var showPaste by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        // Ancho casi completo (#485): con el ancho de dialogo de la plataforma, en un movil de
+        // 1080 px los cuatro botones de 48dp dejaban tan poco a la etiqueta que "Grunge" o
+        // "Tune image" se partian a media palabra. Los botones no se encogen: 48dp es el
+        // minimo tactil.
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = { Text(stringResource(R.string.layers_title)) },
         text = {
             Column {
