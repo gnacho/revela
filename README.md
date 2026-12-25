@@ -105,6 +105,8 @@ Requirements: Android 10 (API 29) or newer.
 
 From then on the app tells you when a newer release is out and can install it for you (see [Privacy and updates](#privacy-and-updates)).
 
+You can also install it from the F-Droid repository of the cloudless.club apps, in F-Droid, Droid-ify or Neo Store: add `https://fdroid.cloudless.club/repo` with the fingerprint `A48781F4D34B36BD22F64093BEFD5AA184047E42388758EFD7167FD224176F4A`, or open [this link](fdroidrepos://fdroid.cloudless.club/repo?fingerprint=a48781f4d34b36bd22f64093befd5aa184047e42388758efd7167fd224176f4a) on the phone. It serves the `fdroid` flavour (no updater, no network access; F-Droid updates it), signed with the same key as the APK on Releases, so you can move between the two without reinstalling.
+
 **If you already have 0.1.11 or older, 0.2.0 needs a hand.** Its application ID changed, because the old one reversed to a domain somebody else owns, so Android sees it as a different app: it installs beside the one you have and you end up with two identical icons. Install the new one, check it opens, then uninstall the old revela. Your photos are untouched, since the app never writes to them, but edit sessions and saved looks live in the old app's private storage and do not come across. So before you uninstall the old one, open its Settings and export a backup: the new app can import it and your work comes across.
 
 <details>
