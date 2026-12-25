@@ -76,6 +76,14 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // AGP otherwise puts the dependency list in the APK signing block, encrypted with a
+    // Google Play key. Only Play can read it, and F-Droid's scanner refuses a signed APK
+    // that carries it, which would rule out reproducible builds with our signature.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
 }
 
 dependencies {
