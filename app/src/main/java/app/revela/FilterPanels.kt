@@ -270,7 +270,11 @@ fun GrungePanel(
             ids = GrungeStyle.ids,
             selected = if (cur.styleNumber == 0) cur.style else "",
             label = { grungeStyleLabel(it) }
-        ) { onEdit(cur.copy(style = it, styleNumber = 0)) }
+        ) {
+            // Tocar otra vez el estilo elegido recoloca la textura, como en Snapseed (#476).
+            if (cur.styleNumber == 0 && it == cur.style) onEdit(FilterShuffle.grungeVariation(cur, Random.Default))
+            else onEdit(cur.copy(style = it, styleNumber = 0))
+        }
         GrungeStyleNumber(cur, onEdit)
         ParamSlider(stringResource(R.string.intensity), cur.strength) {
             onEdit(cur.copy(strength = it))
@@ -379,7 +383,11 @@ fun RetroluxPanel(
             ids = RetroluxStyle.ids,
             selected = cur.style,
             label = { retroluxStyleLabel(it) }
-        ) { onEdit(cur.copy(style = it)) }
+        ) {
+            // Tocar otra vez el estilo elegido sortea sus opciones, como en Snapseed (#476).
+            if (it == cur.style) onEdit(FilterShuffle.retroluxVariation(cur, Random.Default))
+            else onEdit(cur.copy(style = it))
+        }
         ParamSlider(stringResource(R.string.intensity), cur.strength) {
             onEdit(cur.copy(strength = it))
         }
