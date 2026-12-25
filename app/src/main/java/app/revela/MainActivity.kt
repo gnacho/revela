@@ -187,6 +187,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.revela.update.InstallPermissionDialog
@@ -2248,6 +2249,11 @@ fun EditorScreen(
                 val imgHdp = if (oddTurnsImg) frameWdp else frameHdp
 
                 val toolNow = activeTool
+                // Manten pulsado para ver la original (#423): solo en la pantalla
+                // principal, sin herramienta abierta. El detector del visor puede seguir
+                // vivo al abrir una herramienta (sus claves no cambian), asi que la
+                // condicion se lee por referencia, que siempre trae el valor de ahora.
+                val holdEnabled = rememberUpdatedState(toolNow == null)
                 Box(
                     modifier = Modifier
                         .requiredSize(boxWdp, boxHdp)
@@ -2305,9 +2311,64 @@ fun EditorScreen(
                                         )
                                         var dosDedos = false
                                         var arrastrado = false
+                                        var mantuvo = false
                                         var finMs = down.uptimeMillis
+                                        // Manten pulsado para ver la original (#423): la
+                                        // misma bandera que el ojo, pero desde la propia
+                                        // foto. El dedo se cuenta a mano igual que el doble
+                                        // toque, y la maquina de estados vive en core para
+                                        // poder probarla sola.
+                                        var hold = app.revela.core.HoldOriginal.State()
+                                        var ahoraMs = down.uptimeMillis
+                                        if (holdEnabled.value) {
+                                            hold = app.revela.core.HoldOriginal.down(ahoraMs)
+                                        }
                                         while (true) {
-                                            val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                            // Mientras se espera el timeout y el dedo no se
+                                            // mueve, `awaitPointerEvent` se quedaria callado
+                                            // para siempre: el timeout lo despierta con el
+                                            // tiempo que queda.
+                                            val ev = if (hold.phase == app.revela.core.HoldOriginal.Phase.WAITING) {
+                                                val queda = viewConfiguration.longPressTimeoutMillis -
+                                                    (ahoraMs - hold.downAtMs)
+                                                if (queda <= 0) {
+                                                    hold = app.revela.core.HoldOriginal.tick(
+                                                        hold, ahoraMs,
+                                                        viewConfiguration.longPressTimeoutMillis
+                                                    )
+                                                    if (hold.showing) {
+                                                        if (holdEnabled.value) {
+                                                            mantuvo = true
+                                                            showOriginal = true
+                                                        } else {
+                                                            hold = app.revela.core.HoldOriginal.abort(hold)
+                                                        }
+                                                    }
+                                                    continue
+                                                }
+                                                withTimeoutOrNull(queda) {
+                                                    awaitPointerEvent(PointerEventPass.Initial)
+                                                }
+                                            } else {
+                                                awaitPointerEvent(PointerEventPass.Initial)
+                                            }
+                                            if (ev == null) {
+                                                hold = app.revela.core.HoldOriginal.tick(
+                                                    hold,
+                                                    hold.downAtMs + viewConfiguration.longPressTimeoutMillis,
+                                                    viewConfiguration.longPressTimeoutMillis
+                                                )
+                                                if (hold.showing) {
+                                                    if (holdEnabled.value) {
+                                                        mantuvo = true
+                                                        showOriginal = true
+                                                    } else {
+                                                        hold = app.revela.core.HoldOriginal.abort(hold)
+                                                    }
+                                                }
+                                                continue
+                                            }
+                                            ahoraMs = ev.changes.maxOf { it.uptimeMillis }
                                             val abajo = ev.changes.filter { it.pressed }
                                             if (abajo.size < 2) {
                                                 if (abajo.isEmpty()) {
@@ -2318,6 +2379,8 @@ fun EditorScreen(
                                                         .getDistance() > viewConfiguration.touchSlop
                                                 ) {
                                                     arrastrado = true
+                                                    if (hold.showing) showOriginal = false
+                                                    hold = app.revela.core.HoldOriginal.abort(hold)
                                                     // Sin herramienta delante, el dedo no
                                                     // tiene otro cometido: arrastra la foto.
                                                     if (app.revela.core.ZoomNavigator
@@ -2344,6 +2407,8 @@ fun EditorScreen(
                                                 continue
                                             }
                                             dosDedos = true
+                                            if (hold.showing) showOriginal = false
+                                            hold = app.revela.core.HoldOriginal.abort(hold)
                                             val nueva = app.revela.core.ZoomNavigator
                                                 .scaled(viewScale, ev.calculateZoom())
                                             val pan = ev.calculatePan()
@@ -2367,11 +2432,14 @@ fun EditorScreen(
                                             )
                                             ev.changes.forEach { it.consume() }
                                         }
+                                        // Al levantar el dedo el manten termina: la
+                                        // original se suelta si estaba puesta.
+                                        if (hold.showing) showOriginal = false
 
                                         // El doble toque se decide con el gesto ya visto
                                         // entero, para no haber consumido nada por el
                                         // camino (#306).
-                                        if (!dosDedos && !arrastrado) {
+                                        if (!dosDedos && !arrastrado && !mantuvo) {
                                             val doble = app.revela.core.ZoomNavigator.isDoubleTap(
                                                 gapMs = down.uptimeMillis - tapAnteriorMs,
                                                 distancePx = (down.position - tapAnteriorPos)
