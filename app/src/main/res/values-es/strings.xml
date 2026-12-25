@@ -117,7 +117,7 @@
     <string name="brush_size_percent">Brocha: %1$d%%</string>
 
     <!-- Perspective -->
-    <string name="perspective_hint">Perspectiva: arrastra los puntos azules sobre la foto</string>
+    <string name="perspective_hint">Perspectiva: arrastra los puntos azules o pellizca para escalar. En Inclinar arrastra fuera de los puntos, en Rotar arrastra o gira la foto</string>
     <string name="free">Libre</string>
     <string name="original">Original</string>
     <string name="scale">Escala</string>

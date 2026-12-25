@@ -191,7 +191,9 @@ fun <T> BoxScope.ParamSwipeOverlay(
     onReadout: ((ParamReadout?) -> Unit)? = null,
     selection: androidx.compose.runtime.MutableIntState? = null
 ) {
-    if (params.isEmpty()) return
+    // Sin parametros el detector solo sirve si la herramienta trae sus propios dedos
+    // (Perspectiva, #448): tiradores, pellizco o toque, sin deslizamiento de parametros.
+    if (params.isEmpty() && onTap == null && pinch == null && handle == null && transform == null) return
     val haptics = LocalHapticFeedback.current
     // El parametro elegido sobrevive al dedo levantado, no al cambio de herramienta: la
     // clave de `remember` es la herramienta, asi que cada una empieza por el primero, que es
@@ -310,10 +312,14 @@ fun <T> BoxScope.ParamSwipeOverlay(
                             }
                             continue
                         }
+                        val sinParametros = ahora.value.isEmpty()
                         if (mode == ParamSwipe.Mode.UNDECIDED) {
                             mode = ParamSwipe.decide(totalX, totalY)
-                            if (mode == ParamSwipe.Mode.PARAM) menuVisible = true
+                            if (mode == ParamSwipe.Mode.PARAM && !sinParametros) menuVisible = true
                         }
+                        // Sin parametros no hay nada que deslizar (#448): el dedo se queda sin
+                        // consumir, y como ya se ha decidido que se movio, tampoco es un toque.
+                        if (sinParametros) continue
                         when (mode) {
                             ParamSwipe.Mode.PARAM -> {
                                 val idx =
