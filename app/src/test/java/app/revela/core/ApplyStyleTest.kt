@@ -228,4 +228,37 @@ class ApplyStyleTest {
         stack.applyStyle(receta)
         assertEquals(receta, stack.edits, "sin nada debajo, la pila es la del estilo")
     }
+
+    @Test
+    fun `un estilo con una herramienta repetida mete todas sus capas`() {
+        val receta = listOf<Edit>(Edit.Exposure(stops = 1.2f), Edit.Contrast(amount = 0.3f), Edit.Exposure(stops = -0.4f))
+        val stack = EditStack(listOf(Edit.Vignette(strength = 0.9f), Edit.Exposure(stops = 2f)))
+        stack.applyStyle(receta)
+        assertEquals(listOf<Edit>(Edit.Vignette(strength = 0.9f)) + receta, stack.edits, "las tres capas del estilo, en orden")
+        stack.undo()
+        assertEquals(listOf<Edit>(Edit.Vignette(strength = 0.9f), Edit.Exposure(stops = 2f)), stack.edits, "un toque, un deshacer")
+    }
+
+    @Test
+    fun `pasar por el carrusel no acumula repeticiones`() {
+        val a = listOf<Edit>(Edit.Exposure(stops = 1.2f), Edit.Exposure(stops = -0.4f))
+        val b = listOf<Edit>(Edit.Saturation(amount = 0.4f))
+        val stack = EditStack()
+        stack.applyStyle(a)
+        stack.applyStyle(a)
+        assertEquals(a, stack.edits, "tocar el mismo estilo dos veces es tocarlo una")
+        stack.applyStyle(b)
+        stack.applyStyle(a)
+        assertEquals(2, stack.edits.filterIsInstance<Edit.Exposure>().size, "A, B y A otra vez: dos exposiciones, no tres")
+    }
+
+    @Test
+    fun `las repeticiones de un estilo ya editado se quedan`() {
+        val a = listOf<Edit>(Edit.Exposure(stops = 1.2f), Edit.Exposure(stops = -0.4f))
+        val stack = EditStack()
+        stack.applyStyle(a)
+        stack.apply(Edit.Vignette(strength = 0.5f))
+        stack.applyStyle(listOf(Edit.Saturation(amount = 0.4f)))
+        assertEquals(2, stack.edits.filterIsInstance<Edit.Exposure>().size, "tras editar, la capa repetida ya es de la foto")
+    }
 }

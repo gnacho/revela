@@ -690,6 +690,14 @@ class EditStack(
 
     private var current: List<Edit> = initialEdits.toList()
 
+    /**
+     * Las capas repetidas que metio el ultimo [applyStyle] y la pila tal como la dejo (#417).
+     * Si la pila sigue siendo esa misma lista, el siguiente estilo las retira antes de entrar.
+     * Cualquier otro cambio (incluido deshacer) asigna una lista nueva y las deja en paz.
+     */
+    private var styleExtras: Set<String> = emptySet()
+    private var styleMark: List<Edit>? = null
+
     /** Id de cada capa, alineado con [current]. Ids que no casan (tamano, repetidos) se ignoran. */
     private var currentIds: List<String> =
         initialIds?.takeIf { it.size == current.size && it.toSet().size == it.size }?.toList()
@@ -916,15 +924,42 @@ class EditStack(
      */
     fun applyStyle(styleEdits: List<Edit>, styleMasks: Map<String, LayerMask> = emptyMap()): Boolean {
         if (styleEdits.isEmpty()) return false
+        // Si la pila no ha cambiado desde el estilo anterior, el usuario esta pasando por el
+        // carrusel: las repeticiones que trajo aquel se van antes de meter las de este, o
+        // tocar A, B y A otra vez acumularia capas (#417).
+        val prevExtras = if (current === styleMark) styleExtras else emptySet()
         pushUndo()
         val next = current.toMutableList()
         val ids = currentIds.toMutableList()
+        for (i in ids.indices.reversed()) {
+            if (ids[i] in prevExtras) {
+                ids.removeAt(i)
+                next.removeAt(i)
+            }
+        }
         // Solo los ids que este applyAll ha escrito: con herramientas repetidas, tocar por
         // herramienta enganaria a capas de otras visitas que no son de este estilo (#409).
-        val written = HashMap<String, String>() // id -> toolId
-        for (e in styleEdits) written[place(next, ids, e)] = e.toolId
+        val written = LinkedHashMap<String, String>() // id -> toolId
+        // La PRIMERA capa de cada herramienta sustituye a la de la foto, como siempre; las
+        // repeticiones (dos Exposure en el mismo estilo) entran encima como capas nuevas,
+        // en su orden. Antes la segunda pisaba a la primera y el estilo salia con una (#417).
+        val seen = HashSet<String>()
+        val extras = HashSet<String>()
+        for (e in styleEdits) {
+            if (e is Edit.Develop || seen.add(e.toolId)) {
+                written[place(next, ids, e)] = e.toolId
+            } else {
+                val id = newId()
+                next.add(e)
+                ids.add(id)
+                written[id] = e.toolId
+                extras.add(id)
+            }
+        }
         current = next
         currentIds = ids
+        styleExtras = extras
+        styleMark = next
         currentMasks = (currentMasks - written.keys) + written.entries.mapNotNull { (id, tool) ->
             styleMasks[tool]?.takeIf { !it.isEmpty }?.let { id to it }
         }
