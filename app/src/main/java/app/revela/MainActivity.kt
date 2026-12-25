@@ -943,13 +943,13 @@ fun EditorScreen(
                 perspMode = existing?.mode ?: "free"
                 perspCorners = existing?.corners ?: app.revela.core.PerspectiveCorners.IDENTITY
                 perspFill = existing?.fill ?: ""
-                workingEdit = existing ?: Edit.Perspective(perspCorners, perspMode, perspFill)
+                workingEdit = existing ?: Edit.Perspective(perspCorners, perspMode, perspFill, fillVersion = app.revela.core.SmartFill.VERSION)
             }
             EditorTool.EXPAND -> {
                 val existing = stack.stepLayers().filterIsInstance<Edit.Expand>().lastOrNull()
                 expandEdges = existing?.edges ?: app.revela.core.ExpandEdges()
                 expandFill = existing?.fillMode ?: app.revela.core.ExpandFill.EDGE
-                workingEdit = existing ?: Edit.Expand(expandEdges, fill = expandFill)
+                workingEdit = existing ?: Edit.Expand(expandEdges, fill = expandFill, fillVersion = app.revela.core.SmartFill.VERSION)
             }
             EditorTool.HEAD_POSE -> {
                 val existing = stack.stepLayers().filterIsInstance<Edit.HeadPose>().lastOrNull()
@@ -3098,7 +3098,7 @@ fun EditorScreen(
                                                     val u = change.position.x / size.width
                                                     val v = change.position.y / size.height
                                                     perspCorners = perspMoveHandle(perspMode, cur, dragging, u, v)
-                                                    workingEdit = Edit.Perspective(perspCorners, perspMode, perspFill)
+                                                    workingEdit = Edit.Perspective(perspCorners, perspMode, perspFill, fillVersion = app.revela.core.SmartFill.VERSION)
                                                 }
                                             },
                                             onDragEnd = { dragging = -1 }
@@ -3173,7 +3173,7 @@ fun EditorScreen(
                                                     3 -> expandEdges.copy(left = (expandEdges.left - du).coerceIn(0f, 0.45f))
                                                     else -> expandEdges
                                                 }
-                                                workingEdit = Edit.Expand(expandEdges, fill = expandFill)
+                                                workingEdit = Edit.Expand(expandEdges, fill = expandFill, fillVersion = app.revela.core.SmartFill.VERSION)
                                             },
                                             onDragEnd = { dragSide = -1 }
                                         )
@@ -4490,13 +4490,13 @@ fun EditorScreen(
                                                             workingEdit = Edit.Perspective(
                                                                 app.revela.core.PerspectiveMath.rotatedPlane(
                                                                     perspYaw, perspPitch, perspRoll
-                                                                ), id, perspFill
+                                                                ), id, perspFill, fillVersion = app.revela.core.SmartFill.VERSION
                                                             )
                                                         } else {
                                                             val keep = (workingEdit as? Edit.Perspective)
                                                                 ?.takeIf { it.mode != "rotate" }?.corners
                                                             perspCorners = keep ?: app.revela.core.PerspectiveCorners.IDENTITY
-                                                            workingEdit = Edit.Perspective(perspCorners, id, perspFill)
+                                                            workingEdit = Edit.Perspective(perspCorners, id, perspFill, fillVersion = app.revela.core.SmartFill.VERSION)
                                                         }
                                                     },
                                                     label = { Text(stringResource(label), maxLines = 1) }
@@ -4524,8 +4524,8 @@ fun EditorScreen(
                                                     onClick = {
                                                         perspFill = id
                                                         workingEdit = (workingEdit as? Edit.Perspective)
-                                                            ?.copy(fill = id)
-                                                            ?: Edit.Perspective(perspCorners, perspMode, id)
+                                                            ?.copy(fill = id, fillVersion = app.revela.core.SmartFill.VERSION)
+                                                            ?: Edit.Perspective(perspCorners, perspMode, id, fillVersion = app.revela.core.SmartFill.VERSION)
                                                     },
                                                     label = { Text(stringResource(label), fontSize = 12.sp, maxLines = 1) }
                                                 )
@@ -4550,7 +4550,7 @@ fun EditorScreen(
                                                     workingEdit = Edit.Perspective(
                                                         app.revela.core.PerspectiveMath.rotatedPlane(
                                                             perspYaw, perspPitch, perspRoll
-                                                        ), "rotate", perspFill
+                                                        ), "rotate", perspFill, fillVersion = app.revela.core.SmartFill.VERSION
                                                     )
                                                 },
                                                 valueRange = -30f..30f,
@@ -4570,7 +4570,7 @@ fun EditorScreen(
                                                     workingEdit = Edit.Perspective(
                                                         app.revela.core.PerspectiveMath.rotatedPlane(
                                                             perspYaw, perspPitch, perspRoll
-                                                        ), "rotate", perspFill
+                                                        ), "rotate", perspFill, fillVersion = app.revela.core.SmartFill.VERSION
                                                     )
                                                 },
                                                 valueRange = -30f..30f,
@@ -4590,7 +4590,7 @@ fun EditorScreen(
                                                     workingEdit = Edit.Perspective(
                                                         app.revela.core.PerspectiveMath.rotatedPlane(
                                                             perspYaw, perspPitch, perspRoll
-                                                        ), "rotate", perspFill
+                                                        ), "rotate", perspFill, fillVersion = app.revela.core.SmartFill.VERSION
                                                     )
                                                 },
                                                 valueRange = -20f..20f,
@@ -4603,7 +4603,7 @@ fun EditorScreen(
                                         OutlinedButton(onClick = {
                                             perspCorners = app.revela.core.PerspectiveCorners.IDENTITY
                                             perspYaw = 0f; perspPitch = 0f; perspRoll = 0f
-                                            workingEdit = Edit.Perspective(perspCorners, perspMode, perspFill)
+                                            workingEdit = Edit.Perspective(perspCorners, perspMode, perspFill, fillVersion = app.revela.core.SmartFill.VERSION)
                                         }) { Text(stringResource(R.string.reset)) }
                                     }
 
@@ -4624,7 +4624,7 @@ fun EditorScreen(
                                             label = { expandFillLabel(it) },
                                             onSelect = {
                                                 expandFill = it
-                                                workingEdit = Edit.Expand(expandEdges, fill = it)
+                                                workingEdit = Edit.Expand(expandEdges, fill = it, fillVersion = app.revela.core.SmartFill.VERSION)
                                             }
                                         )
                                         if (expandFill == app.revela.core.ExpandFill.SMART) {
@@ -4636,7 +4636,7 @@ fun EditorScreen(
                                         }
                                         OutlinedButton(onClick = {
                                             expandEdges = app.revela.core.ExpandEdges()
-                                            workingEdit = Edit.Expand(expandEdges, fill = expandFill)
+                                            workingEdit = Edit.Expand(expandEdges, fill = expandFill, fillVersion = app.revela.core.SmartFill.VERSION)
                                         }) { Text(stringResource(R.string.reset)) }
                                     }
 

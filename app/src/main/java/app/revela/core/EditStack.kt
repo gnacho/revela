@@ -557,7 +557,9 @@ sealed interface Edit {
          * es lo unico que habia: asi una pila guardada antes de #76 se sigue viendo igual
          * sin tener que migrar nada.
          */
-        val fill: String = ""
+        val fill: String = "",
+        /** Version del relleno inteligente ([SmartFill.VERSION]); 0 = el de antes de #439. */
+        val fillVersion: Int = 0
     ) : Edit {
         override val toolId: String get() = Tool.PERSPECTIVE
 
@@ -578,7 +580,12 @@ sealed interface Edit {
          * que existia: asi una sesion guardada antes de #41 se sigue leyendo entera sin
          * tener que migrar nada.
          */
-        val fill: String = ""
+        val fill: String = "",
+        /**
+         * Version del relleno inteligente ([SmartFill.VERSION]). 0 = el de antes de #439,
+         * con los bloques a su brillo; asi una sesion guardada antes pinta igual.
+         */
+        val fillVersion: Int = 0
     ) : Edit {
         override val toolId: String get() = Tool.EXPAND
 

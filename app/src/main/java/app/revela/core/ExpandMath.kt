@@ -42,7 +42,9 @@ object ExpandMath {
         expand(src, w, h, e, if (mirror) ExpandFill.MIRROR else ExpandFill.EDGE)
 
     /** Idem, eligiendo el relleno por su identificador ([ExpandFill]). */
-    fun expand(src: IntArray, w: Int, h: Int, e: ExpandEdges, fill: String): Triple<IntArray, Int, Int> {
+    fun expand(
+        src: IntArray, w: Int, h: Int, e: ExpandEdges, fill: String, blend: Boolean = false
+    ): Triple<IntArray, Int, Int> {
         val ec = e.clamped()
         if (ec.isEmpty()) return Triple(src.copyOf(), w, h)
         val (ow, oh) = outputSize(w, h, ec)
@@ -67,7 +69,7 @@ object ExpandMath {
                 out[y * ow + x] = src[sy * w + sx]
             }
         }
-        if (fill == ExpandFill.SMART) synthesize(out, ow, oh, src, w, h, offX, offY)
+        if (fill == ExpandFill.SMART) synthesize(out, ow, oh, src, w, h, offX, offY, blend)
         return Triple(out, ow, oh)
     }
 
@@ -92,7 +94,8 @@ object ExpandMath {
     private fun synthesize(
         out: IntArray, ow: Int, oh: Int,
         src: IntArray, w: Int, h: Int,
-        offX: Int, offY: Int
+        offX: Int, offY: Int,
+        blend: Boolean
     ) {
         val block = SmartFill.blockSize(w, h)
         val protected = BooleanArray(ow * oh)
@@ -120,7 +123,7 @@ object ExpandMath {
             by += block
         }
         pend.sortBy { it.dist }
-        SmartFill.synthesize(out, ow, oh, src, w, h, protected, pend.map { Pair(it.bx, it.by) })
+        SmartFill.synthesize(out, ow, oh, src, w, h, protected, pend.map { Pair(it.bx, it.by) }, blend)
     }
 
     /** Coordenada origen para una coordenada de salida relativa (puede ser negativa o mayor que n). */
