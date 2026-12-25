@@ -1206,6 +1206,31 @@ class EditStack(
         return if (i >= 0) (current[i] as? Edit.Heal)?.strokes.orEmpty() else emptyList()
     }
 
+    /**
+     * Deja la capa de sanado con exactamente [strokes] (o la quita si queda vacia), en un
+     * solo paso de deshacer (#421).
+     *
+     * Sustituye y no suma porque la sesion de la herramienta ya es la lista completa: al
+     * reabrir una capa se siembra con lo que tenia, y Aplicar confirma justo los trazos
+     * visibles, deshechos incluidos.
+     *
+     * Devuelve si la pila ha cambiado.
+     */
+    fun setHeal(strokes: List<HealStroke>): Boolean {
+        val current = healStrokes()
+        if (strokes.isEmpty()) {
+            return if (current.isNotEmpty()) {
+                removeTool(Tool.HEAL)
+                true
+            } else {
+                false
+            }
+        }
+        // Reabrir y confirmar sin tocar nada no debe gastar un deshacer.
+        if (strokes == current) return false
+        return apply(Edit.Heal(strokes))
+    }
+
     fun toState(): EditState = EditState(current, currentMasks, currentIds)
 
     fun toJson(): String = json.encodeToString(EditState.serializer(), toState())

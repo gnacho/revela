@@ -755,6 +755,10 @@ fun EditorScreen(
     // trazo y no se une con la anterior (#391).
     val strokeBreaks = remember { mutableStateListOf<Int>() }
     val strokeY = remember { mutableStateListOf<Float>() }
+    // Historial de la visita a Sanacion: cada trazo se sana al levantar el dedo y los botones
+    // de deshacer/rehacer de dentro de la herramienta se mueven por el de uno en uno (#421).
+    // Es solo el estado de la visita: la pila no se toca hasta Aplicar.
+    var healSession by remember { mutableStateOf(app.revela.core.HealSession()) }
 
     // AUTO (mejorar foto) + histograma
     var histBins by remember { mutableStateOf(IntArray(48)) }
@@ -941,6 +945,13 @@ fun EditorScreen(
                 strokeX.clear(); strokeBreaks.clear()
                 strokeY.clear()
             }
+            EditorTool.HEAL -> {
+                // Se siembra con la capa de sanado que ya hubiera (reabrir desde la lista
+                // retoma sus trazos), para poder deshacerlos y rehacerlos tambien (#421).
+                healSession = app.revela.core.HealSession(stack.healStrokes())
+                strokeX.clear(); strokeBreaks.clear()
+                strokeY.clear()
+            }
             EditorTool.MASK -> {
                 // Se reabre la mascara que ya tuviera la capa, para retocarla en vez de
                 // empezar de cero.
@@ -1080,6 +1091,8 @@ fun EditorScreen(
         maskTarget = null
         maskStrokes = emptyList()
         maskOpacities = emptyList()
+        // La visita a Sanacion se descarta entera, como promete la X (#421).
+        healSession = app.revela.core.HealSession()
     }
 
     fun openTool(t: EditorTool, anchors: Set<String> = emptySet()) {
@@ -1303,6 +1316,11 @@ fun EditorScreen(
         val target = maskTarget
         if (activeTool == EditorTool.MASK && target != null) {
             copy.setMask(target, pendingMask())
+        }
+        // Sanacion: la previa ensena cada trazo curado al levantar el dedo, con su deshacer y
+        // rehacer ya aplicados (#421). Es la misma llamada que hara Aplicar, sobre una copia.
+        if (activeTool == EditorTool.HEAL) {
+            copy.setHeal(healSession.visible)
         }
         return LayerList.visibleStack(copy, hiddenLayers)
     }
@@ -1761,7 +1779,7 @@ fun EditorScreen(
     // `detectedFace` esta entre las claves porque la busqueda tarda y termina DESPUES del
     // primer render: sin ella, un look con capa de Retrato se quedaba pintado con el ovalo
     // de apano hasta que el usuario tocase cualquier otra cosa (#172).
-    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImages, maskTarget, maskInverted, maskStrokes, windowKey, detectedFace, comparingTool, developBase, developReady, previewlessRaw) {
+    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImages, maskTarget, maskInverted, maskStrokes, healSession, windowKey, detectedFace, comparingTool, developBase, developReady, previewlessRaw) {
         val b = currentBase() ?: return@LaunchedEffect
         renderJob?.cancel()
         // Con el ojo de la herramienta pulsado, la pila de antes de abrirla (#370). Exige
@@ -2909,29 +2927,25 @@ fun EditorScreen(
                                 modifier = Modifier
                                     .matchParentSize()
                                     // Un toque tambien cura, como en Snapseed: "brush or tap
-                                    // unwanted spots" (#390). Es una pasada de un solo punto.
+                                    // unwanted spots" (#390). Es una pasada de un solo punto, y
+                                    // se sana en cuanto se levanta el dedo (#421).
                                     .pointerInput(Unit) {
                                         detectTapGestures(onTap = { pos ->
-                                            if (strokeX.isEmpty()) {
-                                                pendingRadius = app.revela.core.ZoomNavigator.strokeRadius(brushSize, viewScale)
-                                            } else {
-                                                strokeBreaks.add(strokeX.size)
-                                            }
+                                            pendingRadius = app.revela.core.ZoomNavigator.strokeRadius(brushSize, viewScale)
                                             val c = app.revela.core.FrameTouch.toCanvas(
                                                 pos.x / photoBoxW, pos.y / photoBoxH, g
                                             )
-                                            strokeX.add(c.first)
-                                            strokeY.add(c.second)
+                                            healSession = healSession.add(
+                                                app.revela.core.HealStroke(
+                                                    pendingRadius, listOf(c.first), listOf(c.second)
+                                                )
+                                            )
                                         })
                                     }
                                     .pointerInput(Unit) {
                                         detectDragGestures(
                                             onDragStart = { pos ->
-                                                if (strokeX.isEmpty()) {
-                                                    pendingRadius = app.revela.core.ZoomNavigator.strokeRadius(brushSize, viewScale)
-                                                } else {
-                                                    strokeBreaks.add(strokeX.size)
-                                                }
+                                                pendingRadius = app.revela.core.ZoomNavigator.strokeRadius(brushSize, viewScale)
                                                 val c = app.revela.core.FrameTouch.toCanvas(
                                                     pos.x / photoBoxW, pos.y / photoBoxH, g
                                                 )
@@ -2947,6 +2961,21 @@ fun EditorScreen(
                                                 )
                                                 strokeX.add(c.first)
                                                 strokeY.add(c.second)
+                                            },
+                                            // Al levantar el dedo el trazo se sana ya, no al
+                                            // pulsar un boton (#421).
+                                            onDragEnd = {
+                                                if (strokeX.isNotEmpty()) {
+                                                    healSession = healSession.add(
+                                                        app.revela.core.HealStroke(
+                                                            pendingRadius,
+                                                            strokeX.toList(),
+                                                            strokeY.toList()
+                                                        )
+                                                    )
+                                                    strokeX.clear()
+                                                    strokeY.clear()
+                                                }
                                             }
                                         )
                                     }
@@ -4249,27 +4278,17 @@ fun EditorScreen(
                                                 app.revela.core.ParamFormat.percentValue((brushSize * 100).toInt())
                                             )
                                         )
+                                        // Deshacer y rehacer de dentro de la herramienta: se
+                                        // mueven por los trazos curados de uno en uno (#421).
                                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            Button(
-                                                onClick = {
-                                                    if (strokeX.isNotEmpty()) {
-                                                        stack.applyHealStrokes(
-                                                            app.revela.core.PendingStrokes.split(
-                                                                strokeX, strokeY, strokeBreaks, pendingRadius
-                                                            )
-                                                        )
-                                                        stackVersion++
-                                                        strokeX.clear(); strokeBreaks.clear()
-                                                        strokeY.clear()
-                                                        persistSession()
-                                                    }
-                                                },
-                                                enabled = strokeX.isNotEmpty()
-                                            ) { Text(stringResource(R.string.heal_area)) }
-                                            OutlinedButton(onClick = {
-                                                strokeX.clear(); strokeBreaks.clear()
-                                                strokeY.clear()
-                                            }) { Text(stringResource(R.string.discard_stroke)) }
+                                            IconButton(
+                                                onClick = { healSession = healSession.undo() },
+                                                enabled = healSession.canUndo
+                                            ) { Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo), tint = Ui.icon) }
+                                            IconButton(
+                                                onClick = { healSession = healSession.redo() },
+                                                enabled = healSession.canRedo
+                                            ) { Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo), tint = Ui.icon) }
                                         }
                                     }
 
@@ -6315,6 +6334,15 @@ fun EditorScreen(
                     EditorTool.BRUSH -> {
                         strokeX.clear(); strokeBreaks.clear()
                         strokeY.clear()
+                    }
+                    EditorTool.HEAL -> {
+                        // Aplicar mete todos los trazos visibles de la visita como un unico
+                        // paso de deshacer; Cancelar (la X) los descarta sin tocar la pila
+                        // (#421). Es la misma llamada que ya ensenaba la previa.
+                        if (stack.setHeal(healSession.visible)) {
+                            stackVersion++
+                            persistSession()
+                        }
                     }
                     EditorTool.MASK -> {
                         maskTarget?.let { id ->
