@@ -92,7 +92,9 @@ internal object DngDevelop {
         var g = 0.0
         for (iter in 0 until 30) {
             val t = cct(xy[0], xy[1])
-            g = if (interpolate) weight(t, t1!!, t2!!) else 0.0
+            // weight() es el peso de la matriz 1 (spec DNG), y lerp9(m1, m2, g) da m2 con
+            // g = 1: g tiene que ser el peso de la matriz 2 (#431).
+            g = if (interpolate) 1.0 - weight(t, t1!!, t2!!) else 0.0
             val inv = inverse3(xyzToCamera(info, g)) ?: return null
             val xyz = mulVec3(inv, asn)
             val sum = xyz[0] + xyz[1] + xyz[2]

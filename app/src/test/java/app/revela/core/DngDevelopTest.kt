@@ -33,7 +33,11 @@ class DngDevelopTest {
         linearization: IntArray? = null,
         deltaH: IntArray? = null,
         deltaV: IntArray? = null,
-        cfaPattern: IntArray = intArrayOf(0, 1, 1, 2)
+        cfaPattern: IntArray = intArrayOf(0, 1, 1, 2),
+        cm1: IntArray = identitySr,
+        ill1: Int = 21,
+        cm2: IntArray? = null,
+        ill2: Int = 0
     ): ByteArray {
         val little = true
         val b = DngFixture.DngBuilder(little)
@@ -50,12 +54,17 @@ class DngDevelopTest {
         b.ifd0Bytes(DngFixture.TAG_AS_SHOT_NEUTRAL, DngFixture.TYPE_RATIONAL,
             DngFixture.encRational(little, *asnNumDen))
         b.ifd0Bytes(DngFixture.TAG_COLOR_MATRIX1, DngFixture.TYPE_SRATIONAL,
-            DngFixture.encSRational(little, *identitySr))
+            DngFixture.encSRational(little, *cm1))
+        if (cm2 != null) {
+            b.ifd0Bytes(DngFixture.TAG_COLOR_MATRIX2, DngFixture.TYPE_SRATIONAL,
+                DngFixture.encSRational(little, *cm2))
+            b.ifd0Longs(DngFixture.TAG_CAL_ILLUMINANT2, DngFixture.TYPE_SHORT, ill2.toLong())
+        }
         if (useForwardMatrix) {
             b.ifd0Bytes(DngFixture.TAG_FORWARD_MATRIX1, DngFixture.TYPE_SRATIONAL,
                 DngFixture.encSRational(little, *srgbToXyz))
         }
-        b.ifd0Longs(DngFixture.TAG_CAL_ILLUMINANT1, DngFixture.TYPE_SHORT, 21)
+        b.ifd0Longs(DngFixture.TAG_CAL_ILLUMINANT1, DngFixture.TYPE_SHORT, ill1.toLong())
         b.ifd0Longs(DngFixture.TAG_SUB_IFDS, DngFixture.TYPE_LONG, b.subRef())
 
         b.rawLongs(DngFixture.TAG_IMAGE_WIDTH, DngFixture.TYPE_SHORT, width.toLong())
@@ -417,6 +426,31 @@ class DngDevelopTest {
         // Fuera del rango se recorta a [0,1].
         assertEquals(1.0, DngDevelop.weight(2000.0, t1, t2), 1e-9)
         assertEquals(0.0, DngDevelop.weight(10000.0, t1, t2), 1e-9)
+    }
+
+    @Test
+    fun `una escena D65 usa la matriz calibrada en D65 aunque haya otra de tungsteno`() {
+        // #431: el peso de la matriz 1 se aplicaba a la matriz 2. Con la matriz D65 como
+        // identidad y el neutro de D65, el resultado debe ser el de la matriz D65 sola, sea
+        // cual sea el orden de las dos matrices en el fichero.
+        val tungsten = intArrayOf(
+            15, 10, -3, 10, -2, 10,
+            -2, 10, 12, 10, 0, 1,
+            1, 10, -4, 10, 13, 10
+        )
+        val asn = doubleArrayOf(0.95047, 1.0, 1.08883)
+        val flat = IntArray(16) { 100 }
+        fun matrices(dng: ByteArray) =
+            DngDevelop.colorMatrices(DngRaw.inspect(DngFixture.Bytes(dng))!!)!!.matrix
+        val solo = matrices(developDng(4, 4, 8, flat, 255, asn = asn))
+        val aPrimero = matrices(developDng(4, 4, 8, flat, 255, asn = asn,
+            cm1 = tungsten, ill1 = 17, cm2 = identitySr, ill2 = 21))
+        val d65Primero = matrices(developDng(4, 4, 8, flat, 255, asn = asn,
+            cm1 = identitySr, ill1 = 21, cm2 = tungsten, ill2 = 17))
+        for (i in 0 until 9) {
+            assertEquals(solo[i], aPrimero[i], 1e-3, "A primero, elemento $i")
+            assertEquals(solo[i], d65Primero[i], 1e-3, "D65 primero, elemento $i")
+        }
     }
 
     @Test
