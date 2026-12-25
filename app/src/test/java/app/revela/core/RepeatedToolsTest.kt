@@ -227,20 +227,20 @@ class RepeatedToolsTest {
     }
 
     @Test
-    fun `la doble exposicion del menu no crea una segunda capa`() {
-        // #416: la doble exposicion es de una sola capa en esta fase. Abrirla desde el menu
-        // la ancla a su capa existente, asi que el commit la reemplaza en su sitio.
+    fun `la doble exposicion del menu crea una segunda capa como el resto`() {
+        // #416: la doble exposicion es repetible. Abrirla desde el menu no la ancla a su capa
+        // existente, asi que el commit crea una capa nueva en vez de reemplazarla.
         val stack = EditStack()
         stack.apply(Edit.DoubleExpo(opacity = 0.5f, uri = "content://x"))
         val existing = stack.layerIds.single()
 
         stack.beginStep(app.revela.openStepAnchors(stack, app.revela.EditorTool.DOUBLE_EXPO, emptySet()))
-        stack.apply(Edit.DoubleExpo(opacity = 0.8f, uri = "content://x"))
+        stack.apply(Edit.DoubleExpo(opacity = 0.8f, uri = "content://y"))
         stack.endStep()
 
-        assertEquals(1, stack.edits.count { it is Edit.DoubleExpo }, "sigue habiendo una sola capa")
-        assertEquals(existing, stack.layerIds.single(), "y es la misma capa, reemplazada")
-        assertEquals(0.8f, (stack.edits.single() as Edit.DoubleExpo).opacity, 1e-6f)
+        assertEquals(2, stack.edits.count { it is Edit.DoubleExpo }, "ahora conviven dos capas")
+        assertEquals(existing, stack.layerIds.first(), "la primera conserva su id")
+        assertEquals(0.8f, (stack.edits.last() as Edit.DoubleExpo).opacity, 1e-6f)
     }
 
     @Test

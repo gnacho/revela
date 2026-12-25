@@ -4,12 +4,10 @@ import app.revela.core.Edit
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Las segundas fotos de las miniaturas del carrusel de estilos (#198).
+ * Las segundas fotos de las miniaturas del carrusel de estilos (#198, #416).
  *
  * Medido antes del arreglo, con un estilo cuyo unico efecto era una mezcla al 100%: la
  * miniatura marcaba 155,2 de brillo medio, la foto sin tocar 159,4 y la foto con el estilo
@@ -29,8 +27,9 @@ class StyleOverlaysTest {
     fun `una pila con doble exposicion trae su foto`() = runTest {
         val abiertas = mutableListOf<String>()
         val cache = StyleOverlays { u -> abiertas.add(u); imagen() }
-        assertNotNull(
-            cache.forEdits(listOf(Edit.Exposure(0.3f), dobleExpo(FOTO))),
+        val fotos = cache.forEdits(listOf(Edit.Exposure(0.3f), dobleExpo(FOTO)))
+        assertEquals(
+            setOf(FOTO), fotos.keys,
             "la miniatura tiene que poder pintar la mezcla, como ya hace la tarjeta de la biblioteca"
         )
         assertEquals(listOf(FOTO), abiertas, "y la foto que abre es la de la capa")
@@ -40,7 +39,9 @@ class StyleOverlaysTest {
     fun `una pila sin doble exposicion no abre ninguna foto`() = runTest {
         var abiertas = 0
         val cache = StyleOverlays { abiertas++; imagen() }
-        assertNull(cache.forEdits(listOf(Edit.Exposure(0.3f), Edit.Vignette(strength = 0.4f))))
+        assertTrue(
+            cache.forEdits(listOf(Edit.Exposure(0.3f), Edit.Vignette(strength = 0.4f))).isEmpty()
+        )
         assertEquals(0, abiertas, "un estilo normal no puede pagar por abrir nada")
         assertEquals(0, cache.opened)
     }
@@ -50,7 +51,7 @@ class StyleOverlaysTest {
         // Lo que son las sesiones anteriores a #126: una doble exposicion sin con que hacerla.
         var abiertas = 0
         val cache = StyleOverlays { abiertas++; imagen() }
-        assertNull(cache.forEdits(listOf(dobleExpo(null))))
+        assertTrue(cache.forEdits(listOf(dobleExpo(null))).isEmpty())
         assertEquals(0, abiertas, "no hay uri que abrir")
     }
 
@@ -79,26 +80,34 @@ class StyleOverlaysTest {
         // abrirla en cada repintado de la tira, para siempre.
         var intentos = 0
         val cache = StyleOverlays { intentos++; null }
-        repeat(4) { assertNull(cache.forEdits(listOf(dobleExpo(FOTO)))) }
+        repeat(4) { assertTrue(cache.forEdits(listOf(dobleExpo(FOTO))).isEmpty()) }
         assertEquals(1, intentos, "se intenta una vez y se recuerda que no esta")
     }
 
     @Test
-    fun `manda la primera capa de doble exposicion, igual que en el editor`() = runTest {
-        // El pase mezcla una sola, asi que el criterio tiene que ser uno solo. El editor
-        // coge la primera, y la miniatura tiene que ensenar eso mismo.
+    fun `cada capa de doble exposicion trae su propia foto`() = runTest {
+        // #416: ya no hay una unica foto por pila, cada capa mezcla la suya.
         val abiertas = mutableListOf<String>()
         val cache = StyleOverlays { u -> abiertas.add(u); imagen() }
-        cache.forEdits(listOf(dobleExpo(FOTO), Edit.Exposure(0.2f), dobleExpo(OTRA)))
-        assertEquals(listOf(FOTO), abiertas)
+        val fotos = cache.forEdits(listOf(dobleExpo(FOTO), Edit.Exposure(0.2f), dobleExpo(OTRA)))
+        assertEquals(setOf(FOTO, OTRA), fotos.keys, "dos capas, dos fotos")
+        assertEquals(listOf(FOTO, OTRA), abiertas)
     }
 
     @Test
-    fun `uriIn es el criterio y dice lo mismo`() {
-        assertEquals(FOTO, Edit.DoubleExpo.uriIn(listOf(Edit.Exposure(0.1f), dobleExpo(FOTO))))
-        assertEquals(FOTO, Edit.DoubleExpo.uriIn(listOf(dobleExpo(FOTO), dobleExpo(OTRA))))
-        assertNull(Edit.DoubleExpo.uriIn(listOf(Edit.Exposure(0.1f))), "sin capa no hay foto")
-        assertNull(Edit.DoubleExpo.uriIn(listOf(dobleExpo(null))), "una capa sin foto tampoco")
+    fun `neededUris lista las fotos de cada capa`() {
+        assertEquals(
+            listOf(FOTO), Edit.DoubleExpo.neededUris(listOf(Edit.Exposure(0.1f), dobleExpo(FOTO)))
+        )
+        assertEquals(
+            listOf(FOTO, OTRA), Edit.DoubleExpo.neededUris(listOf(dobleExpo(FOTO), dobleExpo(OTRA)))
+        )
+        assertTrue(
+            Edit.DoubleExpo.neededUris(listOf(Edit.Exposure(0.1f))).isEmpty(), "sin capa no hay foto"
+        )
+        assertTrue(
+            Edit.DoubleExpo.neededUris(listOf(dobleExpo(null))).isEmpty(), "una capa sin foto tampoco"
+        )
     }
 
     @Test

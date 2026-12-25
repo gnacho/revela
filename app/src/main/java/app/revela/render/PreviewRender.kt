@@ -212,7 +212,9 @@ object PreviewRender {
         // texto (#137, #140). El recorte NO se hornea: la ventana es lo que dice que trozo
         // del lienzo va a sobrevivir.
         geometry: app.revela.core.GeometryModel,
-        overlay: BaseImage? = null,
+        // Segundas fotos de doble exposicion por uri de capa (#416). Cada capa mezcla la
+        // suya, asi que llegan todas, no una sola para la pila.
+        overlays: Map<String, BaseImage> = emptyMap(),
         // La cara de ESTA foto, para las capas de Retrato que traiga un look (#172). La
         // busca el editor una sola vez y la pasa; null deja el ovalo de fabrica.
         face: app.revela.core.PortraitMath.Face? = null
@@ -245,13 +247,13 @@ object PreviewRender {
             baked.recycle()
             t
         }
-        val overlayFrame = if (stack.edits.any { it is Edit.DoubleExpo }) {
-            overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
-        } else null
+        val overlayFrames = if (stack.edits.any { it is Edit.DoubleExpo }) {
+            overlays.mapValues { (_, img) -> app.revela.core.OverlayFrame(img.pixels, img.width, img.height) }
+        } else emptyMap()
         // El pase devuelve el lienzo porque Expand lo puede agrandar a mitad de la pila
         // (#275); sin Expand sale el mismo que entro.
         val (gFrame, gW, gH) = FramePipeline.apply(
-            frame, fw, fh, stack, stack.edits, overlay = overlayFrame,
+            frame, fw, fh, stack, stack.edits, overlays = overlayFrames,
             window = app.revela.core.FrameWindow.of(geometry, fw, fh), face = face,
             // El giro ya esta horneado unas lineas mas arriba y las caras hablan del lienzo
             // de antes, asi que el pase necesita saber cuanto se ha girado (#176) y cuanto se

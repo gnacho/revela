@@ -63,7 +63,9 @@ object FramePipeline {
         stack: EditStack,
         edits: List<Edit> = stack.edits,
         identity: Boolean = false,
-        overlay: OverlayFrame? = null,
+        // Segundas fotos de doble exposicion por uri de capa (#416). Cada capa mezcla la
+        // suya, asi que el pase las recibe por uri en vez de una sola para toda la pila.
+        overlays: Map<String, OverlayFrame> = emptyMap(),
         masks: Map<String, LayerMask> = stack.layerMasks,
         // Trozo del lienzo que sobrevive al recorte; los pases con tamano o centro propio
         // se miden contra el, no contra el lienzo entero (#130, #137). Null = el lienzo.
@@ -176,7 +178,8 @@ object FramePipeline {
                         HealMath.inpaint(pixels, HealMath.buildMask(e.strokes, w, h, window), w, h)
                     }
 
-                is Edit.DoubleExpo ->
+                is Edit.DoubleExpo -> {
+                    val overlay = overlays[e.uri]
                     if (overlay != null) {
                         FrameMath.applyDoubleExpo(
                             pixels, overlay.pixels, overlay.w, overlay.h, w, h,
@@ -184,6 +187,7 @@ object FramePipeline {
                             window
                         )
                     }
+                }
 
                 is Edit.Bnw -> applyBnw(pixels, e.filter, e.brightness, e.contrast, e.grain, w, h)
                 is Edit.Develop -> FrameMath.applyDetails(pixels, w, h, e.structure, 0f)

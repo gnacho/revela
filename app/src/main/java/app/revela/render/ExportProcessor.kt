@@ -53,7 +53,10 @@ object ExportProcessor {
         geometry: GeometryModel,
         options: ExportOptions,
         hidden: Set<String>,
-        overlay: BaseImage? = null,
+        // Segundas fotos de doble exposicion por uri de capa (#416). La exportacion
+        // redecodifica cada una a resolucion de fichero; estas son el respaldo del editor
+        // por si alguna ya no se puede abrir.
+        overlays: Map<String, BaseImage> = emptyMap(),
         // La MISMA cara que uso la previa, no una que se busque aqui: buscarla otra vez
         // sobre el fichero a tamano completo da un radio un 3% distinto, y el editor y el
         // fichero tienen que contar lo mismo (#172).
@@ -65,7 +68,7 @@ object ExportProcessor {
         var ultimo: Throwable? = null
         repeat(MAX_RENDER_ATTEMPTS) { intento ->
             val r = exportOnce(
-                context, sourceUri, fullStack, geometry, options, hidden, overlay, intento, face,
+                context, sourceUri, fullStack, geometry, options, hidden, overlays, intento, face,
                 previewlessRaw
             )
             val fallo = r.exceptionOrNull()
@@ -90,7 +93,7 @@ object ExportProcessor {
          * estaba mirando, y quien exporta es quien sabe que hay oculto.
          */
         hidden: Set<String>,
-        overlay: BaseImage?,
+        overlays: Map<String, BaseImage>,
         /** 0 es el tamano pedido; cada incremento parte el lado por dos. */
         intento: Int,
         face: app.revela.core.PortraitMath.Face?,
@@ -248,18 +251,22 @@ object ExportProcessor {
             // foto que se esta editando: la que trae el editor viene acotada a
             // PREVIEW_MAX_SIDE, y mezclarla tal cual metia en el fichero una imagen
             // ampliada desde 1440 px. Medido en un damero, el detalle de 2 px del fichero
-            // desaparecia entero y el de 4 px se quedaba en un tercio (#128).
-            val expo = Edit.DoubleExpo.layerIn(stack.edits)
-            val overlayFrame = if (expo != null) {
-                decodeOverlay(resolver, expo.uri, maxOf(frameW, frameH))
+            // desaparecia entero y el de 4 px se quedaba en un tercio (#128). Cada capa
+            // decodifica la SUYA, y la misma uri se decodifica una sola vez (#416).
+            val overlayFrames = HashMap<String, app.revela.core.OverlayFrame>()
+            for (expo in stack.edits.filterIsInstance<Edit.DoubleExpo>()) {
+                val uri = expo.uri ?: continue
+                if (overlayFrames.containsKey(uri)) continue
+                val frame = decodeOverlay(resolver, uri, maxOf(frameW, frameH))
                     // Si la 2a foto ya no se puede abrir, mejor la que tenga cargada el
                     // editor que perder la capa en silencio.
-                    ?: overlay?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
-            } else null
+                    ?: overlays[uri]?.let { app.revela.core.OverlayFrame(it.pixels, it.width, it.height) }
+                if (frame != null) overlayFrames[uri] = frame
+            }
             // El lienzo ya viene con los cuartos de vuelta y el enderezado horneados, igual
             // que en la previa, asi que la ventana es solo el recorte (#137).
             val (gFrame, gW, gH) = FramePipeline.apply(
-                framePixels, frameW, frameH, stack, overlay = overlayFrame,
+                framePixels, frameW, frameH, stack, overlays = overlayFrames,
                 window = app.revela.core.FrameWindow.of(geometry, frameW, frameH), face = face,
                 // Solo los cuartos de vuelta de la GEOMETRIA, no los del EXIF: la cara se
                 // midio sobre el base del editor, que ya venia con la orientacion EXIF
