@@ -185,8 +185,11 @@ import app.revela.core.WelcomeStore
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sin
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1360,6 +1363,16 @@ fun EditorScreen(
         if (activeTool == EditorTool.HEAL) {
             copy.setHeal(healSession.visible)
         }
+        // Pincel: las pasadas aun sin aplicar, con la misma cuenta que el boton, para que el
+        // efecto se vea segun se pinta (#455) y no solo al pulsar Aplicar.
+        if (activeTool == EditorTool.BRUSH && strokeX.isNotEmpty()) {
+            app.revela.core.PendingStrokes.brushLayer(
+                copy.edits.filterIsInstance<Edit.Brush>().lastOrNull { it.param == brushParam },
+                brushParam, strokeX, strokeY, strokeBreaks, pendingRadius, brushAmount
+            )?.let { capa ->
+                if (app.revela.core.BrushStrokes.isEmpty(capa)) copy.removeTool(capa.toolId) else copy.apply(capa)
+            }
+        }
         return LayerList.visibleStack(copy, hiddenLayers)
     }
 
@@ -1817,7 +1830,7 @@ fun EditorScreen(
     // `detectedFace` esta entre las claves porque la busqueda tarda y termina DESPUES del
     // primer render: sin ella, un look con capa de Retrato se quedaba pintado con el ovalo
     // de apano hasta que el usuario tocase cualquier otra cosa (#172).
-    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImages, maskTarget, maskInverted, maskStrokes, healSession, windowKey, detectedFace, comparingTool, developBase, developReady, previewlessRaw) {
+    LaunchedEffect(base, stackVersion, workingAdj, workingPoint, workingVignette, activeTool, showOriginal, tuneParam, workingEdit, workingRemoval, overlayImages, maskTarget, maskInverted, maskStrokes, healSession, windowKey, detectedFace, comparingTool, developBase, developReady, previewlessRaw, strokeX.isEmpty(), brushParam, brushAmount) {
         val b = currentBase() ?: return@LaunchedEffect
         renderJob?.cancel()
         // Con el ojo de la herramienta pulsado, la pila de antes de abrirla (#370). Exige
@@ -1838,6 +1851,39 @@ fun EditorScreen(
             previewBakedTurns = quarter
             previewGeometry = snapshotGeometry
         }
+    }
+
+    // Previa en vivo del trazo en curso (#455), en Pincel y en la mascara de capa. El render
+    // de arriba cancela el anterior a cada cambio: con un punto nuevo por evento de arrastre
+    // no acabaria ninguno hasta levantar el dedo. Aqui se encadenan: mientras uno pinta se
+    // juntan los puntos que lleguen, y al acabar se lanza otro con el trazo mas reciente.
+    // Al vaciarse el trazo (aplicar, descartar, levantar en la mascara) manda el de arriba,
+    // que tiene strokeX.isEmpty() entre sus claves.
+    LaunchedEffect(activeTool) {
+        if (!app.revela.core.LiveStroke.previews(activeTool?.id)) return@LaunchedEffect
+        snapshotFlow { strokeX.size }
+            .filter { it > 0 }
+            .conflate()
+            .collect {
+                val b = currentBase() ?: return@collect
+                val snapshotStack = renderStack()
+                val quarter = renderTurns
+                val snapshotGeometry = geometry.copy(quarterTurns = quarter)
+                val mezclas = loadedOverlays()
+                val bmp = withContext(Dispatchers.Default) {
+                    PreviewRender.render(
+                        b, snapshotStack, quarter, showOriginal, snapshotGeometry,
+                        mezclas, detectedFace
+                    )
+                }
+                // Si el trazo ya se aplico o descarto mientras pintaba, este render es viejo.
+                if (strokeX.isNotEmpty()) {
+                    preview = bmp
+                    previewBakedDeg = snapshotGeometry.totalRotationDeg
+                    previewBakedTurns = quarter
+                    previewGeometry = snapshotGeometry
+                }
+            }
     }
 
     // Superposicion roja del alcance selectivo (#424): se recalcula cuando cambia el radio
@@ -4816,19 +4862,10 @@ fun EditorScreen(
                                                             .filterIsInstance<Edit.Brush>()
                                                             .lastOrNull { it.param == brushParam }
                                                         // Una pincelada por pasada (#391).
-                                                        val pasadas = app.revela.core.PendingStrokes.split(
-                                                            strokeX, strokeY, strokeBreaks, pendingRadius
-                                                        )
-                                                        val capa = pasadas.drop(1).fold(
-                                                            app.revela.core.BrushStrokes.with(
-                                                                previous = previa,
-                                                                param = brushParam,
-                                                                stroke = pasadas.first(),
-                                                                amount = brushAmount
-                                                            )
-                                                        ) { acc, st ->
-                                                            app.revela.core.BrushStrokes.with(acc, brushParam, st, brushAmount)
-                                                        }
+                                                        val capa = app.revela.core.PendingStrokes.brushLayer(
+                                                            previa, brushParam, strokeX, strokeY,
+                                                            strokeBreaks, pendingRadius, brushAmount
+                                                        )!!
                                                         // Borrar hasta dejarlo todo a cero quita
                                                         // la capa: si no, quedaria en la lista
                                                         // una capa que no pinta nada.
