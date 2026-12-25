@@ -285,9 +285,7 @@
     <string name="size_original">Original</string>
     <string name="size_px">%1$d px</string>
     <string name="export_image">Exportar imagen</string>
-    <string name="share_after_export">Compartir tras exportar</string>
-    <string name="export_save_hint">Se guarda en Imágenes/revela.</string>
-    <string name="export">Exportar</string>
+    <string name="export_save_hint">Guardar la deja en Imágenes/revela. Compartir la envía sin guardar copia.</string>
     <string name="customize_toolbar">Personalizar barra de herramientas</string>
     <string name="customize_toolbar_short">Personalizar</string>
     <string name="remove_from_favorites">Quitar de favoritos</string>
