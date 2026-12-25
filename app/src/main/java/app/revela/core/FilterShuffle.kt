@@ -63,4 +63,28 @@ object FilterShuffle {
         seed = random.nextInt(),
         style = RetroluxStyle.ids[random.nextInt(RetroluxStyle.ids.size)]
     )
+
+    /**
+     * Volver a tocar el estilo de Retrolux que ya esta elegido (#476). La ayuda de Snapseed:
+     * "Tap the icon again to randomize the options within that same style". Se sortean los
+     * deslizadores y la semilla (donde caen rozones y fugas) en las mismas franjas que el
+     * dado, pero el estilo se queda.
+     */
+    fun retroluxVariation(cur: Edit.Retrolux, random: Random): Edit.Retrolux =
+        retrolux(random).copy(style = cur.style, seed = otherSeed(cur.seed, random))
+
+    /**
+     * Volver a tocar el estilo de Grunge que ya esta elegido (#476). La ayuda de Snapseed:
+     * "Tap the icon again to randomize the placement of the texture". Solo cambia la
+     * semilla, que es la que coloca la textura: los deslizadores son del usuario.
+     */
+    fun grungeVariation(cur: Edit.Grunge, random: Random): Edit.Grunge =
+        cur.copy(seed = otherSeed(cur.seed, random))
+
+    /** Una semilla distinta de [old]: repetir la misma dejaria el toque sin efecto visible. */
+    private fun otherSeed(old: Int, random: Random): Int {
+        var s = random.nextInt()
+        while (s == old) s = random.nextInt()
+        return s
+    }
 }

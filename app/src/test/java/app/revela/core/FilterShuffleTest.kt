@@ -139,4 +139,24 @@ class FilterShuffleTest {
             }
         }
     }
+
+    @Test
+    fun `volver a tocar el estilo de Retrolux sortea sus opciones sin cambiar de estilo`() {
+        val cur = Edit.Retrolux(strength = 0.5f, style = RetroluxStyle.ids.last(), seed = 7)
+        val r = kotlin.random.Random(3)
+        repeat(20) {
+            val v = FilterShuffle.retroluxVariation(cur, r)
+            kotlin.test.assertEquals(cur.style, v.style, "el estilo se queda (#476)")
+            kotlin.test.assertTrue(v.seed != cur.seed, "y la semilla cambia")
+            kotlin.test.assertTrue(v.strength in 0.3f..0.8f)
+        }
+    }
+
+    @Test
+    fun `volver a tocar el estilo de Grunge solo recoloca la textura`() {
+        val cur = Edit.Grunge(strength = 0.6f, texture = 0.4f, blur = 0.2f, seed = 7)
+        val v = FilterShuffle.grungeVariation(cur, kotlin.random.Random(3))
+        kotlin.test.assertEquals(cur.copy(seed = v.seed), v, "los deslizadores son del usuario (#476)")
+        kotlin.test.assertTrue(v.seed != cur.seed)
+    }
 }
