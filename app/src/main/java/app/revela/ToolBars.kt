@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -291,7 +292,9 @@ fun ToolsGrid(
     favorites: Set<String> = emptySet(),
     onToggleFavorite: (String) -> Unit = {},
     onSelect: (EditorTool) -> Unit,
-    showDevelop: Boolean = true
+    showDevelop: Boolean = true,
+    /** Alto (px) de la rejilla entera, sin el tope del scroll (#494). */
+    onContentHeight: (Int) -> Unit = {}
 ) {
     val tools = toolCatalog(showDevelop)
     Column(
@@ -304,6 +307,8 @@ fun ToolsGrid(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                // Dentro del scroll el contenido se mide sin tope: es la rejilla entera.
+                .onSizeChanged { onContentHeight(it.height) }
                 .padding(horizontal = 6.dp, vertical = 10.dp)
         ) {
             tools.chunked(app.revela.core.ToolsGrid.COLUMNS).forEach { rowTools ->
