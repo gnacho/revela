@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 35 mm film cartridge. Colours match the brand palette; artwork fits the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.93"
+        android:scaleY="0.93"
+        android:translateX="4.524"
+        android:translateY="5.454">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M50.500 34H79a3.4 3.4 0 0 1 3.4 3.4V70.600a3.4 3.4 0 0 1-3.4 3.4H50.500ZM55.699999999999996 37.2h2.8a1.3 1.3 0 0 1 1.3 1.3v1.8a1.3 1.3 0 0 1-1.3 1.3h-2.8a1.3 1.3 0 0 1-1.3-1.3v-1.8a1.3 1.3 0 0 1 1.3-1.3ZM64.7 37.2h2.8a1.3 1.3 0 0 1 1.3 1.3v1.8a1.3 1.3 0 0 1-1.3 1.3h-2.8a1.3 1.3 0 0 1-1.3-1.3v-1.8a1.3 1.3 0 0 1 1.3-1.3ZM73.7 37.2h2.8a1.3 1.3 0 0 1 1.3 1.3v1.8a1.3 1.3 0 0 1-1.3 1.3h-2.8a1.3 1.3 0 0 1-1.3-1.3v-1.8a1.3 1.3 0 0 1 1.3-1.3ZM55.699999999999996 66.4h2.8a1.3 1.3 0 0 1 1.3 1.3v1.8a1.3 1.3 0 0 1-1.3 1.3h-2.8a1.3 1.3 0 0 1-1.3-1.3v-1.8a1.3 1.3 0 0 1 1.3-1.3ZM64.7 66.4h2.8a1.3 1.3 0 0 1 1.3 1.3v1.8a1.3 1.3 0 0 1-1.3 1.3h-2.8a1.3 1.3 0 0 1-1.3-1.3v-1.8a1.3 1.3 0 0 1 1.3-1.3ZM73.7 66.4h2.8a1.3 1.3 0 0 1 1.3 1.3v1.8a1.3 1.3 0 0 1-1.3 1.3h-2.8a1.3 1.3 0 0 1-1.3-1.3v-1.8a1.3 1.3 0 0 1 1.3-1.3ZM55.6 44.400H76.6a1.8 1.8 0 0 1 1.8 1.8V56.200H53.8V46.200a1.8 1.8 0 0 1 1.8-1.8Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M59.9 56.2a6.2 6.2 0 0 1 12.4 0Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M33.6 23.4h7.8a2.2 2.2 0 0 1 2.2 2.2V31H31.4V25.6a2.2 2.2 0 0 1 2.2-2.2Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M27.4 28.6H47.6a2.9 2.9 0 0 1 2.9 2.9v1.6a2.9 2.9 0 0 1-2.9 2.9H27.4a2.9 2.9 0 0 1-2.9-2.9V31.500a2.900 2.900 0 0 1 2.900-2.900Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M27.4 72H47.6a2.9 2.9 0 0 1 2.9 2.9v1.6a2.9 2.9 0 0 1-2.9 2.9H27.4a2.9 2.9 0 0 1-2.9-2.9V74.900a2.900 2.900 0 0 1 2.900-2.900Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M27 37.500H34.400V70.500H27Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M46.600 37.500H49V70.500H46.600Z" />
+    </group>
+</vector>
