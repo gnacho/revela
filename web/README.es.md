@@ -24,6 +24,10 @@ compilación: la carpeta se sirve tal cual.
 - `fdroid-qr.svg` codifica la dirección y la huella de `fdroid.cloudless.club`,
   el repositorio de todas las apps de cloudless.club.
 - La letra es Familjen Grotesk, con licencia OFL (`familjen-OFL.txt`).
+- En la página corren dos contadores sin cookies: GoatCounter en
+  `stats.revela.cloudless.club` y Umami en `stat.domatix.com`. Ninguno pone
+  cookies ni toca el almacenamiento local, así que la página no necesita
+  banner de consentimiento.
 
 Para probarla en local:
 

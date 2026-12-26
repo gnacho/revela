@@ -24,6 +24,9 @@ the folder is served as is.
 - `fdroid-qr.svg` encodes the address and fingerprint of `fdroid.cloudless.club`,
   the repository of all the cloudless.club apps.
 - The typeface is Familjen Grotesk, under the OFL (`familjen-OFL.txt`).
+- Two cookieless counters run on the page: GoatCounter on
+  `stats.revela.cloudless.club` and Umami on `stat.domatix.com`. Neither sets a
+  cookie nor touches local storage, so the page needs no consent banner.
 
 To try it locally:
 
