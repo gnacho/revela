@@ -32,8 +32,8 @@ android {
         applicationId = "club.cloudless.revela"
         minSdk = 29
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.2.5"
+        versionCode = 14
+        versionName = "0.2.6-beta1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
