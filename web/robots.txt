@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://revela.cloudless.club/sitemap.xml

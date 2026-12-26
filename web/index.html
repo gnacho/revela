@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>revela for Android: edit your photos on your phone</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A free, open source photo editor for Android with 29 tools. No account, no cloud, no ads: your photos never leave your phone.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="canonical" href="https://revela.cloudless.club/">
+<link rel="alternate" hreflang="en" href="https://revela.cloudless.club/">
+<link rel="alternate" hreflang="es" href="https://revela.cloudless.club/?lang=es">
+<link rel="alternate" hreflang="x-default" href="https://revela.cloudless.club/">
+<meta name="theme-color" content="#1e130d">
+<meta property="og:type" content="website"><meta property="og:site_name" content="revela">
+<meta property="og:locale" content="en_US"><meta property="og:locale:alternate" content="es_ES">
+<meta property="og:title" content="revela for Android: edit your photos on your phone"><meta property="og:description" content="A free, open source photo editor for Android with 29 tools. No account, no cloud, no ads: your photos never leave your phone.">
+<meta property="og:url" content="https://revela.cloudless.club/"><meta property="og:image" content="https://revela.cloudless.club/social-en.jpg">
+<meta property="og:image:width" content="1600"><meta property="og:image:height" content="900"><meta property="og:image:alt" content="revela: edit your photos. They never leave your phone."><meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="revela for Android: edit your photos on your phone"><meta name="twitter:description" content="A free, open source photo editor for Android with 29 tools. No account, no cloud, no ads: your photos never leave your phone.">
+<meta name="twitter:image" content="https://revela.cloudless.club/social-en.jpg"><meta name="twitter:image:alt" content="revela: edit your photos. They never leave your phone.">
+<link rel="preload" href="familjen.woff2" as="font" type="font/woff2" crossorigin>
+<script data-goatcounter="https://stats.revela.cloudless.club/count" async src="https://stats.revela.cloudless.club/count.js"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"revela","operatingSystem":"Android","applicationCategory":"MultimediaApplication","description":"A free, open source photo editor for Android with 29 tools. No account, no cloud, no ads: your photos never leave your phone.","inLanguage":["en","es"],"url":"https://revela.cloudless.club/","license":"https://github.com/gnacho/revela/blob/main/LICENSE","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"image":"https://revela.cloudless.club/social-en.jpg","downloadUrl":"https://github.com/gnacho/revela/releases/latest","installUrl":"https://revela.cloudless.club/#install","author":{"@type":"Person","name":"gnacho","url":"https://github.com/gnacho"},"sameAs":"https://github.com/gnacho/revela"}</script>
+<link rel="stylesheet" href="styles.css?v=1"></head><body>
+
+<header class="hero dark" id="top"><div class="in">
+<nav class="top" aria-label="Main" data-i18n-aria="aria_nav"><a class="logo" href="#top"><img src="favicon.svg" width="44" height="44" alt="">revela</a>
+<a class="hide" href="#edit" data-i18n="nav_edit">Editing</a><a class="hide" href="#free" data-i18n="nav_free">Free and yours</a><a class="hide" href="#install" data-i18n="nav_inst">Install</a><a class="hide" href="#faq" data-i18n="nav_faq">Questions</a><button class="lang" id="lang" type="button" lang="es" aria-label="Ver en español">ES</button><a href="https://github.com/gnacho/revela">GitHub</a></nav>
+<div class="say"><h1 data-i18n="h1">Your memories, developed at home</h1><div><p data-i18n="lead">revela is a photo editor for Android. Tap a tool, drag to adjust, and your photos never leave your phone.</p><p class="key" data-i18n="lead_key">Free software, free of charge. No account, no cloud, no ads.</p><div class="cta"><a class="btn" href="#install" data-i18n="cta_dl">Download for Android</a><a class="btn alt" href="#video" data-i18n="cta_video">Watch the video</a></div></div></div></div>
+<div class="strip"><div class="gate"></div><div class="row"><div class="fr"><img src="img/m_playa.webp" alt=""></div><div class="fr"><img src="img/m_abuela.webp" alt=""></div>
+<div class="fr" id="dev" role="img" aria-label="A baby takes her first steps towards her parents, who crouch with open arms." data-i18n-aria="alt_baby"><img src="img/expo_0.webp" alt=""><i id="tip"></i></div>
+<div class="fr"><img src="img/m_velas.webp" alt=""></div><div class="fr"><img src="img/m_lago.webp" alt=""></div></div><div class="gate"></div></div>
+<div class="rule"><div><label for="ev" data-i18n="expo">Exposure</label><output id="evo" for="ev">0.0 EV</output></div><input type="range" id="ev" min="0" max="12" step="any" value="0"><p data-i18n="drag">Drag the photo. It works the same way in the app.</p></div>
+</header>
+
+<section class="band dark" id="video"><div class="in vid"><div><h2 data-i18n="video_h2">Some photos should stay home</h2><p class="big" data-i18n="video_p">The first steps, the birthday cake, that August at the beach. Thirty-nine seconds, and it makes sense without sound.</p></div>
+<video controls playsinline preload="metadata" poster="social-en.jpg" src="revela-promo-en.mp4" aria-label="revela video: a family negative develops, followed by the tools, looks and layers." data-i18n-aria="aria_video"></video></div></section>
+<div class="gate"></div>
+
+<section class="band paper" id="edit"><div class="in two"><div><h2 data-i18n="tools_h2">29 tools and one gesture</h2><p class="big" data-i18n="tools_p">If you come from Snapseed, you already know how to use it: the tools have the same names and sit in the same places. Try these on the photo.</p><div class="chips" id="tools"></div><p class="soft" data-i18n="tools_more">There's also Tune image, White balance, Crop, Rotate, Perspective, Expand, Brush, Healing, Film grain, Portrait, Head pose, Double exposure, Text and Frames.</p></div>
+<div class="shot"><img class="pic" id="tpic" src="img/t_drama.webp" width="900" height="900" alt="A lighthouse on the rocks at sunset" data-i18n-alt="alt_faro"><button class="btn" id="cmp" type="button" aria-pressed="false" data-i18n="see_orig">Show original</button></div></div></section>
+<div class="gate"></div>
+
+<section class="band amber looks" id="looks"><div class="in"><h2 data-i18n="looks_h2">Share the look, not the photo</h2><p class="big" data-i18n="looks_p">Save your edits as a look and pass them on as a QR code or as text. Whoever gets it has your edit, and your photo stays on your phone.</p><div class="chips" id="lk"></div>
+<div class="pass"><figure><img class="pic" id="la" src="img/lf_morning.webp" alt="A lighthouse on the rocks at sunset" data-i18n-alt="alt_faro"><figcaption data-i18n="looks_yours">Your photo</figcaption></figure>
+<figure class="code"><svg id="qr" role="img" aria-label="QR code of the look" data-i18n-aria="qr_alt"></svg><figcaption data-i18n="looks_qr">It's a real code: scan it from revela.</figcaption></figure>
+<figure><img class="pic" id="lb" src="img/lb_morning.webp" alt="A baby takes her first steps towards her parents, who crouch with open arms." data-i18n-alt="alt_baby"><figcaption data-i18n="looks_theirs">Theirs</figcaption></figure></div></div></section>
+<div class="gate"></div>
+
+<section class="band paper" id="orig"><div class="in two"><div class="shot"><img class="pic" id="cap" src="img/capa_7.webp" width="900" height="900" alt="A baby takes her first steps towards her parents, who crouch with open arms." data-i18n-alt="alt_baby"><span class="tag" id="ot" data-i18n="orig_tag" hidden>Original</span></div>
+<div><h2 data-i18n="orig_h2">Your original is never touched</h2><p class="big" data-i18n="orig_p">Every edit is a layer you can hide, change or remove, today or a month from now. You can also paint where it applies and where it doesn't.</p><div class="lay" id="lay"><label><span data-i18n="l_vig">Vignette</span><input type="checkbox" id="c4" value="4" checked></label><label><span data-i18n="l_warm">Warm</span><input type="checkbox" id="c2" value="2" checked></label><label><span data-i18n="l_exp">Exposure</span><input type="checkbox" id="c1" value="1" checked></label></div></div></div></section>
+<div class="gate"></div>
+
+<section class="band dark free" id="free"><div class="in"><h2 data-i18n="free_h2">Free, open and nobody watching</h2><p class="big" data-i18n="free_p">revela exists because its author was editing his family's photos in a closed app he couldn't read. This one you can read in full.</p>
+<dl class="four"><div><dt data-i18n="f1_dt">€0</dt><dd data-i18n="f1_dd">No subscription, no purchases, no ads, and no paid version with the good stuff.</dd></div><div><dt data-i18n="f2_dt">Open source</dt><dd data-i18n="f2_dd">Licensed under AGPL‑3.0. Anyone can read it, check what it does, improve it or keep it going.</dd></div><div><dt data-i18n="f3_dt">No cloud</dt><dd data-i18n="f3_dd">Everything is computed on your phone. There's no account to create and no server to send anything to.</dd></div><div><dt data-i18n="f4_dt">No tracking</dt><dd data-i18n="f4_dd">No analytics and no crash reports, and exporting removes the location from the photo.</dd></div></dl>
+<div class="net"><h3 data-i18n="net_h3">The F‑Droid version can't even go online</h3><p data-i18n="net_p">It is built without the internet permission, so it has no way to send anything. The GitHub one uses it for one thing only: checking whether there is a new version of the app.</p></div></div></section>
+<div class="gate"></div>
+
+<section class="band paper all" id="features"><div class="in"><h2 data-i18n="feat_h2">What else is inside</h2><ul><li><b data-i18n="g1">Edits by area</b><span data-i18n="h1_">With control points that look for similar colours, or by painting with the brush.</span></li><li><b data-i18n="g2">Opens DNG raw files</b><span data-i18n="h2_">It reads the preview embedded in them, so they open as fast as a JPEG.</span></li><li><b data-i18n="g3">Pick up where you left off</b><span data-i18n="h3_">Every photo remembers its edits. Open it another day and there they are.</span></li><li><b data-i18n="g4">Looks on your own photo</b><span data-i18n="h4_">You see them applied before you choose, and you can save your own.</span></li><li><b data-i18n="g5">Portraits without uploading faces</b><span data-i18n="h5_">You place the points. It downloads no model and asks no one.</span></li><li><b data-i18n="g6">Backup</b><span data-i18n="h6_">Your edits, looks and preferences in one zip, kept wherever you like.</span></li><li><b data-i18n="g7">JPEG and PNG</b><span data-i18n="h7_">Keeps the camera and authorship data, with the rotation already applied.</span></li><li><b data-i18n="g8">English and Spanish</b><span data-i18n="h8_">With a light theme, a dark one, or whatever your phone uses.</span></li></ul></div></section>
+<div class="gate"></div>
+
+<section class="band amber inst" id="install"><div class="in"><h2 data-i18n="inst_h2">Install it</h2><p class="big" data-i18n="inst_p">You need Android 10 or later. All three ways are signed with the same key, so you can switch from one to another without losing anything.</p>
+<ol><li><h3 data-i18n="i1_h3">With an F‑Droid client</h3><p data-i18n="i1_p">Add the cloudless.club repository, where revela and our other apps live, and updates arrive along with the rest of your apps. On your phone, the button adds it in one tap.</p><a class="btn" href="fdroidrepos://fdroid.cloudless.club/repo?fingerprint=a48781f4d34b36bd22f64093befd5aa184047e42388758efd7167fd224176f4a" data-i18n="i1_btn">Add to F‑Droid</a><figure class="qr"><img src="fdroid-qr.svg" alt="QR code of the cloudless.club repository address with its fingerprint" data-i18n-alt="i1_qr_alt"><figcaption class="small" data-i18n="i1_qr">On a computer? Scan this from your phone's F‑Droid client: Settings, Repositories, + and the QR button.</figcaption></figure><p class="small" data-i18n="i1_manual">Or add it by hand, with this address and fingerprint:</p><code>https://fdroid.cloudless.club/repo</code><code>A487 81F4 D34B 36BD 22F6 4093 BEFD 5AA1 8404 7E42 3887 58EF D716 7FD2 2417 6F4A</code></li>
+<li><h3 data-i18n="i2_h3">With Obtainium</h3><p data-i18n="i2_p">Obtainium installs and updates apps straight from where their developers publish them. Add this address in it:</p><code>https://github.com/gnacho/revela</code><a class="btn alt" href="https://obtainium.imranr.dev/" data-i18n="i2_btn">Get Obtainium</a></li>
+<li><h3 data-i18n="i3_h3">Download the APK</h3><p data-i18n="i3_p">Download the file from the releases page on GitHub and open it on your phone. Android will ask for permission to install from your browser. This version tells you when there's a new one.</p><a class="btn alt" href="https://github.com/gnacho/revela/releases/latest" data-i18n="i3_btn">Latest version</a></li></ol><p class="note" data-i18n="i1_note">revela is not in the main F‑Droid catalogue yet: new apps have to wait six months there.</p></div></section>
+<div class="gate"></div>
+
+<section class="band paper faq" id="faq"><div class="in"><h2 data-i18n="nav_faq">Questions</h2><div><details open><summary data-i18n="q1">Is it really free?</summary><p data-i18n="a1">Yes. No subscription, no payments, no ads and no locked features. The code is published under the AGPL‑3.0 license.</p></details>
+<details><summary data-i18n="q2">Is it a Snapseed clone?</summary><p data-i18n="a2">In the way you use it, yes, on purpose. It is written from scratch, with no code or assets from Google or Nik Software, and it isn't affiliated with them.</p></details>
+<details><summary data-i18n="q3">Are my photos uploaded anywhere?</summary><p data-i18n="a3">No. Everything happens on your phone. The F‑Droid version has no internet permission, and the GitHub one uses it only to check for updates to the app itself.</p></details>
+<details><summary data-i18n="q4">Can I ruin the original photo?</summary><p data-i18n="a4">No. revela never writes to it. What you export is saved as a new photo in Pictures/revela.</p></details>
+<details><summary data-i18n="q5">What if I change phones?</summary><p data-i18n="a5">Export a backup from Settings and import it on the new one. Your photos aren't inside: move them separately, and revela will ask you to point to each one the first time.</p></details>
+<details><summary data-i18n="q6">Is there an iPhone version?</summary><p data-i18n="a6">No. For now revela is Android only.</p></details>
+</div></div></section>
+<div class="gate"></div>
+<section class="band dark end"><div class="in"><h2 data-i18n="end_h2">Which photo have you been meaning to fix?</h2><p class="big" data-i18n="end_p">It's probably on your phone. It doesn't have to leave.</p><div class="cta"><a class="btn" href="#install" data-i18n="cta_dl">Download for Android</a><a class="btn alt" href="https://github.com/gnacho/revela" data-i18n="cta_code">See the code</a></div></div>
+<div class="strip" aria-hidden="true"><div class="gate"></div><div class="row"><div class="fr"><img src="img/m_pueblo.webp" alt="" loading="lazy"></div><div class="fr"><img src="img/m_charcos.webp" alt="" loading="lazy"></div><div class="fr"><img src="img/m_cena.webp" alt="" loading="lazy"></div><div class="fr"><img src="img/bebe.webp" alt="" loading="lazy"></div><div class="fr"><img src="img/m_abuela.webp" alt="" loading="lazy"></div><div class="fr"><img src="img/m_lago.webp" alt="" loading="lazy"></div><div class="fr"><img src="img/m_playa.webp" alt="" loading="lazy"></div><div class="fr"><img src="img/m_velas.webp" alt="" loading="lazy"></div><div class="fr"><img src="img/faro.webp" alt="" loading="lazy"></div></div><div class="gate"></div></div></section>
+<footer><div class="in"><span data-i18n="foot">revela is free software, licensed under AGPL‑3.0.</span><a href="https://github.com/gnacho/revela" data-i18n="foot_code">Code</a><a href="https://github.com/gnacho/revela/releases" data-i18n="foot_rel">Releases</a><a href="https://github.com/gnacho/revela/issues" data-i18n="foot_bug">Report a bug</a><p data-i18n="note">The effects on this page were rendered by revela's own engine, on the app's sample photos.</p></div></footer>
+
+<script src="i18n.js?v=1"></script>
+<script src="qr.js?v=1"></script>
+<script src="app.js?v=2"></script>
+</body></html>
