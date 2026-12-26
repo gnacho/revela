@@ -2147,6 +2147,9 @@ fun EditorScreen(
         // Alto de LAYOUT del cajon: es lo que mide su contenido (sin estirarlo), y con
         // el se calcula cuanto tiene que subir la foto.
         var panelHWinPx by remember { mutableFloatStateOf(Float.NaN) }
+        // Alto de la rejilla ENTERA, sin scroll (intrinseco): con el se decide si la foto
+        // tiene que encoger para que el cajon salga completo (#494).
+        var panelNaturalHpx by remember { mutableFloatStateOf(Float.NaN) }
         // Borde SUPERIOR del panel de la herramienta activa, en coordenadas de
         // ventana. Se guarda la posicion y no el alto porque ese panel no cuelga del
         // mismo contenedor que la foto: restar su alto del fondo de la caja daba un
@@ -2207,13 +2210,28 @@ fun EditorScreen(
         } else if (!geomReady) {
             266.dp // valor de referencia mientras no hay medida
         } else {
+            // Si la rejilla entera no cabe debajo de la foto subida (plegable abierto, casi
+            // cuadrado), el cajon sale completo y la foto encoge mas abajo (#494).
             with(layoutDensity) {
-                ((editorBoxBottomWinPx - editorBoxTopWinPx) - photoDrawnHscaledPx - fotoCajonMargenPx)
-                    .coerceAtLeast(160f).toDp()
+                app.revela.core.ToolsDrawerFit.panelMaxH(
+                    editorBoxBottomWinPx - editorBoxTopWinPx,
+                    photoDrawnHscaledPx,
+                    panelNaturalHpx,
+                    fotoCajonMargenPx
+                ).toDp()
             }
         }
+        // La foto ni subida al tope cabe encima del cajon: se encoge a la banda libre con el
+        // mismo encaje que los paneles de herramienta, en vez de trasladarse (#494).
+        val drawerFitActive = toolsPanelOpen && !wide && geomReady &&
+            app.revela.core.ToolsDrawerFit.photoNeedsFit(
+                editorBoxBottomWinPx - editorBoxTopWinPx,
+                photoDrawnHscaledPx,
+                panelHWinPx,
+                fotoCajonMargenPx
+            )
         // La foto solo tiene que apartarse del cajon cuando el cajon le viene por debajo.
-        val toolsShiftPx = if (wide) 0f else if (!geomReady || panelHWinPx.isNaN()) {
+        val toolsShiftPx = if (wide || drawerFitActive) 0f else if (!geomReady || panelHWinPx.isNaN()) {
             0f
         } else {
             val panelTopPx = editorBoxBottomWinPx - panelHWinPx
@@ -2262,13 +2280,20 @@ fun EditorScreen(
             minOf(photoTopBeforeFitPx, topBarBottomWinPx + fotoCajonMargenPx)
         }
         val fitBandBottomPx = toolPanelTopWinPx - fotoCajonMargenPx
-        val toolFitActive = activeTool != null && geomReady &&
+        // Con el cajon de Herramientas la banda va del techo de la zona (la barra superior
+        // no se pinta con el cajon abierto) al borde superior del cajon (#494).
+        val drawerBandTopPx = editorBoxTopWinPx
+        val drawerBandBottomPx = editorBoxBottomWinPx - panelHWinPx - fotoCajonMargenPx
+        val toolFitActive = (activeTool != null && geomReady &&
             !toolPanelTopWinPx.isNaN() && !photoVisibleHpx.isNaN() &&
-            fitBandBottomPx > fitBandTopPx
+            fitBandBottomPx > fitBandTopPx) ||
+            (drawerFitActive && !photoVisibleHpx.isNaN() && drawerBandBottomPx > drawerBandTopPx)
+        val bandTopPx = if (drawerFitActive) drawerBandTopPx else fitBandTopPx
+        val bandBottomPx = if (drawerFitActive) drawerBandBottomPx else fitBandBottomPx
         val toolFitScaleTarget = if (!toolFitActive) {
             1f
         } else {
-            app.revela.core.ViewportMath.fitScale(photoVisibleHpx, fitBandBottomPx - fitBandTopPx)
+            app.revela.core.ViewportMath.fitScale(photoVisibleHpx, bandBottomPx - bandTopPx)
         }
         // La capa escala respecto al centro, asi que escalar sola deja la foto
         // centrada donde estaba. Lo que se quiere es centrarla en la banda libre: asi
@@ -2277,7 +2302,7 @@ fun EditorScreen(
             0f
         } else {
             app.revela.core.ViewportMath.fitShiftCentered(
-                viewportCenterYpx, fitBandTopPx, fitBandBottomPx
+                viewportCenterYpx, bandTopPx, bandBottomPx
             )
         }
         val toolFitScale by animateFloatAsState(
@@ -6290,7 +6315,8 @@ fun EditorScreen(
                     onSelect = {
                         openTool(it)
                     },
-                    showDevelop = rawInfo != null
+                    showDevelop = rawInfo != null,
+                    onContentHeight = { panelNaturalHpx = it.toFloat() }
                 )
             }
         }
