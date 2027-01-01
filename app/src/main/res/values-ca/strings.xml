@@ -571,6 +571,11 @@
         <item quantity="many">%d estils</item>
         <item quantity="other">%d estils</item>
     </plurals>
+    <plurals name="backup_sessions_left_out">
+        <item quantity="one">%1$d sessió de la còpia no hi cabia: la biblioteca en guarda fins a %2$d i les que ja eren al mòbil s\'hi queden.</item>
+        <item quantity="many">%1$d sessions de la còpia no hi cabien: la biblioteca en guarda fins a %2$d i les que ja eren al mòbil s\'hi queden.</item>
+        <item quantity="other">%1$d sessions de la còpia no hi cabien: la biblioteca en guarda fins a %2$d i les que ja eren al mòbil s\'hi queden.</item>
+    </plurals>
     <string name="relink_title">On és aquesta foto?</string>
     <string name="relink_body">revela no pot accedir a la foto amb què es va fer aquesta sessió. Android no deixa que una aplicació conservi el permís per llegir una foto després d\'una còpia de seguretat o una reinstal·lació, així que cal tornar a concedir-lo. Les edicions estan a salvo: indica la foto i la sessió continuarà on era.</string>
     <string name="relink_taken">Aquesta foto ja té la seva pròpia sessió, així que no s\'ha canviat cap de les dues. Tria una altra foto o cancel·la.</string>

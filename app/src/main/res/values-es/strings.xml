@@ -575,6 +575,11 @@
         <item quantity="many">%d de estilos</item>
         <item quantity="other">%d estilos</item>
     </plurals>
+    <plurals name="backup_sessions_left_out">
+        <item quantity="one">%1$d sesión de la copia no cabía: la biblioteca guarda hasta %2$d y las que ya estaban en el móvil se quedan.</item>
+        <item quantity="many">%1$d sesiones de la copia no cabían: la biblioteca guarda hasta %2$d y las que ya estaban en el móvil se quedan.</item>
+        <item quantity="other">%1$d sesiones de la copia no cabían: la biblioteca guarda hasta %2$d y las que ya estaban en el móvil se quedan.</item>
+    </plurals>
     <string name="relink_title">¿Dónde está esta foto?</string>
     <string name="relink_body">revela no alcanza la foto con la que se hizo esta sesión. Android no deja que una aplicación se lleve el permiso para leer una foto en una copia de seguridad ni al reinstalar, así que hay que volver a dárselo. Tus ajustes están a salvo: señala la foto y la sesión sigue donde estaba.</string>
     <string name="relink_taken">Esa foto ya tiene su propia sesión, así que no se ha tocado ninguna de las dos. Elige otra foto o cancela.</string>

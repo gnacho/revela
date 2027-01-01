@@ -507,6 +507,9 @@
     <plurals name="backup_n_looks">
         <item quantity="other">%d 个样式</item>
     </plurals>
+    <plurals name="backup_sessions_left_out">
+        <item quantity="other">备份中有 %1$d 个会话放不下：图库最多保存 %2$d 个，本机已有的会话会保留。</item>
+    </plurals>
     <string name="relink_title">这张照片在哪里？</string>
     <string name="relink_body">revela 无法访问此会话所基于的照片。Android 不允许应用在备份或重新安装后保留读取照片的权限，因此需要重新授权。你的编辑是安全的：指定该照片后，会话会从中断处继续。</string>
     <string name="relink_taken">该照片已有自己的会话，因此两者均未更改。请选择其他照片或取消。</string>

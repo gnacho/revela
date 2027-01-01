@@ -219,34 +219,63 @@ class BackupArchiveTest {
         assertEquals(SessionIndexStore.MAX_SESSIONS, BackupArchive.SESSION_LIMIT)
     }
 
+    private fun library(dir: java.io.File, n: Int, prefix: String, base: Long, name: String) =
+        repeat(n) { i ->
+            SessionIndexStore.upsert(
+                dir, "content://media/external/images/media/$prefix$i",
+                EditStack(listOf(Edit.Exposure(0.1f))), GeometryModel(),
+                now = base + i, resolvedName = "$name$i.jpg",
+            )
+        }
+
     @Test
-    fun `al fusionar no se pasa del tope y se van las mas antiguas`() {
+    fun `al fusionar no se pasa del tope y las sesiones del movil no se tocan`() {
+        // #503: antes se quedaban las mas recientes de la mezcla, y como las de la copia eran
+        // mas nuevas se caian 20 sesiones del movil sin avisar.
         val source = tmpDir()
-        repeat(40) { i ->
-            SessionIndexStore.upsert(
-                source, "content://media/external/images/media/9$i",
-                EditStack(listOf(Edit.Exposure(0.1f))), GeometryModel(),
-                now = 1_000_000L + i, resolvedName = "nueva$i.jpg",
-            )
-        }
+        library(source, 40, "9", 1_000_000L, "nueva")
         val bytes = exportToBytes(source)
-
         val target = tmpDir()
-        repeat(40) { i ->
-            SessionIndexStore.upsert(
-                target, "content://media/external/images/media/1$i",
-                EditStack(listOf(Edit.Exposure(0.1f))), GeometryModel(),
-                now = 1_000L + i, resolvedName = "vieja$i.jpg",
-            )
-        }
+        library(target, 40, "1", 1_000L, "vieja")
 
-        BackupArchive.import(target, ByteArrayInputStream(bytes))
+        val result = BackupArchive.import(target, ByteArrayInputStream(bytes)) as BackupArchive.ImportResult.Imported
         val after = SessionIndexStore.list(target)
         assertEquals(BackupArchive.SESSION_LIMIT, after.size, "recortado al tope")
-        assertTrue(
-            after.count { it.displayName.startsWith("nueva") } == 40,
-            "las 40 recien importadas son las mas recientes y se quedan todas",
-        )
+        assertEquals(40, after.count { it.displayName.startsWith("vieja") }, "las del movil se quedan todas")
+        assertEquals(20, result.added.sessions)
+        assertEquals(20, result.leftOutSessions)
+        // De la copia entran las mas recientes: nueva20..nueva39.
+        val entran = after.filter { it.displayName.startsWith("nueva") }.map { it.displayName }.toSet()
+        assertEquals((20 until 40).map { "nueva$it.jpg" }.toSet(), entran)
+        // Y lo que no entra no deja ficheros sueltos.
+        assertEquals(60, java.io.File(target, "sessions").listFiles()!!.size)
+    }
+
+    @Test
+    fun `con la biblioteca llena no entra ninguna y se dice cuantas`() {
+        val source = tmpDir()
+        library(source, 5, "9", 1_000_000L, "nueva")
+        val bytes = exportToBytes(source)
+        val target = tmpDir()
+        library(target, BackupArchive.SESSION_LIMIT, "1", 1_000L, "vieja")
+        val before = java.io.File(target, "revela_index.json").readText()
+
+        val result = BackupArchive.import(target, ByteArrayInputStream(bytes)) as BackupArchive.ImportResult.Imported
+        assertEquals(0, result.added.sessions)
+        assertEquals(5, result.leftOutSessions)
+        assertEquals(before, java.io.File(target, "revela_index.json").readText(), "el indice no cambia")
+    }
+
+    @Test
+    fun `si todo cabe no queda ninguna fuera`() {
+        val source = tmpDir()
+        library(source, 3, "9", 1_000_000L, "nueva")
+        val target = tmpDir()
+        library(target, 3, "1", 1_000L, "vieja")
+        val result = BackupArchive.import(target, ByteArrayInputStream(exportToBytes(source))) as BackupArchive.ImportResult.Imported
+        assertEquals(3, result.added.sessions)
+        assertEquals(0, result.leftOutSessions)
+        assertEquals(6, SessionIndexStore.list(target).size)
     }
 
     @Test

@@ -511,6 +511,11 @@
         <item quantity="many">%d styles</item>
         <item quantity="other">%d styles</item>
     </plurals>
+    <plurals name="backup_sessions_left_out">
+        <item quantity="one">%1$d session de la sauvegarde n\'a pas pu entrer : la bibliothèque en garde %2$d au maximum et celles déjà sur ce téléphone restent.</item>
+        <item quantity="many">%1$d sessions de la sauvegarde n\'ont pas pu entrer : la bibliothèque en garde %2$d au maximum et celles déjà sur ce téléphone restent.</item>
+        <item quantity="other">%1$d sessions de la sauvegarde n\'ont pas pu entrer : la bibliothèque en garde %2$d au maximum et celles déjà sur ce téléphone restent.</item>
+    </plurals>
     <string name="relink_title">Où est cette photo ?</string>
     <string name="relink_body">revela ne peut pas accéder à la photo d\'origine de cette session. Android ne permet pas à une application de conserver l\'autorisation de lire une photo après une sauvegarde ou une réinstallation, il faut donc l\'accorder à nouveau. Vos modifications sont intactes : indiquez la photo et la session reprend là où elle en était.</string>
     <string name="relink_taken">Cette photo a déjà sa propre session, aucune des deux n\'a donc été modifiée. Choisissez une autre photo ou annulez.</string>

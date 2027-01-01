@@ -507,6 +507,9 @@
     <plurals name="backup_n_looks">
         <item quantity="other">스타일 %d개</item>
     </plurals>
+    <plurals name="backup_sessions_left_out">
+        <item quantity="other">백업의 세션 %1$d개는 들어가지 못했습니다. 라이브러리는 최대 %2$d개까지 보관하며 이 휴대폰에 있던 세션은 그대로 남습니다.</item>
+    </plurals>
     <string name="relink_title">이 사진은 어디에 있나요?</string>
     <string name="relink_body">revela가 이 세션의 원본 사진에 접근할 수 없습니다. Android에서는 백업이나 재설치 후 사진 읽기 권한이 유지되지 않으므로 다시 허용해야 합니다. 편집 내용은 안전합니다. 사진을 지정하면 세션이 이전 상태에서 이어집니다.</string>
     <string name="relink_taken">이 사진에는 이미 자체 세션이 있어 어느 쪽도 변경하지 않았습니다. 다른 사진을 고르거나 취소하세요.</string>

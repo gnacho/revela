@@ -507,6 +507,9 @@
     <plurals name="backup_n_looks">
         <item quantity="other">%d 件のスタイル</item>
     </plurals>
+    <plurals name="backup_sessions_left_out">
+        <item quantity="other">バックアップの %1$d 件のセッションは入りませんでした。ライブラリは最大 %2$d 件までで、この端末にあったものはそのまま残ります。</item>
+    </plurals>
     <string name="relink_title">この写真はどこにありますか？</string>
     <string name="relink_body">revela はこのセッションの元になった写真にアクセスできません。Android では、写真を読み取る権限をバックアップや再インストール後に引き継げないため、もう一度許可する必要があります。編集内容は無事です。写真を指定すれば、セッションは中断したところから再開します。</string>
     <string name="relink_taken">その写真にはすでに専用のセッションがあるため、どちらも変更されませんでした。別の写真を選ぶか、キャンセルしてください。</string>

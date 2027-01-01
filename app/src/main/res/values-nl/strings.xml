@@ -569,6 +569,10 @@
         <item quantity="one">%d look</item>
         <item quantity="other">%d looks</item>
     </plurals>
+    <plurals name="backup_sessions_left_out">
+        <item quantity="one">%1$d sessie uit de back-up paste niet: de bibliotheek bewaart er maximaal %2$d en die al op deze telefoon stonden blijven.</item>
+        <item quantity="other">%1$d sessies uit de back-up pasten niet: de bibliotheek bewaart er maximaal %2$d en die al op deze telefoon stonden blijven.</item>
+    </plurals>
     <string name="relink_title">Waar is deze foto?</string>
     <string name="relink_body">revela kan de foto waarmee deze sessie is gemaakt niet bereiken. Android laat een app de toestemming om een foto te lezen niet meenemen na een back-up of herinstallatie, dus die moet opnieuw worden gegeven. Je bewerkingen zijn veilig: wijs de foto aan en de sessie gaat verder waar hij was.</string>
     <string name="relink_taken">Die foto heeft al een eigen sessie, dus geen van beide is gewijzigd. Kies een andere foto of annuleer.</string>

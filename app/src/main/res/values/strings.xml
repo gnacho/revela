@@ -578,6 +578,10 @@
         <item quantity="one">%d look</item>
         <item quantity="other">%d looks</item>
     </plurals>
+    <plurals name="backup_sessions_left_out">
+        <item quantity="one">%1$d session from the backup did not fit: the library keeps up to %2$d, and the ones already on this phone stay.</item>
+        <item quantity="other">%1$d sessions from the backup did not fit: the library keeps up to %2$d, and the ones already on this phone stay.</item>
+    </plurals>
     <string name="relink_title">Where is this photo?</string>
     <string name="relink_body">revela cannot reach the photo this session was made from. Android does not let an app carry the permission to read a photo across a backup or a reinstall, so it has to be granted again. Your edits are safe: point at the photo and the session picks up where it was.</string>
     <string name="relink_taken">That photo already has its own session, so neither one was changed. Pick another photo or cancel.</string>
