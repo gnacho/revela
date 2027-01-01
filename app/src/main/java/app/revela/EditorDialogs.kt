@@ -137,9 +137,17 @@ fun SettingsDialog(
                 }.getOrNull()
             }
             backupMessage = when (outcome) {
-                is BackupArchive.ImportResult.Imported ->
-                    if (outcome.added.isEmpty) {
-                        res.getString(R.string.backup_import_nothing_new)
+                is BackupArchive.ImportResult.Imported -> {
+                    // Sesiones de la copia que no cabian (#503): se dice siempre, tambien cuando
+                    // no ha entrado nada, porque "no hay nada nuevo" seria mentira.
+                    val fuera = if (outcome.leftOutSessions > 0) res.getQuantityString(
+                        R.plurals.backup_sessions_left_out,
+                        outcome.leftOutSessions,
+                        outcome.leftOutSessions,
+                        BackupArchive.SESSION_LIMIT,
+                    ) else null
+                    val base = if (outcome.added.isEmpty) {
+                        if (fuera != null) null else res.getString(R.string.backup_import_nothing_new)
                     } else {
                         imported = true
                         // La copia trae sus propios ajustes y acaban de pisar el fichero. Si los
@@ -180,6 +188,8 @@ fun SettingsDialog(
                             .format(piezas)
                         res.getString(R.string.backup_imported, lista)
                     }
+                    listOfNotNull(base, fuera).joinToString(" ")
+                }
                 is BackupArchive.ImportResult.TooNew -> res.getString(R.string.backup_too_new)
                 BackupArchive.ImportResult.TooBig -> res.getString(R.string.backup_too_big)
                 BackupArchive.ImportResult.NotABackup, null ->

@@ -513,6 +513,12 @@
         <item quantity="many">%d stylów</item>
         <item quantity="other">%d stylu</item>
     </plurals>
+    <plurals name="backup_sessions_left_out">
+        <item quantity="one">%1$d sesja z kopii się nie zmieściła: biblioteka mieści do %2$d, a te, które już były na telefonie, zostają.</item>
+        <item quantity="few">%1$d sesje z kopii się nie zmieściły: biblioteka mieści do %2$d, a te, które już były na telefonie, zostają.</item>
+        <item quantity="many">%1$d sesji z kopii się nie zmieściło: biblioteka mieści do %2$d, a te, które już były na telefonie, zostają.</item>
+        <item quantity="other">%1$d sesji z kopii się nie zmieściło: biblioteka mieści do %2$d, a te, które już były na telefonie, zostają.</item>
+    </plurals>
     <string name="relink_title">Gdzie jest to zdjęcie?</string>
     <string name="relink_body">revela nie ma dostępu do zdjęcia, z którego powstała ta sesja. Android nie pozwala aplikacji zachować uprawnienia do odczytu zdjęcia po przywróceniu kopii zapasowej ani po ponownej instalacji, więc trzeba je przyznać jeszcze raz. Twoje edycje są bezpieczne: wskaż zdjęcie, a sesja wróci tam, gdzie była.</string>
     <string name="relink_taken">To zdjęcie ma już własną sesję, więc żadna nie została zmieniona. Wybierz inne zdjęcie lub anuluj.</string>

@@ -507,6 +507,9 @@
     <plurals name="backup_n_looks">
         <item quantity="other">%d tampilan</item>
     </plurals>
+    <plurals name="backup_sessions_left_out">
+        <item quantity="other">%1$d sesi dari cadangan tidak muat: pustaka menyimpan hingga %2$d, dan sesi yang sudah ada di ponsel ini tetap disimpan.</item>
+    </plurals>
     <string name="relink_title">Di mana foto ini?</string>
     <string name="relink_body">revela tidak dapat mengakses foto asal sesi ini. Android tidak mengizinkan aplikasi membawa izin membaca foto melalui pencadangan atau instal ulang, jadi izin harus diberikan lagi. Suntingan Anda aman: tunjuk fotonya dan sesi akan berlanjut dari posisi terakhir.</string>
     <string name="relink_taken">Foto itu sudah punya sesi sendiri, jadi tidak ada yang diubah. Pilih foto lain atau batalkan.</string>

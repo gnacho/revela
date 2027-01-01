@@ -103,6 +103,11 @@ object BackupArchive {
             val added: Contents,
             val skippedSessions: Int = 0,
             val skippedLooks: Int = 0,
+            /**
+             * Sesiones de la copia que no cabian en la biblioteca (#503). Las del movil no se
+             * tocan nunca para hacer sitio: entra lo que quepa, empezando por las mas recientes.
+             */
+            val leftOutSessions: Int = 0,
         ) : ImportResult
 
         /** No es un zip de revela, o esta roto. */
@@ -233,6 +238,7 @@ object BackupArchive {
             added = Contents(sessionMerge.added, looksAdded, settings, favourites, hidden),
             skippedSessions = sessionMerge.skipped,
             skippedLooks = looksSkipped,
+            leftOutSessions = sessionMerge.leftOut,
         )
     }
 
@@ -247,7 +253,7 @@ object BackupArchive {
         return true
     }
 
-    private data class SessionMerge(val added: Int, val skipped: Int)
+    private data class SessionMerge(val added: Int, val skipped: Int, val leftOut: Int = 0)
 
     private fun mergeSessions(dir: File, files: Map<String, ByteArray>): SessionMerge {
         val incomingIndex = files["revela_index.json"]
@@ -259,16 +265,29 @@ object BackupArchive {
         val mineIds = mine.map { it.id }.toSet()
         val known = mineIds.toMutableSet()
         val merged = mine.toMutableList()
-        var added = 0
         var skipped = 0
 
+        // Lo que la copia puede aportar: sesiones con su fichero y que aqui no existen.
+        val candidates = mutableListOf<Pair<SessionEntry, ByteArray>>()
         for (entry in incomingIndex) {
-            val body = files["sessions/${entry.id}.json"]
-            if (body == null) continue
+            val body = files["sessions/${entry.id}.json"] ?: continue
             if (!known.add(entry.id)) {
                 skipped++
                 continue
             }
+            candidates += entry to body
+        }
+
+        // Importar nunca borra lo que ya tienes (#503): antes, al pasar del tope, se quedaban
+        // las mas recientes de la mezcla y podian caerse sesiones del movil sin avisar. Ahora
+        // las del movil se quedan todas y de la copia entra lo que quepa, las mas recientes
+        // primero. Las que no caben se cuentan para decirlo.
+        val room = (SESSION_LIMIT - mine.size).coerceAtLeast(0)
+        val ordered = candidates.sortedByDescending { it.first.lastOpenedAt }
+        val fits = ordered.take(room)
+        val leftOut = ordered.size - fits.size
+
+        for ((entry, body) in fits) {
             File(dir, "sessions").mkdirs()
             File(File(dir, "sessions"), "${entry.id}.json").writeBytes(body)
             val thumbName = "thumbs/${entry.id}.png"
@@ -278,20 +297,11 @@ object BackupArchive {
                 File(dir, thumbName).writeBytes(thumb)
             }
             merged += entry.copy(thumbPath = if (thumb != null) thumbName else "")
-            added++
         }
 
-        if (added == 0) return SessionMerge(0, skipped)
-
-        // El mismo tope que la biblioteca: las mas viejas se caen, y sus ficheros con ellas.
-        val ordered = merged.sortedByDescending { it.lastOpenedAt }
-        val keep = ordered.take(SESSION_LIMIT)
-        for (dropped in ordered.drop(SESSION_LIMIT)) {
-            File(File(dir, "sessions"), "${dropped.id}.json").delete()
-            File(File(dir, "thumbs"), "${dropped.id}.png").delete()
-        }
-        indexFile.writeAtomic(SessionIndexCodec.toJson(keep))
-        return SessionMerge(keep.count { it.id !in mineIds }, skipped)
+        if (fits.isEmpty()) return SessionMerge(0, skipped, leftOut)
+        indexFile.writeAtomic(SessionIndexCodec.toJson(merged.sortedByDescending { it.lastOpenedAt }))
+        return SessionMerge(fits.size, skipped, leftOut)
     }
 
     /**

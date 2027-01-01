@@ -509,6 +509,10 @@
         <item quantity="one">%d stil</item>
         <item quantity="other">%d stil</item>
     </plurals>
+    <plurals name="backup_sessions_left_out">
+        <item quantity="one">Yedekteki %1$d oturum sığmadı: kitaplık en fazla %2$d oturum tutar ve bu telefondakiler yerinde kalır.</item>
+        <item quantity="other">Yedekteki %1$d oturum sığmadı: kitaplık en fazla %2$d oturum tutar ve bu telefondakiler yerinde kalır.</item>
+    </plurals>
     <string name="relink_title">Bu fotoğraf nerede?</string>
     <string name="relink_body">revela, bu oturumun oluşturulduğu fotoğrafa erişemiyor. Android, bir uygulamanın fotoğraf okuma iznini yedekleme veya yeniden yükleme sonrasına taşımasına izin vermez, bu yüzden izin yeniden verilmelidir. Düzenlemeleriniz güvende: fotoğrafı gösterin, oturum kaldığı yerden devam etsin.</string>
     <string name="relink_taken">Bu fotoğrafın zaten kendi oturumu var, bu yüzden ikisi de değiştirilmedi. Başka bir fotoğraf seçin veya iptal edin.</string>

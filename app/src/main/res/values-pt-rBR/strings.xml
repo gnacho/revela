@@ -511,6 +511,11 @@
         <item quantity="many">%d estilos</item>
         <item quantity="other">%d estilos</item>
     </plurals>
+    <plurals name="backup_sessions_left_out">
+        <item quantity="one">%1$d sessão do backup não coube: a biblioteca guarda até %2$d e as que já estavam neste celular ficam.</item>
+        <item quantity="many">%1$d sessões do backup não couberam: a biblioteca guarda até %2$d e as que já estavam neste celular ficam.</item>
+        <item quantity="other">%1$d sessões do backup não couberam: a biblioteca guarda até %2$d e as que já estavam neste celular ficam.</item>
+    </plurals>
     <string name="relink_title">Onde está esta foto?</string>
     <string name="relink_body">O revela não consegue acessar a foto de onde esta sessão foi criada. O Android não deixa um app levar a permissão de ler uma foto através de um backup ou de uma reinstalação, então ela precisa ser concedida de novo. Suas edições estão seguras: aponte a foto e a sessão continua de onde parou.</string>
     <string name="relink_taken">Essa foto já tem a própria sessão, então nenhuma das duas foi alterada. Escolha outra foto ou cancele.</string>

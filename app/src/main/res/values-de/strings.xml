@@ -509,6 +509,10 @@
         <item quantity="one">%d Stil</item>
         <item quantity="other">%d Stile</item>
     </plurals>
+    <plurals name="backup_sessions_left_out">
+        <item quantity="one">%1$d Sitzung aus der Sicherung passte nicht mehr: Die Bibliothek hält bis zu %2$d, und die auf diesem Handy bleiben.</item>
+        <item quantity="other">%1$d Sitzungen aus der Sicherung passten nicht mehr: Die Bibliothek hält bis zu %2$d, und die auf diesem Handy bleiben.</item>
+    </plurals>
     <string name="relink_title">Wo ist dieses Foto?</string>
     <string name="relink_body">revela erreicht das Foto nicht, aus dem diese Sitzung erstellt wurde. Android erlaubt einer App nicht, die Leseberechtigung für ein Foto über eine Sicherung oder Neuinstallation hinweg zu behalten, daher muss sie neu erteilt werden. Deine Bearbeitungen sind sicher: Wähle das Foto aus, und die Sitzung macht dort weiter, wo sie war.</string>
     <string name="relink_taken">Dieses Foto hat bereits eine eigene Sitzung, daher wurde keine der beiden geändert. Wähle ein anderes Foto oder brich ab.</string>
