@@ -22,7 +22,7 @@ Es un clon deliberado, escrito de cero. No lleva código ni recursos de Google n
 * Cada foto editada guarda su sesión, así que abrirla una semana después te deja justo donde lo dejaste
 * Abre DNG leyendo la previa incrustada, que es lo que hace que un raw de 50 MB se abra tan rápido como un JPEG
 * Exporta a JPEG o PNG, arrastrando el EXIF
-* Inglés y español, claro y oscuro y seguir al sistema
+* 16 idiomas, claro y oscuro y seguir al sistema
 
 <b>Privacidad</b>
 

@@ -22,7 +22,7 @@ It is a deliberate clone, written from scratch. None of Google's or Nik Software
 * Every edited photo keeps its session, so reopening it a week later lands exactly where you left off
 * Opens DNG by reading the embedded preview, which is what makes a 50 MB raw open as fast as a JPEG
 * Exports to JPEG or PNG, carrying the EXIF over
-* English and Spanish, light and dark and follow-the-system
+* 16 languages, light and dark and follow-the-system
 
 <b>Privacy</b>
 

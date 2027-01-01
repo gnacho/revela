@@ -1,0 +1,33 @@
+revela is een foto-editor die werkt zoals Snapseed: je tikt op een tool en sleept daarna over de foto om die aan te passen. Verticaal kies je de parameter, horizontaal stel je hem in. Je foto's verlaten nooit je telefoon, je hoeft geen account aan te maken en de oorspronkelijke foto wordt nooit overschreven.
+
+Het is een bewuste kloon, helemaal opnieuw geschreven. Er zit geen code of materiaal van Google of Nik Software in. De namen van de tools zijn wel met opzet dezelfde, zodat iedereen die van Snapseed komt meteen de weg weet. De hele beeldverwerking is pure Kotlin op de CPU, zonder GPU-shaders en zonder native bibliotheken.
+
+<b>29 tools</b>
+
+* Afbeelding afstemmen: belichting, contrast, verzadiging, sfeer, hoge lichten, schaduwen, temperatuur en tint, met een live histogram en Auto met één tik
+* Details, Curven (per kanaal en voor luminantie), Witbalans met Auto en pipet, Tonaal contrast, HDR-scape, Glamourgloed, Drama, Vintage, Korrelige film, Filmkorrel, Retrolux, Grunge, Noir, Lensvervaging, Vignet
+* Bijsnijden, Draaien, Perspectief in vier modi, Uitbreiden met herhaalde, gespiegelde of effen opvulling
+* Selectief: tot acht controlepunten, die elk alleen kleuren aanpassen die lijken op de kleur eronder
+* Penseel: belichting, verzadiging, temperatuur, tegenhouden en doordrukken, elk op een eigen laag
+* Herstellen: schilder over een oneffenheid en die wordt opgevuld via diffusie-inpainting
+* Portret en Hoofdpositie, op basis van punten die je zelf plaatst, dus er hoeft geen model gedownload te worden
+* Zwart-wit met zes kleurfilters en vijf ontwikkelpresets
+* Dubbele belichting met acht overvloeimodi, Tekst en Kaders
+
+<b>Rondom de tools</b>
+
+* Looks: een carrousel met presets die worden berekend op je eigen foto, en elke combinatie van aanpassingen kun je opslaan als look met een eigen naam
+* Deel een look als tekst of als QR-code, gemaakt op het toestel zelf. De ontvanger krijgt je bewerking, niet je foto
+* Een lagenpaneel over de bewerkingsstapel: verberg, verfijn of verwijder elke tool, en maskeer elke laag zodat die alleen werkt waar je schildert
+* Elke bewerkte foto bewaart zijn sessie, dus als je hem een week later weer opent, ga je precies verder waar je gebleven was
+* Opent DNG door de ingesloten voorvertoning te lezen, waardoor een raw van 50 MB net zo snel opent als een JPEG
+* Exporteert naar JPEG of PNG en neemt de EXIF-gegevens mee
+* 16 talen, licht en donker of volgens het systeem
+
+<b>Privacy</b>
+
+Geen analytics, geen crashrapporten, geen advertenties, geen accounts. Deze build is gecompileerd zonder de ingebouwde updater van de app, omdat F-Droid de updates verzorgt, en daarmee verdwijnt ook de INTERNET-machtiging: de app kan het netwerk helemaal niet bereiken.
+
+Eén ding verlaat de telefoon wel, en dat doet het systeem, niet de app. Als je de Android-back-up hebt ingeschakeld, kopieert die vier bestanden naar je Google Drive: je instellingen, je favorieten, je verborgen items en je opgeslagen looks, end-to-end versleuteld met de PIN van je toestel. Foto's, bewerkingssessies en miniaturen blijven er bewust buiten. Je kunt de back-up voor revela uitschakelen in de Android-instellingen.
+
+Wil je liever zelf een kopie bewaren, dan exporteert revela via Instellingen je sessies, opgeslagen looks en voorkeuren naar één bestand, waar je het ook maar wilt neerzetten, en importeert het weer zonder iets te overschrijven wat je al hebt. Je foto's zitten er nooit in.

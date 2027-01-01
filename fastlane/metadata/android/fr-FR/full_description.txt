@@ -1,0 +1,33 @@
+revela est un éditeur photo qui fonctionne comme Snapseed : vous touchez un outil, puis vous faites glisser le doigt sur la photo pour la régler. À la verticale, vous choisissez le paramètre, à l'horizontale, vous en fixez la valeur. Vos photos ne quittent jamais le téléphone, aucun compte n'est nécessaire et la photo de départ n'est jamais modifiée.
+
+C'est un clone assumé, écrit de zéro. Il ne contient ni code ni ressources de Google ou de Nik Software. Les noms des outils sont repris volontairement, pour que les habitués de Snapseed s'y retrouvent tout de suite. Tout le traitement d'image est écrit en Kotlin pur et tourne sur le CPU, sans shaders GPU ni bibliothèques natives.
+
+<b>29 outils</b>
+
+* Régler l'image : exposition, contraste, saturation, ambiance, hautes lumières, ombres, température et teinte, avec un histogramme en direct et un Auto en une touche
+* Détails, Courbes (par canal et en luminance), Balance des blancs avec Auto et pipette, Contraste des tons, HDR Scape, Glamour Glow, Drame, Vintage, Film granuleux, Grain de film, Retrolux, Grunge, Noir, Flou d'objectif, Vignetage
+* Recadrer, Rotation, Perspective en quatre modes, Agrandir avec un remplissage répété, en miroir ou uni
+* Sélectif : jusqu'à huit points de contrôle, chacun ne modifiant que les couleurs proches de celle qui se trouve dessous
+* Pinceau : exposition, saturation, température, éclaircir et assombrir, chacun sur son propre calque
+* Correction : peignez sur une imperfection et elle est comblée par diffusion
+* Portrait et Pose de la tête, à partir de repères que vous placez vous-même, donc aucun modèle à télécharger
+* Noir et blanc avec six filtres de couleur et cinq préréglages de développement
+* Double exposition avec huit modes de fusion, Texte et Cadres
+
+<b>Autour des outils</b>
+
+* Styles : un carrousel de préréglages calculés à partir de votre propre photo, et n'importe quel ensemble de réglages peut être enregistré comme style nommé
+* Partagez un style sous forme de texte ou de code QR, généré sur l'appareil. Votre correspondant reçoit votre retouche, pas votre photo
+* Un panneau de calques au-dessus de la pile de retouches : masquez, ajustez ou supprimez n'importe quel outil, et appliquez un masque à un calque pour qu'il n'agisse que là où vous peignez
+* Chaque photo retouchée conserve sa session : en la rouvrant une semaine plus tard, vous reprenez exactement là où vous vous étiez arrêté
+* Ouvre les DNG en lisant l'aperçu intégré, ce qui permet d'ouvrir un raw de 50 Mo aussi vite qu'un JPEG
+* Exporte en JPEG ou PNG, en conservant les données EXIF
+* 16 langues, thème clair, sombre ou selon le système
+
+<b>Confidentialité</b>
+
+Pas de statistiques, pas de rapports de plantage, pas de publicité, pas de comptes. Cette version est compilée sans le système de mise à jour intégré de l'application, puisque F-Droid s'en charge, et avec lui disparaît l'autorisation INTERNET : l'application ne peut pas du tout accéder au réseau.
+
+Une chose quitte tout de même le téléphone, et c'est le système qui s'en charge, pas l'application. Si la sauvegarde Android est activée, elle copie quatre fichiers sur votre Google Drive : vos paramètres, vos favoris, vos éléments masqués et vos styles enregistrés, chiffrés de bout en bout avec le code PIN de votre appareil. Les photos, les sessions de retouche et les miniatures en sont volontairement exclues. Vous pouvez la désactiver pour revela dans les paramètres d'Android.
+
+Si vous préférez garder votre propre copie, les Paramètres exportent vos sessions, vos styles enregistrés et vos préférences dans un seul fichier, à l'endroit de votre choix, et le réimportent sans écraser ce que vous avez déjà. Vos photos n'y figurent jamais.
