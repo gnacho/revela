@@ -289,7 +289,7 @@ object SessionIndexStore {
         val keep = entries.toMutableList()
         for (e in evict) {
             sessionFile(dir, e.id).delete()
-            if (e.thumbPath.isNotEmpty()) File(dir, e.thumbPath).delete()
+            thumbFile(dir, e.id).delete()
             keep.removeAll { it.id == e.id }
         }
         HiddenLayers.clearAll(dir, evict.map { it.id }.toSet())

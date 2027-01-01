@@ -142,6 +142,9 @@ internal object DngRaw {
         val width = raw.tags[TAG_IMAGE_WIDTH]?.let { r.value(it).toInt() } ?: throw NotDecodable("sin ancho")
         val height = raw.tags[TAG_IMAGE_LENGTH]?.let { r.value(it).toInt() } ?: throw NotDecodable("sin alto")
         if (width <= 0 || height <= 0) throw NotDecodable("dimensiones nulas")
+        if (width > MAX_SIDE || height > MAX_SIDE || width.toLong() * height > MAX_PIXELS) {
+            throw NotDecodable("dimensiones ${width}x$height")
+        }
 
         val bitsEntry = raw.tags[TAG_BITS_PER_SAMPLE] ?: throw NotDecodable("sin BitsPerSample")
         val bits = r.value(bitsEntry).toInt()
@@ -184,6 +187,9 @@ internal object DngRaw {
             tileLength = raw.tags[TAG_TILE_LENGTH]?.let { r.value(it).toInt() }
                 ?: throw NotDecodable("sin TileLength")
             if (tileWidth <= 0 || tileLength <= 0) throw NotDecodable("tile nulo")
+            if (tileWidth > MAX_SIDE || tileLength.toLong() * width * spp > MAX_BAND_SAMPLES) {
+                throw NotDecodable("tile ${tileWidth}x$tileLength")
+            }
             tileOffsets = raw.tags[TAG_TILE_OFFSETS]?.let { r.longs(it) }
                 ?: throw NotDecodable("sin TileOffsets")
             tileByteCounts = raw.tags[TAG_TILE_BYTE_COUNTS]?.let { r.longs(it) }
@@ -623,6 +629,11 @@ internal object DngRaw {
     }
 
     // ---------------------------------------------------------------------- tags
+
+    // Muy por encima de cualquier camara. Con ellos ningun tamano de buffer se sale de un Int.
+    private const val MAX_SIDE = 1 shl 20
+    private const val MAX_PIXELS = 1L shl 29
+    private const val MAX_BAND_SAMPLES = 1L shl 30
 
     private const val TAG_NEW_SUBFILE_TYPE = 0x00FE
     private const val TAG_IMAGE_WIDTH = 0x0100

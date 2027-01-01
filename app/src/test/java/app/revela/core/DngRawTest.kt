@@ -404,4 +404,19 @@ class DngRawTest {
         b.rawLongs(DngFixture.TAG_STRIP_BYTE_COUNTS, DngFixture.TYPE_LONG, 16)
         return b.build()
     }
+
+    @Test
+    fun `un tile que no cabe en memoria no es un raw valido`() {
+        fun inspect(tileWidth: Int, tileLength: Int) = DngRaw.inspect(
+            DngFixture.Bytes(
+                cfaDng(
+                    width = 60000, height = 100, bits = 16, compression = 1, blobs = listOf(ByteArray(64)),
+                    tiled = true, tileWidth = tileWidth, tileLength = tileLength
+                )
+            )
+        )
+        assertNull(inspect(60000, 50000))
+        assertNull(inspect(Int.MAX_VALUE, 100))
+        assertNotNull(inspect(60000, 100))
+    }
 }
