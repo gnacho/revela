@@ -8,7 +8,8 @@ import java.util.Locale
 object LocaleHelper {
     fun apply(context: Context, lang: String): Context {
         if (lang == "system") return context
-        val locale = Locale(lang)
+        // forLanguageTag y no Locale(lang): "pt-BR" y "zh-CN" llevan region (#499).
+        val locale = AppLanguages.locale(lang)
         Locale.setDefault(locale)
         val config = Configuration(context.resources.configuration)
         config.setLocale(locale)

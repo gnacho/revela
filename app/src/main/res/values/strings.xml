@@ -238,7 +238,7 @@
     <string name="save_style_message">Saves the current adjustments as a reusable style.</string>
     <string name="save_style_position_bound">Healing, brush, selective and head pose stay with this photo: they are places on it, and a style goes on other photos.</string>
     <string name="name">Name</string>
-    <string name="reading">Reading...</string>
+    <string name="reading">Reading…</string>
     <string name="no_image_open">No image open.</string>
     <string name="dimensions">Dimensions: %1$d x %2$d\n</string>
     <string name="exif_capture_date">Capture date</string>
@@ -272,15 +272,13 @@
       leerlo busca "Espanol", no una palabra inglesa. El selector del sistema para esta misma
       app ya lo escribe asi, y el ingles ya era endonimo en los dos ficheros.
     -->
-    <string name="spanish">Español</string>
-    <string name="english">English</string>
     <string name="toolbar">Tool bar</string>
     <string name="favorites_editor_hint">Choose the tools you see below the photo.</string>
     <string name="about_description">Offline photo editor for Android, with an editing flow inspired by Snapseed (clean reimplementation).</string>
     <string name="version_label">Version %1$s</string>
     <string name="license_label">License AGPL-3.0</string>
     <string name="delete_style">Delete style</string>
-    <string name="delete_style_message">The style "%1$s" will be deleted. The photo is not touched.</string>
+    <string name="delete_style_message">The style \"%1$s\" will be deleted. The photo is not touched.</string>
 
     <!-- Export -->
     <string name="export_saved">Saved to Pictures/revela.</string>
@@ -306,7 +304,7 @@
     <string name="empty_library">No edits yet.\nOpen a photo with the + button.</string>
     <string name="delete_session">Delete session</string>
     <string name="delete_edit">Delete edit</string>
-    <string name="delete_session_message">The saved adjustments of "%1$s" will be deleted. The original photo is not touched.</string>
+    <string name="delete_session_message">The saved adjustments of \"%1$s\" will be deleted. The original photo is not touched.</string>
     <string name="relative_now">now</string>
     <string name="relative_minutes">%1$d min ago</string>
     <string name="relative_hours">%1$d h ago</string>
@@ -608,4 +606,39 @@
     <string name="param_outline">Outline</string>
     <string name="param_thickness">Thickness</string>
     <string name="param_quality">Quality</string>
+
+    <!-- Consejos de cada herramienta (#499): antes vivian en Tutorials.kt -->
+    <string name="tip_develop">Develop the raw sensor: exposure, shadows, highlights, contrast, structure and colour.</string>
+    <string name="tip_tune">Drag vertically to pick an adjustment, horizontally to change its value.</string>
+    <string name="tip_curves">Drag the points. Bend the line to recover shadows or highlights.</string>
+    <string name="tip_tone">Shadows, midtones and highlights separately: lift the shadows without washing the whites.</string>
+    <string name="tip_vignette">Darken the corners to pull the eye to the subject.</string>
+    <string name="tip_heal">Paint over a small spot and it is filled from its surroundings. Short strokes work best.</string>
+    <string name="tip_crop">Drag outside the box to draw a new crop; inside, to move it.</string>
+    <string name="tip_rotate">Rotate in 90 degree steps. Fine straightening lives in Crop.</string>
+    <string name="tip_perspective">Drag the corners to correct converging verticals.</string>
+    <string name="tip_expand">Pull an edge to grow the canvas; it fills with the border or a mirror.</string>
+    <string name="tip_selective">Tap to drop a point and adjust only that area. Up to 8 points.</string>
+    <string name="tip_brush">Paint the effect where you want it. Each parameter is its own layer.</string>
+    <string name="tip_headPose">Mark both eyes and the mouth: pose, pupils, smile and focal length, face only.</string>
+    <string name="tip_bnw">Pick the filter by source colour: red flatters skin, blue deepens skies.</string>
+    <string name="tip_whiteBalance">Temperature towards amber or blue; tint fixes green and magenta casts.</string>
+    <string name="tip_details">Structure adds body to texture; sharpening is more aggressive.</string>
+    <string name="tip_hdr">Compresses the range: keep the sky and the shadows in the same shot.</string>
+    <string name="tip_grain" formatted="false">Deterministic film-like grain. At 100% it shows most in the shadows.</string>
+    <string name="tip_glow">Soft screen-blend glow: flatters portraits without losing detail.</string>
+    <string name="tip_lensBlur">Blurs in a circle around a centre you can move.</string>
+    <string name="tip_doubleExpo">Place the second photo, pick the blend and lower the opacity.</string>
+    <string name="tip_textOverlay" formatted="false">Text over the photo with size and position. Try dropping it to 40%.</string>
+    <string name="tip_frame">A thin frame separates the photo from the screen background.</string>
+    <string name="tip_tonalContrast">Shadows, midtones and highlights separately: lift the shadows without washing the whites.</string>
+    <string name="tip_drama">Dramatic contrast with body in the midtones. Half strength keeps it from mushing.</string>
+    <string name="tip_vintage">Warmth and lifted blacks, like an old print.</string>
+    <string name="tip_grainyFilm">High-contrast black and white with heavy grain.</string>
+    <string name="tip_retrolux">Cross-processed tones and soft highlights: watch the skin.</string>
+    <string name="tip_grunge">Dirty, desaturated texture for harsh scenes.</string>
+    <string name="tip_noir">Black and white with deep blacks and a vignette.</string>
+    <string name="tip_portrait">Soft, warm skin, made for outdoor portraits.</string>
+    <string name="tip_looks">Looks are complete adjustments: stack them or create your own with +.</string>
+    <string name="tip_new_step">Each visit adds a new step. To change one, tap it in Edits.</string>
 </resources>

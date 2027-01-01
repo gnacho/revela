@@ -13,7 +13,7 @@ data class AppSettings(
     val exportMaxSide: Int = ExportSize.DEFAULT,
     val sortMode: String = "recent",   // recent | oldest | name_az | name_za
     val viewMode: String = "grid",     // grid | list
-    val language: String = "system",   // system | es | en
+    val language: String = "system",   // system | una etiqueta de AppLanguages
     val theme: String = "system",      // system | light | dark
     // Histograma sobre la foto en la pantalla principal (#412). Apagado: nada cambia.
     val showHistogram: Boolean = false
