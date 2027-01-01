@@ -3,6 +3,7 @@ package app.revela.render
 import android.content.Context
 import app.revela.core.CustomStyle
 import app.revela.core.CustomStylesCodec
+import app.revela.core.writeAtomic
 import java.io.File
 
 /** Persistencia de los estilos personalizados del usuario (JSON en filesDir). */
@@ -15,6 +16,6 @@ object CustomStylesStore {
             .getOrDefault(emptyList())
 
     fun save(context: Context, styles: List<CustomStyle>) {
-        runCatching { file(context).writeText(CustomStylesCodec.toJson(styles)) }
+        runCatching { file(context).writeAtomic(CustomStylesCodec.toJson(styles)) }
     }
 }

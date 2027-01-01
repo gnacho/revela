@@ -43,11 +43,12 @@ object SessionIndexCodec {
     fun toJson(entries: List<SessionEntry>): String =
         json.encodeToString(ListSerializer(SessionEntry.serializer()), entries)
 
-    fun fromJson(text: String): List<SessionEntry> = thaw(
-        runCatching {
-            json.decodeFromString(ListSerializer(SessionEntry.serializer()), text)
-        }.getOrDefault(emptyList())
-    )
+    fun fromJson(text: String): List<SessionEntry> = fromJsonOrNull(text).orEmpty()
+
+    /** Como [fromJson], pero null si el texto no es un indice, para distinguirlo de uno vacio. */
+    fun fromJsonOrNull(text: String): List<SessionEntry>? =
+        runCatching { json.decodeFromString(ListSerializer(SessionEntry.serializer()), text) }
+            .getOrNull()?.let(::thaw)
 
     /**
      * Devuelve las fechas congeladas antes de #221 a ser un instante (#243).

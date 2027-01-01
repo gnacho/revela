@@ -676,4 +676,22 @@ class SessionIndexStoreTest {
         // de una foto en otra.
         assertNull(SessionIndexStore.adopt(dir, "content://media/external/images/media/143"))
     }
+
+    @Test
+    fun `un indice cortado no pierde las demas sesiones`() {
+        val dir = tmpDir()
+        fun save(n: Int) = SessionIndexStore.upsert(
+            dir, "content://media/external/images/media/$n", stackWithExposure(), GeometryModel(), now = n.toLong()
+        )
+        val ids = (1..5).map(::save)
+        SessionIndexStore.saveThumb(dir, ids[0], byteArrayOf(1))
+        val index = File(dir, "revela_index.json")
+        index.writeText(index.readText().let { it.take(it.length / 2) })
+
+        val last = save(6)
+
+        val entries = SessionIndexStore.list(dir)
+        assertEquals((ids + last).toSet(), entries.map { it.id }.toSet())
+        assertEquals("thumbs/${ids[0]}.png", entries.first { it.id == ids[0] }.thumbPath)
+    }
 }
