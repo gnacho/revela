@@ -139,7 +139,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -6665,9 +6664,13 @@ fun EditorScreen(
             }
         } else {
             // Consejo de la herramienta activa (patron Snapseed: la ayuda vive en la barra)
-            // Idioma efectivo (no el ajuste "system"): el consejo debe seguir al que se ve en pantalla
-            val tipLang = LocalConfiguration.current.locales[0].language
-            val activeTip = activeTool?.let { Tutorials.tipFor(it.id, tipLang) }
+            // El texto sale de los recursos (#499), asi que sigue al idioma que se ve en pantalla.
+            val activeTip = activeTool?.let { tool ->
+                Tutorials.tipRes(tool.id)?.let { res ->
+                    val tip = stringResource(res)
+                    if (Tutorials.addsStep(tool.id)) "$tip ${stringResource(R.string.tip_new_step)}" else tip
+                }
+            }
             if (activeTip != null) {
                 IconButton(onClick = { showTip = activeTip }) {
                     Icon(Icons.Outlined.HelpOutline, stringResource(R.string.tool_tip), tint = Ui.icon)

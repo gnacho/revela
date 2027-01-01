@@ -267,15 +267,13 @@
     <string name="theme_dark">Oscuro</string>
     <string name="language">Idioma</string>
     <string name="system">Sistema</string>
-    <string name="spanish">Español</string>
-    <string name="english">English</string>
     <string name="toolbar">Barra de herramientas</string>
     <string name="favorites_editor_hint">Elige las herramientas que ves debajo de la foto.</string>
     <string name="about_description">Editor de fotos offline para Android, con el flujo de edición inspirado en Snapseed (reimplementación limpia).</string>
     <string name="version_label">Versión %1$s</string>
     <string name="license_label">Licencia AGPL-3.0</string>
     <string name="delete_style">Borrar estilo</string>
-    <string name="delete_style_message">Se eliminará el estilo "%1$s". La foto no se toca.</string>
+    <string name="delete_style_message">Se eliminará el estilo \"%1$s\". La foto no se toca.</string>
 
     <!-- Export -->
     <string name="export_saved">Guardado en Imágenes/revela.</string>
@@ -301,7 +299,7 @@
     <string name="empty_library">Todavía no hay ediciones.\nAbre una foto con el botón +.</string>
     <string name="delete_session">Eliminar sesión</string>
     <string name="delete_edit">Eliminar edición</string>
-    <string name="delete_session_message">Se borrarán los ajustes guardados de "%1$s". La foto original no se toca.</string>
+    <string name="delete_session_message">Se borrarán los ajustes guardados de \"%1$s\". La foto original no se toca.</string>
     <string name="relative_now">ahora</string>
     <string name="relative_minutes">hace %1$d min</string>
     <string name="relative_hours">hace %1$d h</string>
@@ -603,4 +601,39 @@
     <string name="param_outline">Contorno</string>
     <string name="param_thickness">Grosor</string>
     <string name="param_quality">Calidad</string>
+
+    <!-- Consejos de cada herramienta (#499): antes vivian en Tutorials.kt -->
+    <string name="tip_develop">Revela el sensor del raw: exposición, sombras, luces, contraste, estructura y color.</string>
+    <string name="tip_tune">Arrastra en vertical para elegir el ajuste y en horizontal para cambiar el valor.</string>
+    <string name="tip_curves">Cada punto de la curva se arrastra. Dobla la línea para recuperar sombras o luces.</string>
+    <string name="tip_tone">Sombras, medios y luces por separado: sube las sombras sin lavar los blancos.</string>
+    <string name="tip_vignette">Oscurece las esquinas para centrar la mirada en el sujeto.</string>
+    <string name="tip_heal">Pinta sobre una mancha pequeña y se rellena con el entorno. Trazos cortos funcionan mejor.</string>
+    <string name="tip_crop">Arrastra fuera de la caja para dibujar un recorte nuevo; dentro, para moverlo.</string>
+    <string name="tip_rotate">Gira en pasos de 90 grados. El enderezado fino está en Recortar.</string>
+    <string name="tip_perspective">Arrastra las esquinas para corregir la fuga de las verticales.</string>
+    <string name="tip_expand">Tira de un borde para ampliar el lienzo; se rellena con el borde o espejado.</string>
+    <string name="tip_selective">Toca para poner un punto y ajusta solo esa zona. Hasta 8 puntos.</string>
+    <string name="tip_brush">Pinta el efecto donde quieras. Cada parámetro es una capa aparte.</string>
+    <string name="tip_headPose">Marca los dos ojos y la boca: giro, pupilas, sonrisa y focal, solo en la cara.</string>
+    <string name="tip_bnw">Elige el filtro por color de origen: rojo realza pieles, azul cielos.</string>
+    <string name="tip_whiteBalance">Temperatura hacia ámbar o azul; el tinte corrige el verde y el magenta.</string>
+    <string name="tip_details">Estructura da cuerpo a las texturas; el enfoque es más agresivo.</string>
+    <string name="tip_hdr">Comprime el rango: recupera cielo y sombras en la misma foto.</string>
+    <string name="tip_grain">Grano determinista, como el de la película. A 100% se ve sobre todo en sombras.</string>
+    <string name="tip_glow">Brillo suave por pantalla: favorece los retratos sin perder detalle.</string>
+    <string name="tip_lensBlur">Desenfoca en círculo alrededor de un centro que puedes mover.</string>
+    <string name="tip_doubleExpo">Coloca la segunda foto, ajusta la mezcla y baja la opacidad.</string>
+    <string name="tip_textOverlay">Texto sobre la foto con tamaño y posición. Prueba a bajarlo al 40%.</string>
+    <string name="tip_frame">Un marco fino separa la foto del fondo de la pantalla.</string>
+    <string name="tip_tonalContrast">Sombras, medios y luces por separado: sube las sombras sin lavar los blancos.</string>
+    <string name="tip_drama">Contraste dramático con cuerpo en los medios. A media intensidad no empasta.</string>
+    <string name="tip_vintage">Calidez y negros levantados, como una copia antigua.</string>
+    <string name="tip_grainyFilm">Alto contraste en blanco y negro con grano marcado.</string>
+    <string name="tip_retrolux">Tonos cruzados y luces suaves: ojo con las pieles.</string>
+    <string name="tip_grunge">Textura sucia y desaturada para escenas duras.</string>
+    <string name="tip_noir">Blanco y negro con negros profundos y viñeta.</string>
+    <string name="tip_portrait">Piel suave y cálida, pensado para retratos en exterior.</string>
+    <string name="tip_looks">Los estilos son ajustes completos: apílalos o crea el tuyo con +.</string>
+    <string name="tip_new_step">Cada visita añade un paso nuevo. Para retocar uno, tócalo en Ver modificaciones.</string>
 </resources>

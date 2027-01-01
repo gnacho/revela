@@ -251,22 +251,23 @@ fun SettingsDialog(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.language), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Dieciseis idiomas no caben en una fila (#499): van en varias lineas, cada uno
+                // con su nombre en su idioma.
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     FilterChip(
                         selected = cfgLang == "system",
                         onClick = { cfgLang = "system" },
                         label = { Text(stringResource(R.string.system)) }
                     )
-                    FilterChip(
-                        selected = cfgLang == "es",
-                        onClick = { cfgLang = "es" },
-                        label = { Text(stringResource(R.string.spanish)) }
-                    )
-                    FilterChip(
-                        selected = cfgLang == "en",
-                        onClick = { cfgLang = "en" },
-                        label = { Text(stringResource(R.string.english)) }
-                    )
+                    app.revela.core.AppLanguages.all.forEach { (tag, name) ->
+                        FilterChip(
+                            selected = cfgLang == tag,
+                            onClick = { cfgLang = tag },
+                            label = { Text(name) }
+                        )
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.backup), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
