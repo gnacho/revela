@@ -74,6 +74,6 @@ object HiddenLayers {
     }
 
     private fun writeAll(dir: File, all: Map<String, Set<String>>) {
-        runCatching { File(dir, FILE).writeText(encode(all)) }
+        runCatching { File(dir, FILE).writeAtomic(encode(all)) }
     }
 }

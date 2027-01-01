@@ -7,6 +7,7 @@ import app.revela.core.SessionEntry
 import app.revela.core.SessionIndexCodec
 import app.revela.core.HiddenLayers
 import app.revela.core.MediaIdentity
+import app.revela.core.writeAtomic
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.serialization.Serializable
@@ -39,13 +40,39 @@ object SessionIndexStore {
     private fun thumbFile(dir: File, id: String) = File(thumbsDir(dir), "$id.png")
     private fun thumbRelPath(id: String) = "thumbs/$id.png"
 
+    /**
+     * Las entradas del indice. Si el fichero esta pero no se entiende, se rehace con las
+     * sesiones que hay en disco: darlo por vacio hacia que el siguiente guardado dejara la
+     * biblioteca con una sola foto.
+     */
+    private fun readIndex(dir: File): List<SessionEntry> {
+        val file = indexFile(dir)
+        if (!file.exists()) return emptyList()
+        SessionIndexCodec.fromJsonOrNull(file.readText())?.let { return it }
+        val rebuilt = sessionsDir(dir).listFiles { f -> f.extension == "json" }.orEmpty().mapNotNull { f ->
+            val id = f.nameWithoutExtension
+            val uri = runCatching { json.decodeFromString(SessionData.serializer(), f.readText()).uri }
+                .getOrNull() ?: return@mapNotNull null
+            SessionEntry(
+                id = id,
+                uri = uri,
+                displayName = SessionIndexCodec.readableName(resolved = null, uri = uri).orEmpty(),
+                thumbPath = if (thumbFile(dir, id).exists()) thumbRelPath(id) else "",
+                lastOpenedAt = f.lastModified(),
+                labelDateAt = f.lastModified()
+            )
+        }
+        runCatching { file.writeAtomic(SessionIndexCodec.toJson(rebuilt)) }
+        return rebuilt
+    }
+
     fun idFor(uri: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(uri.toByteArray())
         return digest.joinToString("") { "%02x".format(it) }.take(16)
     }
 
     fun list(dir: File): List<SessionEntry> =
-        SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
+        readIndex(dir)
             .sortedByDescending { it.lastOpenedAt }
 
     /**
@@ -83,13 +110,13 @@ object SessionIndexStore {
     ): String {
         val id = idFor(uri)
         runCatching {
-            sessionFile(dir, id).writeText(
+            sessionFile(dir, id).writeAtomic(
                 json.encodeToString(
                     SessionData.serializer(),
                     SessionData(uri, stack.toJson(), geometry)
                 )
             )
-            val prev = SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
+            val prev = readIndex(dir)
             val thumbPath = prev.firstOrNull { it.id == id }?.thumbPath
                 ?: if (thumbFile(dir, id).exists()) thumbRelPath(id) else ""
             val note = prev.firstOrNull { it.id == id }?.note ?: ""
@@ -116,7 +143,7 @@ object SessionIndexStore {
                     ?.takeIf { it > 0 } ?: now,
                 originalDeleted = borrada
             )
-            indexFile(dir).writeText(SessionIndexCodec.toJson(updated))
+            indexFile(dir).writeAtomic(SessionIndexCodec.toJson(updated))
             prune(dir, updated)
         }
         return id
@@ -127,18 +154,18 @@ object SessionIndexStore {
         runCatching {
             val f = thumbFile(dir, id)
             f.writeBytes(pngBytes)
-            val entries = SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
+            val entries = readIndex(dir)
             val updated = entries.map {
                 if (it.id == id) it.copy(thumbPath = thumbRelPath(id)) else it
             }
-            indexFile(dir).writeText(SessionIndexCodec.toJson(updated))
+            indexFile(dir).writeAtomic(SessionIndexCodec.toJson(updated))
         }
     }
 
     /** Id de la sesion guardada que ya tiene esta foto, o null si no tiene ninguna (#377). */
     fun sessionOf(dir: File, uri: String): String? {
         val id = idFor(uri)
-        return SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists()).firstOrNull { it.id == id }?.id
+        return readIndex(dir).firstOrNull { it.id == id }?.id
     }
 
     /**
@@ -168,7 +195,7 @@ object SessionIndexStore {
         val id = idFor(uri)
         if (sessionFile(dir, id).exists()) return null
         if (MediaIdentity.mediaStoreId(uri) == null) return null
-        val entries = SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
+        val entries = readIndex(dir)
         val same = entries.firstOrNull { MediaIdentity.samePhoto(it.uri, uri) } ?: return null
         return relocate(dir, same.id, uri, now, resolvedName, takenAt)
     }
@@ -194,7 +221,7 @@ object SessionIndexStore {
         resolvedName: String? = null,
         takenAt: Long? = null,
     ): String? {
-        val entries = SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
+        val entries = readIndex(dir)
         val old = entries.firstOrNull { it.id == oldId } ?: return null
         val newId = idFor(newUri)
         if (newId == oldId) return oldId
@@ -233,9 +260,9 @@ object SessionIndexStore {
      */
     fun markOriginalDeleted(dir: File, uri: String) {
         val id = idFor(uri)
-        val entries = SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
+        val entries = readIndex(dir)
         if (entries.none { it.id == id }) return
-        indexFile(dir).writeText(
+        indexFile(dir).writeAtomic(
             SessionIndexCodec.toJson(
                 entries.map { if (it.id == id) it.copy(originalDeleted = true) else it }
             )
@@ -244,7 +271,7 @@ object SessionIndexStore {
 
     /** Si consta que el original de esta sesion lo borro el usuario desde la app (#233). */
     fun originalWasDeleted(dir: File, id: String): Boolean =
-        SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
+        readIndex(dir)
             .firstOrNull { it.id == id }?.originalDeleted == true
 
     fun delete(dir: File, id: String) {
@@ -252,18 +279,18 @@ object SessionIndexStore {
         thumbFile(dir, id).delete()
         // Si no, reabrir esa misma foto resucita las capas que estaban ocultas
         HiddenLayers.clearAll(dir, setOf(id))
-        val entries = SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
+        val entries = readIndex(dir)
         // Y esto, o la foto vuelve con sus ediciones puestas pese a haberlas borrado
         entries.firstOrNull { it.id == id }?.let { SessionStore.forget(dir, setOf(it.uri)) }
-        indexFile(dir).writeText(SessionIndexCodec.toJson(entries.filterNot { it.id == id }))
+        indexFile(dir).writeAtomic(SessionIndexCodec.toJson(entries.filterNot { it.id == id }))
     }
 
     /** Nota libre asociada a una sesion (cadena vacia = sin nota). Devuelve true si actualizo una entrada. */
     fun setNote(dir: File, id: String, note: String): Boolean = runCatching {
-        val entries = SessionIndexCodec.fromJson(indexFile(dir).readTextIfExists())
+        val entries = readIndex(dir)
         if (entries.none { it.id == id }) return@runCatching false
         val updated = entries.map { if (it.id == id) it.copy(note = note) else it }
-        indexFile(dir).writeText(SessionIndexCodec.toJson(updated))
+        indexFile(dir).writeAtomic(SessionIndexCodec.toJson(updated))
         true
     }.getOrDefault(false)
 
@@ -294,8 +321,6 @@ object SessionIndexStore {
         }
         HiddenLayers.clearAll(dir, evict.map { it.id }.toSet())
         SessionStore.forget(dir, evict.map { it.uri }.toSet())
-        indexFile(dir).writeText(SessionIndexCodec.toJson(keep))
+        indexFile(dir).writeAtomic(SessionIndexCodec.toJson(keep))
     }
-
-    private fun File.readTextIfExists(): String = if (exists()) readText() else ""
 }

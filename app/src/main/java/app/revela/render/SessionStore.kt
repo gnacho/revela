@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.core.net.toUri
 import app.revela.core.EditStack
 import app.revela.core.GeometryModel
+import app.revela.core.writeAtomic
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -43,7 +44,7 @@ object SessionStore {
     fun save(context: Context, uri: Uri, stack: EditStack, geometry: GeometryModel) {
         runCatching {
             val data = SessionData(uri.toString(), stack.toJson(), geometry)
-            file(context).writeText(json.encodeToString(SessionData.serializer(), data))
+            file(context).writeAtomic(json.encodeToString(SessionData.serializer(), data))
         }
     }
 

@@ -197,7 +197,7 @@ object BackupArchive {
                 }
             }
             if (looksAdded > 0) {
-                File(dir, "revela_estilos.json").writeText(CustomStylesCodec.toJson(merged))
+                File(dir, "revela_estilos.json").writeAtomic(CustomStylesCodec.toJson(merged))
             }
         }
 
@@ -223,7 +223,7 @@ object BackupArchive {
             val mine = HiddenLayers.loadAll(dir)
             val merged = incoming + mine
             val cambia = merged != mine
-            if (cambia) File(dir, "revela_ocultas.json").writeText(HiddenLayers.encode(merged))
+            if (cambia) File(dir, "revela_ocultas.json").writeAtomic(HiddenLayers.encode(merged))
             // Lo que aporta, no lo que trae: si las capas ocultas de la copia ya estaban todas
             // aqui, no se ha recuperado nada (#340).
             hidden = cambia
@@ -290,7 +290,7 @@ object BackupArchive {
             File(File(dir, "sessions"), "${dropped.id}.json").delete()
             File(File(dir, "thumbs"), "${dropped.id}.png").delete()
         }
-        indexFile.writeText(SessionIndexCodec.toJson(keep))
+        indexFile.writeAtomic(SessionIndexCodec.toJson(keep))
         return SessionMerge(keep.count { it.id !in mineIds }, skipped)
     }
 
