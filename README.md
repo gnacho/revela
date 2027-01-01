@@ -55,7 +55,7 @@ Snapseed is the editor I kept going back to, and it has been coasting for years:
 - **Opens DNG** by reading the embedded preview, which is what makes a 50 MB raw file open in the time a JPEG does.
 - **Exports** to JPEG or PNG into `Pictures/revela`, carrying the camera and authorship EXIF over and baking the orientation in. The location is the one thing that does not travel, [on purpose](#privacy-and-updates).
 - **Backup to a file you keep**: Settings exports your sessions, thumbnails, saved looks and preferences into a single zip, wherever you choose to put it, and imports it back without overwriting anything you already have. Your photos are never in it, which is why it stays small. Android does not let an app carry the permission to read a photo across a reinstall, so a restored session asks you to point at its photo once and then picks up where it was.
-- **English and Spanish**, light and dark and follow-the-system, all switchable in Settings.
+- **16 languages** (English, Spanish, German, French, Italian, Brazilian Portuguese, Catalan, Dutch, Polish, Russian, Ukrainian, Turkish, Japanese, Simplified Chinese, Korean and Indonesian), light and dark and follow-the-system, all switchable in Settings. Only English and Spanish are written by hand; the rest are machine-assisted and not yet reviewed by native speakers, so corrections are very welcome as issues or PRs.
 
 ## Screenshots
 

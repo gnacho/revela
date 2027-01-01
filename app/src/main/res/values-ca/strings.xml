@@ -1,0 +1,630 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App identity -->
+    <string name="app_name">revela</string>
+
+    <!-- Bottom tabs -->
+    <string name="tab_looks">ESTILS</string>
+    <string name="tab_tools">EINES</string>
+    <string name="tab_export">EXPORTA</string>
+
+    <!-- Top bar / menu -->
+    <string name="back_to_library">Biblioteca</string>
+    <string name="open">OBRE</string>
+    <string name="undo">Desfés</string>
+    <string name="redo">Refés</string>
+    <string name="compare_original">Compara amb l\'original</string>
+    <string name="compare_before_tool">Compara amb l\'estat previ a aquesta eina</string>
+    <string name="menu">Menú</string>
+    <string name="close_tool">Tanca l\'eina</string>
+    <string name="done">Fet</string>
+    <string name="image_details">Detalls de la imatge</string>
+    <string name="revert_all">Reverteix-ho tot</string>
+    <string name="settings">Configuració</string>
+    <string name="about">Quant a</string>
+    <string name="open_photo">Obre una foto</string>
+
+    <!-- Common buttons -->
+    <string name="apply">Aplica</string>
+    <string name="reset">Restableix</string>
+    <string name="cancel">Cancel·la</string>
+    <string name="save">Desa</string>
+    <string name="delete">Suprimeix</string>
+    <string name="close">Tanca</string>
+    <string name="remove">Elimina</string>
+    <string name="ok">D\'acord</string>
+
+    <!-- Tool labels (tools grid / favorites bar) -->
+    <string name="tool_develop">Revela</string>
+    <string name="tool_tune">Ajusta la imatge</string>
+    <string name="tool_details">Detalls</string>
+    <string name="tool_curves">Corbes</string>
+    <string name="tool_white_balance">Balanç de blancs</string>
+    <string name="tool_crop">Retalla</string>
+    <string name="tool_rotate">Gira</string>
+    <string name="tool_perspective">Perspectiva</string>
+    <string name="tool_expand">Amplia</string>
+    <string name="tool_selective">Selectiu</string>
+    <string name="tool_brush">Pinzell</string>
+    <string name="tool_heal">Corrector</string>
+    <string name="tool_hdr">HDR-scape</string>
+    <string name="tool_glow">Brillantor glamur</string>
+    <string name="tool_tone">Contrast tonal</string>
+    <string name="tool_drama">Drama</string>
+    <string name="tool_vintage">Vintage</string>
+    <string name="tool_grain">Gra</string>
+    <string name="tool_grainy_film">Pel·lícula granulada</string>
+    <string name="tool_retrolux">Retrolux</string>
+    <string name="tool_grunge">Grunge</string>
+    <string name="tool_bnw">B/N</string>
+    <string name="tool_noir">Noir</string>
+    <string name="tool_portrait">Retrat</string>
+    <string name="tool_head_pose">Posició del cap</string>
+    <string name="tool_lens_blur">Desenfocament</string>
+    <string name="tool_vignette">Vinyeta</string>
+    <string name="tool_double_expo">Doble exposició</string>
+    <string name="tool_text">Text</string>
+    <string name="tool_looks">Estils</string>
+    <string name="tool_frame">Marcs</string>
+
+    <!-- Looks carousel -->
+    <string name="look_none">Cap</string>
+    <string name="look_warm">Càlid</string>
+    <string name="look_cool">Fred</string>
+    <string name="look_vibrant">Vibrant</string>
+    <string name="look_soft">Suau</string>
+    <string name="look_film">Pel·lícula</string>
+    <string name="look_portrait">Retrat</string>
+    <string name="look_smooth">Suavitzat</string>
+    <string name="look_pop">Pop</string>
+    <string name="look_accentuate">Accentua</string>
+    <string name="look_faded_glow">Brillantor esvaïda</string>
+    <string name="look_morning">Matí</string>
+    <string name="look_bright">Lluminós</string>
+    <string name="look_fine_art">Belles arts</string>
+    <string name="look_push">Forçat</string>
+    <string name="look_structure">Estructura</string>
+    <string name="look_silhouette">Silueta</string>
+
+    <!-- Adjust / selective / brush parameters -->
+    <string name="exposure">Exposició</string>
+    <string name="contrast">Contrast</string>
+    <string name="saturation">Saturació</string>
+    <string name="temperature">Temperatura</string>
+    <string name="tint">Tonalitat</string>
+    <string name="brightness">Brillantor</string>
+    <string name="dodge_burn">Aclarir i enfosquir</string>
+
+    <!-- Tonal / details sliders -->
+    <string name="shadows">Ombres</string>
+    <string name="midtones">Tons mitjans</string>
+    <string name="highlights">Llums</string>
+    <string name="ambiance">Ambient</string>
+    <string name="structure">Estructura</string>
+    <string name="sharpening">Nitidesa</string>
+    <string name="intensity">Intensitat</string>
+
+    <!-- Tune -->
+    <string name="auto">Auto</string>
+    <string name="auto_adjusted">Ajust automàtic</string>
+    <string name="tune_gesture_hint">Arrossega en vertical per triar un paràmetre - en horitzontal per ajustar-lo</string>
+
+    <!-- Selective -->
+    <string name="selective_hint">Toca per afegir un punt (màx. 8) - arrossega el punt per moure\'l - pessiga per definir-ne l\'abast - mantén premut per copiar, enganxar i suprimir - llisca en horitzontal per ajustar</string>
+    <string name="selective_hide_points">Mantén premut per amagar els punts</string>
+
+    <!-- Vignette / heal / brush percentages -->
+    <string name="brush_size_percent">Pinzell: %1$d%%</string>
+
+    <!-- Perspective -->
+    <string name="perspective_hint">Perspectiva: arrossega els punts blaus, pessiga per escalar. A Inclina arrossega fora dels punts, a Gira arrossega o gira la foto</string>
+    <string name="free">Lliure</string>
+    <string name="original">Original</string>
+    <string name="scale">Escala</string>
+    <string name="tilt">Inclina</string>
+    <string name="rotate">Gira</string>
+    <string name="horizontal_degrees">Horitzontal: %1$s</string>
+    <string name="vertical_degrees">Vertical: %1$s</string>
+    <string name="rotation_degrees">Rotació: %1$s</string>
+
+    <!-- Expand -->
+    <string name="expand_hint">Amplia: arrossega els punts blaus cap a fora per fer més gran el llenç</string>
+    <string name="edge_fill">Omple amb la vora</string>
+    <string name="mirror_fill">Omple amb mirall</string>
+
+    <!-- Brush -->
+    <string name="brush_intensity_down">Baixa la intensitat del pinzell</string>
+    <string name="brush_intensity_up">Puja la intensitat del pinzell</string>
+    <string name="brush_eraser_combo">Pinzell: %1$d%% | Goma</string>
+    <string name="brush_intensity_combo">Pinzell: %1$d%% | Intensitat: %2$d%%</string>
+
+    <!-- Head pose -->
+    <string name="head_pose_step1">Pas 1: toca l\'ull esquerre</string>
+    <string name="head_pose_step2">Pas 2: toca l\'ull dret</string>
+    <string name="head_pose_step3">Pas 3: toca la boca</string>
+    <string name="head_pose_adjust">Arrossega la foto per girar el cap, o arrossega els punts blaus per moure\'ls</string>
+    <string name="horizontal_rotation_degrees">Rotació horitzontal: %1$s</string>
+    <string name="vertical_rotation_degrees">Rotació vertical: %1$s</string>
+    <string name="point_cut">Retalla</string>
+    <string name="point_copy">Copia</string>
+    <string name="point_paste">Enganxa</string>
+    <string name="point_reset">Restableix els ajustos</string>
+    <string name="reset_points">Restableix els punts</string>
+
+    <!-- Rotate -->
+    <string name="rotate_90_left">90 a l\'esquerra</string>
+    <string name="rotate_90_right">90 a la dreta</string>
+    <string name="mirror">Mirall</string>
+    <string name="rotate_hint">Llisca sobre la foto per redreçar-la. Els botons la giren de quart en quart de volta.</string>
+
+    <!-- Black and white -->
+    <string name="neutral">Neutre</string>
+    <string name="red">Vermell</string>
+    <string name="orange">Taronja</string>
+    <string name="white_fill">Blanc</string>
+    <string name="black_fill">Negre</string>
+    <string name="wb_pick">Selector</string>
+    <string name="wb_hint">Auto llegeix la dominant de la foto; el selector la llegeix d\'un punt que saps que és neutre.</string>
+    <string name="wb_pick_hint">Toca alguna cosa neutra de la foto: una paret blanca, un full de paper, una carta de gris.</string>
+    <string name="wb_clipped">Aquest punt està cremat i n\'ha perdut el color. Toca una zona més fosca.</string>
+    <string name="wb_too_dark">Aquest punt és massa fosc per llegir-ne el color. Toca una zona més clara.</string>
+    <string name="wb_not_photo">Aquest punt és farciment, no foto, i no té color propi. Toca dins de la foto.</string>
+    <string name="yellow">Groc</string>
+    <string name="green">Verd</string>
+    <string name="blue">Blau</string>
+    <string name="color">Color</string>
+    <string name="outer_brightness">Brillantor exterior</string>
+    <string name="inner_brightness">Brillantor interior</string>
+    <string name="grain_size">Mida del gra</string>
+    <string name="coloured_grain">Gra de color</string>
+    <string name="grain">Gra</string>
+    <string name="vintage_center_hint">Toca la foto per moure el centre de la vinyeta.</string>
+    <string name="vignette_center_hint">Toca la foto per moure el centre de la vinyeta, pessiga per canviar-ne la mida.</string>
+    <string name="luminance">Luminància</string>
+    <string name="curve_soft">Contrast suau</string>
+    <string name="curve_hard">Contrast fort</string>
+    <string name="curve_brighten">Aclareix</string>
+    <string name="curve_dim">Enfosqueix</string>
+    <string name="curve_fade">Esvaeix</string>
+    <string name="curve_film">Pel·lícula</string>
+    <string name="curve_flat">Pla</string>
+    <string name="curves_hint">Tria un canal, toca per afegir un punt, mantén premut per suprimir-lo.</string>
+    <string name="bnw_hint">El filtre decideix com es torna gris cada color; l\'estil és el revelat posterior.</string>
+    <string name="bnw_style_neutral">Simple</string>
+    <string name="bnw_style_contrast">Contrast</string>
+    <string name="bnw_style_bright">Clar</string>
+    <string name="bnw_style_dark">Fosc</string>
+    <string name="bnw_style_film">Pel·lícula</string>
+    <string name="bnw_style_darken_sky">Cel fosc</string>
+
+    <!-- Double exposure -->
+    <string name="blend_normal">Normal</string>
+    <string name="blend_add">Suma</string>
+    <string name="blend_overlay">Superposa</string>
+    <string name="blend_subtract">Resta</string>
+    <string name="blend_screen">Trama</string>
+    <string name="blend_multiply">Multiplica</string>
+    <string name="blend_lighten">Aclareix</string>
+    <string name="blend_darken">Enfosqueix</string>
+    <string name="second_photo">2a foto</string>
+    <string name="second_photo_missing">La 2a foto de la doble exposició ja no està disponible</string>
+    <string name="loaded">Carregada</string>
+    <string name="no_image">Sense imatge</string>
+    <string name="opacity_percent">Opacitat: %1$d%%</string>
+    <string name="scale_rotation_combo">Escala de la capa: %1$d%% | Rotació: %2$s</string>
+    <string name="double_expo_hint">Arrossega per moure la 2a capa, pessiga per canviar-ne la mida, gira per inclinar-la</string>
+
+    <!-- Text tool -->
+    <string name="size_percent">Mida: %1$d%%</string>
+    <string name="top">A dalt</string>
+    <string name="center">Centre</string>
+    <string name="bottom">A baix</string>
+
+    <!-- Frame tool -->
+    <string name="thickness_percent">Gruix: %1$d%%</string>
+
+    <!-- Crop -->
+    <string name="adjust_box">Ajusta el marc</string>
+    <string name="draw_selection">Dibuixa la selecció</string>
+    <string name="rotate_left">Gira a l\'esquerra</string>
+    <string name="rotate_right">Gira a la dreta</string>
+    <string name="reset_geometry">Restableix la geometria</string>
+    <string name="straighten">Redreça</string>
+
+    <!-- Dialogs -->
+    <string name="revert_all_message">S\'eliminaran totes les edicions d\'aquesta foto.</string>
+    <string name="revert">Reverteix</string>
+    <string name="save_style">Desa l\'estil</string>
+    <string name="save_style_message">Desa els ajustos actuals com un estil reutilitzable.</string>
+    <string name="save_style_position_bound">Corrector, pinzell, selectiu i posició del cap es queden amb aquesta foto: són llocs concrets d\'aquesta imatge, i un estil s\'aplica a altres fotos.</string>
+    <string name="name">Nom</string>
+    <string name="reading">S\'està llegint…</string>
+    <string name="no_image_open">No hi ha cap imatge oberta.</string>
+    <string name="dimensions">Dimensions: %1$d x %2$d\n</string>
+    <string name="exif_capture_date">Data de captura</string>
+    <string name="exif_camera">Càmera</string>
+    <string name="exif_model">Model</string>
+    <string name="exif_aperture">Obertura</string>
+    <string name="exif_exposure">Exposició</string>
+    <string name="exif_iso">ISO</string>
+    <string name="exif_focal">Distància focal</string>
+    <string name="exif_location">Ubicació</string>
+    <string name="exif_file">Fitxer</string>
+    <string name="exif_size">Mida</string>
+    <string name="no_metadata">No hi ha metadades disponibles.</string>
+    <string name="metadata_error">No s\'han pogut llegir les metadades.</string>
+    <string name="default_export">Exportació predeterminada</string>
+    <string name="quality">Qualitat: %1$d</string>
+    <string name="export_saved_hint">La imatge exportada es desa a Pictures/revela.</string>
+    <string name="tools_all">Totes</string>
+    <string name="tool_tip">Consells</string>
+    <string name="manage_style">Gestiona l\'estil</string>
+    <string name="style_name">Nom de l\'estil</string>
+    <string name="move_left">Mou a l\'esquerra</string>
+    <string name="move_right">Mou a la dreta</string>
+    <string name="theme">Tema</string>
+    <string name="theme_light">Clar</string>
+    <string name="theme_dark">Fosc</string>
+    <string name="language">Idioma</string>
+    <string name="system">Sistema</string>
+    <string name="toolbar">Barra d\'eines</string>
+    <string name="favorites_editor_hint">Tria les eines que veus sota la foto.</string>
+    <string name="about_description">Editor de fotos sense connexió per a Android, amb un flux d\'edició inspirat en Snapseed (reimplementació neta).</string>
+    <string name="version_label">Versió %1$s</string>
+    <string name="license_label">Llicència AGPL-3.0</string>
+    <string name="delete_style">Suprimeix l\'estil</string>
+    <string name="delete_style_message">Se suprimirà l\'estil \"%1$s\". La foto no es toca.</string>
+
+    <!-- Export -->
+    <string name="export_saved">Desada a Pictures/revela.</string>
+    <string name="export_error">Error en exportar: %1$s</string>
+    <string name="share_image">Comparteix la imatge</string>
+    <string name="export_size">Mida</string>
+    <string name="size_original">Original</string>
+    <string name="size_px">%1$d px</string>
+    <string name="export_image">Exporta la imatge</string>
+    <string name="export_save_hint">Desa la guarda a Pictures/revela. Comparteix l\'envia sense conservar-ne cap còpia.</string>
+    <string name="customize_toolbar">Personalitza la barra d\'eines</string>
+    <string name="customize_toolbar_short">Personalitza</string>
+    <string name="remove_from_favorites">Elimina de preferits</string>
+    <string name="add_to_favorites">Afegeix a preferits</string>
+
+    <!-- Home -->
+    <string name="sort_recent">Més recents</string>
+    <string name="sort_oldest">Més antigues</string>
+    <string name="sort_name_az">Nom (A-Z)</string>
+    <string name="sort_name_za">Nom (Z-A)</string>
+    <string name="sort_photos">Ordena les fotos</string>
+    <string name="toggle_view">Canvia la vista</string>
+    <string name="empty_library">Encara no hi ha edicions.\nObre una foto amb el botó +.</string>
+    <string name="delete_session">Suprimeix la sessió</string>
+    <string name="delete_edit">Suprimeix l\'edició</string>
+    <string name="delete_session_message">Se suprimiran els ajustos desats de \"%1$s\". La foto original no es toca.</string>
+    <string name="relative_now">ara</string>
+    <string name="relative_minutes">fa %1$d min</string>
+    <string name="relative_hours">fa %1$d h</string>
+    <string name="relative_days">fa %1$d d</string>
+
+    <!-- Welcome wizard -->
+    <string name="welcome_title">Et donem la benvinguda a revela</string>
+    <string name="welcome_body1">Edició ràpida de fotos a l\'estil de Snapseed: ajustos reals, sense filtres de fira.</string>
+    <string name="welcome_title2">Les teves fotos no surten del dispositiu</string>
+    <string name="welcome_body2">Sense comptes i sense núvol. Les teves fotos no surten mai del dispositiu. L\'única cosa que arriba a la xarxa és la comprovació d\'actualitzacions d\'aquesta mateixa aplicació.</string>
+    <string name="welcome_body2_offline">Sense comptes i sense núvol. Les teves fotos no surten mai del dispositiu, i aquesta compilació no fa servir la xarxa per a res.</string>
+    <string name="welcome_title3">El gest clau</string>
+    <string name="welcome_body3">A Ajusta la imatge: arrossega en vertical per triar un paràmetre i en horitzontal per al valor. La vareta millora la foto a l\'instant.</string>
+    <string name="skip">Omet</string>
+    <string name="next">Següent</string>
+    <string name="start">Comença</string>
+
+    <!-- Misc -->
+    <string name="cannot_open_photo">No s\'ha pogut obrir la foto</string>
+
+    <!-- Home: filters and notes -->
+    <string name="filter_all">Totes</string>
+    <string name="filter_looks">Amb estil</string>
+    <string name="filter_notes">Amb nota</string>
+    <string name="filter_empty">Cap edició coincideix amb aquest filtre.</string>
+    <string name="note_menu">Nota</string>
+    <string name="note_title">Nota de la foto</string>
+    <string name="note_hint">Escriu una nota per a aquesta edició</string>
+    <string name="note_save">Desa la nota</string>
+    <!-- Delete original photo -->
+    <string name="delete_original">Suprimeix la foto original</string>
+    <string name="delete_original_message">La foto original se suprimirà del dispositiu. L\'edició desada a revela no es toca.</string>
+    <string name="delete_original_done">S\'ha suprimit la foto original</string>
+    <string name="delete_original_error">No s\'ha pogut suprimir la foto original</string>
+    <string name="delete_original_elsewhere">Aquesta foto no es pot suprimir des d\'aquí. Suprimeix-la des de l\'aplicació de galeria.</string>
+    <string name="note_saved">S\'ha desat la nota</string>
+    <string name="note_error">No s\'ha pogut desar la nota</string>
+
+    <!-- Capas / stack de ediciones -->
+    <string name="layers_title">Edicions</string>
+    <string name="edits_count">Edicions, %1$d</string>
+    <string name="histogram">Histograma</string>
+    <string name="histogram_hide">Amaga l\'histograma</string>
+    <string name="layers_empty">Encara no s\'ha aplicat cap edició.</string>
+    <string name="layer_show">Mostra la capa</string>
+    <string name="layer_hide">Amaga la capa</string>
+    <string name="layers_undo">Desfés</string>
+    <string name="layers_redo">Refés</string>
+    <string name="layers_revert">Reverteix-ho tot</string>
+    <string name="layer_delete">Suprimeix la capa</string>
+    <string name="layer_insert_after">Insereix després</string>
+    <string name="layer_insert_cancel">Cancel·la la inserció</string>
+    <string name="layers_copy">Copia les edicions</string>
+    <string name="layers_paste">Enganxa les edicions</string>
+    <string name="paste_message">Insereix afegeix les edicions copiades després del pas seleccionat, o a sobre de tot. Substitueix canvia totes les edicions actuals per aquestes.</string>
+    <string name="paste_insert">Insereix</string>
+    <string name="paste_replace">Substitueix</string>
+    <string name="brush_show_mask">Mostra la màscara</string>
+    <string name="layer_mask">Màscara de capa</string>
+    <string name="layer_mask_edit">Edita la màscara de capa</string>
+    <string name="mask_editing">Màscara: %1$s</string>
+    <string name="mask_hint">Pinta on s\'aplica aquesta capa. Sense traços s\'aplica a tota la foto.</string>
+    <string name="mask_hint_inverted">Pinta on NO s\'aplica aquesta capa.</string>
+    <string name="mask_invert">Inverteix</string>
+    <string name="mask_eraser">Goma</string>
+    <string name="brush_eraser">Goma</string>
+    <string name="mask_clear">Esborra la màscara</string>
+
+    <!-- Formatos de exportacion y valores con unidad -->
+    <string name="smoothing">Suavitzat</string>
+    <string name="warmth">Calidesa</string>
+    <string name="shadow_protect">Protecció d\'ombres</string>
+    <string name="highlight_protect">Protecció de llums</string>
+    <string name="tonal_protect_hint">La protecció fixa els extrems perquè el contrast no els retalli.</string>
+    <string name="hdr_nature">Natura</string>
+    <string name="hdr_people">Persones</string>
+    <string name="hdr_fine">Fi</string>
+    <string name="hdr_strong">Fort</string>
+    <string name="glow_soft">Suau</string>
+    <string name="glow_wide">Ampli</string>
+    <string name="glow_fine">Fi</string>
+    <string name="glow_warm">Càlid</string>
+    <string name="glow_cool">Fred</string>
+    <string name="blur_circular">Cercle</string>
+    <string name="blur_elliptical">El·lipse</string>
+    <string name="bokeh_off">Sense bokeh</string>
+    <string name="bokeh_disc">Bokeh rodó</string>
+    <string name="bokeh_hexagon">Bokeh hexagonal</string>
+    <string name="blur_linear">Lineal</string>
+    <string name="blur_radius">Zona nítida</string>
+    <string name="blur_transition">Transició</string>
+    <string name="blur_vignette">Enfosquiment de vores</string>
+    <string name="blur_angle">Angle</string>
+    <string name="blur_center_hint">Toca o arrossega el punt per moure la zona nítida. Pessiga per canviar-ne la mida i gira per rotar-la.</string>
+    <string name="value_percent">%1$s: %2$d%%</string>
+    <string name="layer_number">Capa %1$d</string>
+    <string name="editing_photo">Foto en edició</string>
+    <string name="no_preview">Sense previsualització</string>
+
+    <!-- In-app updates -->
+    <string name="update_check">Cerca actualitzacions</string>
+    <string name="update_checking">S\'està comprovant…</string>
+    <string name="update_available_row">Versió %1$s disponible</string>
+    <string name="update_available_title">Versió %1$s disponible</string>
+    <string name="update_download_install">Baixa i instal·la</string>
+    <string name="update_install">Instal·la</string>
+    <string name="update_release_page">Pàgina de la versió</string>
+    <string name="update_later">Més tard</string>
+    <string name="update_skip">Omet aquesta versió</string>
+    <string name="update_cancel">Cancel·la la baixada</string>
+    <string name="update_downloading">S\'està baixant… %1$d%%</string>
+    <string name="update_ready">Versió %1$s a punt per instal·lar</string>
+    <string name="update_up_to_date">Aquesta és la versió més recent</string>
+    <string name="update_check_failed">No s\'ha pogut connectar amb GitHub</string>
+    <string name="update_rate_limited">GitHub no accepta comprovacions ara mateix; torna-ho a provar més tard</string>
+    <string name="update_download_failed">La baixada ha fallat</string>
+    <string name="update_permission_title">Permet instal·lacions</string>
+    <string name="update_permission_message">Android necessita el teu permís perquè aquesta aplicació instal·li l\'actualització. Permet-ho a l\'opció del sistema que s\'obrirà ara.</string>
+    <string name="update_permission_open">Obre l\'opció</string>
+    <string name="font_sans">Sans</string>
+    <string name="font_sans_light">Fina</string>
+    <string name="font_sans_black">Negra</string>
+    <string name="font_condensed">Condensada</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_serif_bold">Serif negreta</string>
+    <string name="font_mono">Mono</string>
+    <string name="font_cursive">Cursiva</string>
+    <string name="text_preset_plain">Simple</string>
+    <string name="text_preset_bold">Negreta</string>
+    <string name="text_preset_headline">Titular</string>
+    <string name="text_preset_quote">Cita</string>
+    <string name="text_preset_typewriter">Màquina d\'escriure</string>
+    <string name="text_preset_outline">Contorn</string>
+    <string name="text_preset_stamp">Segell</string>
+    <string name="text_preset_subtitle">Subtítol</string>
+    <string name="text_opacity_percent">Opacitat: %1$d%%</string>
+    <string name="text_rotation_deg">Rotació: %1$s</string>
+    <string name="text_outline_percent">Contorn: %1$d%%</string>
+    <string name="text_invert">Calat</string>
+    <string name="text_invert_hint">El calat mostra la foto a través de les lletres en lloc de pintar-les.</string>
+    <string name="text_drag_hint">Arrossega la foto per moure el text on millor hi quedi, pessiga per canviar-ne la mida i gira dos dits per rotar-lo.</string>
+    <string name="text_placed_hint">El text és on l\'has arrossegat. Toca una posició de dalt per tornar-lo a col·locar.</string>
+    <string name="frame_solid">Sòlid</string>
+    <string name="frame_inset">Interior</string>
+    <string name="frame_double">Doble</string>
+    <string name="frame_rounded">Arrodonit</string>
+    <string name="frame_corners">Cantonades</string>
+    <string name="frame_film">Pel·lícula</string>
+    <string name="frame_polaroid">Instantània</string>
+    <string name="frame_hairline">Filet</string>
+    <string name="frame_variation">Variació %1$d de %2$d</string>
+    <string name="smart_fill">Emplenament intel·ligent</string>
+    <string name="smart_fill_hint">L\'emplenament intel·ligent copia trossos de la mateixa foto, de manera que la textura continua en lloc d\'estirar-se.</string>
+    <string name="drama_1">Drama 1</string>
+    <string name="drama_2">Drama 2</string>
+    <string name="drama_bright_1">Clar 1</string>
+    <string name="drama_bright_2">Clar 2</string>
+    <string name="drama_dark_1">Fosc 1</string>
+    <string name="drama_dark_2">Fosc 2</string>
+    <string name="vintage_classic">Clàssic</string>
+    <string name="vintage_faded">Esvaït</string>
+    <string name="vintage_warm">Càlid</string>
+    <string name="vintage_pink">Rosa</string>
+    <string name="vintage_cross">Procés creuat</string>
+    <string name="vintage_cool">Fred</string>
+    <string name="vintage_sepia">Sèpia</string>
+    <string name="vintage_magenta">Magenta</string>
+    <string name="vignette_blur">Desenfoca les vores</string>
+    <string name="vignette_strength">Vinyeta</string>
+    <string name="film_classic">Clàssic</string>
+    <string name="film_warm">Càlid</string>
+    <string name="film_cool">Fred</string>
+    <string name="film_faded">Esvaït</string>
+    <string name="film_punch">Intens</string>
+    <string name="film_green">Verd cine</string>
+    <string name="film_amber">Ambre</string>
+    <string name="film_pushed">Forçat</string>
+    <string name="retro_classic">Clàssic</string>
+    <string name="retro_sunset">Posta de sol</string>
+    <string name="retro_lomo">Lomo</string>
+    <string name="retro_faded">Velat</string>
+    <string name="retro_cold">Gèlid</string>
+    <string name="retro_violet">Violeta</string>
+    <string name="retro_bleach">Descolorit</string>
+    <string name="retro_toy">Càmera de joguina</string>
+    <string name="scratches">Ratllades</string>
+    <string name="light_leaks">Fuites de llum</string>
+    <string name="shuffle">Aleatori</string>
+    <string name="style_number">Estil</string>
+    <string name="grunge_classic">Clàssic</string>
+    <string name="grunge_damp">Humit</string>
+    <string name="grunge_concrete">Formigó</string>
+    <string name="grunge_paper">Paper</string>
+    <string name="grunge_rust">Rovell</string>
+    <string name="grunge_burnt">Cremat</string>
+    <string name="grunge_ashen">Cendrós</string>
+    <string name="grunge_toxic">Tòxic</string>
+    <string name="texture_strength">Textura</string>
+    <string name="blur_amount">Desenfocament</string>
+    <string name="noir_classic">Clàssic</string>
+    <string name="noir_hard">Dur</string>
+    <string name="noir_red">Filtre vermell</string>
+    <string name="noir_orange">Filtre taronja</string>
+    <string name="noir_green">Filtre verd</string>
+    <string name="noir_blue">Filtre blau</string>
+    <string name="noir_flat">Pla</string>
+    <string name="noir_silver">Plata</string>
+    <string name="wash">Rentat</string>
+    <string name="portrait_natural">Natural</string>
+    <string name="portrait_smooth">Suau</string>
+    <string name="portrait_bright">Lluminós</string>
+    <string name="portrait_glow">Resplendor</string>
+    <string name="portrait_matte">Mat</string>
+    <string name="portrait_warm">Càlid</string>
+    <string name="portrait_cool">Fred</string>
+    <string name="portrait_studio">Estudi</string>
+    <string name="skin_tone">To de pell</string>
+    <string name="skin_tone_from_style">De l\'estil</string>
+    <string name="skin_tone_none">Cap</string>
+    <string name="skin_tone_rosy">Rosat</string>
+    <string name="skin_smoothing">Suavitzat de pell</string>
+    <string name="eye_clarity">Claredat d\'ulls</string>
+    <string name="face_spotlight">Focus a la cara</string>
+    <string name="face_found">Cara detectada</string>
+    <string name="face_not_found">No s\'ha detectat cap cara: es treballa des del centre</string>
+    <string name="raw_no_preview">Aquest fitxer RAW no porta cap previsualització que es pugui obrir</string>
+    <string name="develop_failed">No s\'ha pogut revelar el RAW</string>
+    <string name="share">Comparteix</string>
+    <string name="share_style">Comparteix l\'estil</string>
+    <string name="share_style_message">%1$s viatja com el codi de sota. Escaneja\'l des de l\'altre mòbil, o envia el text.</string>
+    <string name="look_code">Codi de l\'estil</string>
+    <string name="look_scan_image">Llegeix un codi d\'una foto</string>
+    <string name="look_scan_none">Aquesta imatge no conté cap codi</string>
+    <string name="copy_code">Copia el codi</string>
+    <string name="code_copied">S\'ha copiat el codi</string>
+    <string name="look_too_long_for_qr">Aquest estil és massa llarg per a un codi llegible. Envia el text.</string>
+    <string name="import_style">Importa un estil</string>
+    <string name="import_style_message">Enganxa el codi d\'un estil compartit des d\'un altre mòbil.</string>
+    <string name="import_action">Importa</string>
+    <string name="look_read_ok">Llegit: %1$s</string>
+    <string name="look_name_taken">Ja tens un estil amb aquest nom. Canvia primer el nom de l\'altre.</string>
+    <string name="look_not_a_look">Aquest text no és un estil de revela.</string>
+    <string name="look_wrong_version">Aquest estil ve d\'una versió més nova de revela.</string>
+    <string name="look_corrupt">El codi està tallat o alterat. Torna\'l a copiar, sencer.</string>
+    <string name="look_bad_stack">El codi es llegeix, però no porta cap edició que es pugui aplicar.</string>
+    <string name="look_imported">Estil importat: %1$s</string>
+    <string name="backup">Còpia de seguretat</string>
+    <string name="backup_hint">Les teves sessions d\'edició, els estils desats i la configuració en un sol fitxer. No les fotos: aquestes no es copien mai, i les sessions apunten a fotos que ja són en aquest telèfon, de manera que si les restaures en un altre lloc no les trobaran.</string>
+    <string name="backup_export">Exporta</string>
+    <string name="backup_import">Importa</string>
+    <string name="backup_exported">Desat: %1$s i %2$s.</string>
+    <string name="backup_export_failed">No s\'ha pogut escriure la còpia de seguretat.</string>
+    <string name="backup_imported">Restaurat: %1$s. El que ja tenies no s\'ha tocat.</string>
+    <string name="backup_part_settings">la configuració</string>
+    <string name="backup_part_favourites">la barra d\'eines</string>
+    <string name="backup_part_hidden_layers">les capes amagades</string>
+    <string name="backup_import_nothing_new">No hi ha res de nou: ja ho tens tot.</string>
+    <string name="backup_import_restart">En tancar això, l\'aplicació es recarrega perquè aparegui la feina restaurada.</string>
+    <string name="backup_not_a_backup">Aquest fitxer no és una còpia de seguretat de revela.</string>
+    <string name="backup_too_new">Aquesta còpia de seguretat ve d\'una versió més nova de revela.</string>
+    <string name="backup_too_big">Aquest fitxer és massa gran per ser una còpia de seguretat de revela.</string>
+    <plurals name="backup_n_sessions">
+        <item quantity="one">%d sessió</item>
+        <item quantity="many">%d sessions</item>
+        <item quantity="other">%d sessions</item>
+    </plurals>
+    <plurals name="backup_n_looks">
+        <item quantity="one">%d estil</item>
+        <item quantity="many">%d estils</item>
+        <item quantity="other">%d estils</item>
+    </plurals>
+    <string name="relink_title">On és aquesta foto?</string>
+    <string name="relink_body">revela no pot accedir a la foto amb què es va fer aquesta sessió. Android no deixa que una aplicació conservi el permís per llegir una foto després d\'una còpia de seguretat o una reinstal·lació, així que cal tornar a concedir-lo. Les edicions estan a salvo: indica la foto i la sessió continuarà on era.</string>
+    <string name="relink_taken">Aquesta foto ja té la seva pròpia sessió, així que no s\'ha canviat cap de les dues. Tria una altra foto o cancel·la.</string>
+    <string name="relink_find">Cerca la foto</string>
+    <string name="relink_deleted_title">Has suprimit aquesta foto</string>
+    <string name="relink_deleted_body">Aquesta foto es va suprimir del dispositiu des de revela, així que no queda cap original on aplicar aquestes edicions. Les edicions, però, encara hi són: si en queda una còpia en algun lloc, indica-la i la sessió continuarà on era. Si no, pots eliminar la sessió de la biblioteca.</string>
+    <string name="relink_find_copy">Cerca una còpia</string>
+
+    <string name="param_horizontal">Horitzontal</string>
+    <string name="param_vertical">Vertical</string>
+    <string name="param_rotation">Rotació</string>
+    <string name="param_horizontal_rotation">Rotació horitzontal</string>
+    <string name="param_vertical_rotation">Rotació vertical</string>
+    <string name="param_pupil_size">Mida de la pupil·la</string>
+    <string name="param_smile">Somriure</string>
+    <string name="param_focal_length">Distància focal</string>
+    <string name="param_brush">Pinzell</string>
+    <string name="param_opacity">Opacitat</string>
+    <string name="param_size">Mida</string>
+    <string name="param_outline">Contorn</string>
+    <string name="param_thickness">Gruix</string>
+    <string name="param_quality">Qualitat</string>
+
+    <string name="tip_develop">Revela el sensor RAW: exposició, ombres, llums, contrast, estructura i color.</string>
+    <string name="tip_tune">Arrossega en vertical per triar un ajust i en horitzontal per canviar-ne el valor.</string>
+    <string name="tip_curves">Arrossega els punts. Corba la línia per recuperar ombres o llums.</string>
+    <string name="tip_tone">Ombres, tons mitjans i llums per separat: aixeca les ombres sense rentar els blancs.</string>
+    <string name="tip_vignette">Enfosqueix les cantonades per portar la mirada cap al subjecte.</string>
+    <string name="tip_heal">Pinta sobre una taca petita i s\'omplirà amb el que l\'envolta. Els traços curts funcionen millor.</string>
+    <string name="tip_crop">Arrossega fora del marc per dibuixar un retall nou; a dins, per moure\'l.</string>
+    <string name="tip_rotate">Gira en passos de 90 graus. El redreçament fi és a Retalla.</string>
+    <string name="tip_perspective">Arrossega les cantonades per corregir les verticals convergents.</string>
+    <string name="tip_expand">Estira una vora per fer créixer el llenç; s\'omple amb la vora o amb un mirall.</string>
+    <string name="tip_selective">Toca per posar un punt i ajustar només aquella zona. Fins a 8 punts.</string>
+    <string name="tip_brush">Pinta l\'efecte on el vulguis. Cada paràmetre és una capa pròpia.</string>
+    <string name="tip_headPose">Marca els dos ulls i la boca: posició, pupil·les, somriure i distància focal, només a la cara.</string>
+    <string name="tip_bnw">Tria el filtre segons el color d\'origen: el vermell afavoreix la pell, el blau enfosqueix els cels.</string>
+    <string name="tip_whiteBalance">Temperatura cap a l\'ambre o el blau; la tonalitat corregeix dominants verdes i magentes.</string>
+    <string name="tip_details">L\'estructura dona cos a la textura; la nitidesa és més agressiva.</string>
+    <string name="tip_hdr">Comprimeix el rang: conserva el cel i les ombres en la mateixa presa.</string>
+    <string name="tip_grain" formatted="false">Gra determinista semblant al de pel·lícula. Al 100% es nota sobretot a les ombres.</string>
+    <string name="tip_glow">Resplendor suau en mode trama: afavoreix els retrats sense perdre detall.</string>
+    <string name="tip_lensBlur">Desenfoca en cercle al voltant d\'un centre que pots moure.</string>
+    <string name="tip_doubleExpo">Col·loca la segona foto, tria la fusió i baixa l\'opacitat.</string>
+    <string name="tip_textOverlay" formatted="false">Text sobre la foto amb mida i posició. Prova de baixar-lo al 40%.</string>
+    <string name="tip_frame">Un marc fi separa la foto del fons de la pantalla.</string>
+    <string name="tip_tonalContrast">Ombres, tons mitjans i llums per separat: aixeca les ombres sense rentar els blancs.</string>
+    <string name="tip_drama">Contrast dramàtic amb cos als tons mitjans. A mitja intensitat no s\'empasta.</string>
+    <string name="tip_vintage">Calidesa i negres aixecats, com una còpia antiga.</string>
+    <string name="tip_grainyFilm">Blanc i negre d\'alt contrast amb molt de gra.</string>
+    <string name="tip_retrolux">Tons de procés creuat i llums suaus: vigila la pell.</string>
+    <string name="tip_grunge">Textura bruta i dessaturada per a escenes dures.</string>
+    <string name="tip_noir">Blanc i negre amb negres profunds i una vinyeta.</string>
+    <string name="tip_portrait">Pell suau i càlida, pensada per a retrats a l\'exterior.</string>
+    <string name="tip_looks">Els estils són ajustos complets: apila\'ls o crea el teu amb +.</string>
+    <string name="tip_new_step">Cada visita afegeix un pas nou. Per canviar-ne un, toca\'l a Edicions.</string>
+</resources>

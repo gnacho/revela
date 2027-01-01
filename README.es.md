@@ -55,7 +55,7 @@ Snapseed es el editor al que volvía siempre, y lleva años a medio gas: alguna 
 - **Abre DNG** leyendo la previa incrustada, que es lo que hace que un raw de 50 MB se abra en lo que tarda un JPEG.
 - **Exporta** a JPEG o PNG en `Imágenes/revela`, arrastrando el EXIF de la cámara y de autoría y dejando la orientación ya aplicada. Lo único que no viaja es la ubicación, [a propósito](#privacidad-y-actualizaciones).
 - **Copia de seguridad en un fichero tuyo**: desde Ajustes se exportan tus sesiones, miniaturas, estilos guardados y preferencias a un único zip, donde tú decidas dejarlo, y se vuelve a importar sin pisar nada de lo que ya tengas. Tus fotos no van dentro, que es por lo que ocupa tan poco. Android no deja que una aplicación se lleve el permiso para leer una foto al reinstalar, así que una sesión restaurada te pide señalar su foto una vez y luego sigue donde estaba.
-- **Inglés y español**, claro y oscuro y seguir al sistema, todo desde Ajustes.
+- **16 idiomas** (inglés, español, alemán, francés, italiano, portugués de Brasil, catalán, neerlandés, polaco, ruso, ucraniano, turco, japonés, chino simplificado, coreano e indonesio), claro y oscuro y seguir al sistema, todo desde Ajustes. Solo el inglés y el español están escritos a mano. El resto son traducciones asistidas por máquina que aún no ha revisado ningún hablante nativo, así que cualquier corrección es bienvenida como issue o PR.
 
 ## Capturas
 

@@ -17,6 +17,7 @@ import app.revela.core.EditStack
 import app.revela.core.FramePipeline
 import app.revela.core.GeometryMath
 import app.revela.core.GeometryModel
+import app.revela.core.writeImage
 import androidx.core.graphics.scale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -320,7 +321,7 @@ object ExportProcessor {
             // usar y tirar - se recicla tres lineas mas abajo - asi que el aviso no viaja
             // a ningun sitio.
             if (options.png) cropped.setHasAlpha(false)
-            temp.outputStream().use { fos ->
+            temp.writeImage { fos ->
                 if (options.png) {
                     cropped.compress(Bitmap.CompressFormat.PNG, 100, fos)
                 } else {
@@ -346,10 +347,16 @@ object ExportProcessor {
                 "perf export=${android.os.SystemClock.elapsedRealtime() - t0}ms total"
             )
             android.util.Log.i("revela", "export: insert ok -> $target")
-            resolver.openOutputStream(target)?.use { os ->
-                temp.inputStream().use { it.copyTo(os) }
-            } ?: error("no se pudo escribir en MediaStore")
-            temp.delete()
+            try {
+                resolver.openOutputStream(target)?.use { os ->
+                    temp.inputStream().use { it.copyTo(os) }
+                } ?: error("no se pudo escribir en MediaStore")
+            } catch (e: Exception) {
+                resolver.delete(target, null, null)
+                throw e
+            } finally {
+                temp.delete()
+            }
             val done = ContentValues().apply {
                 put(MediaStore.Images.Media.IS_PENDING, 0)
             }
