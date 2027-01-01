@@ -238,7 +238,7 @@
     <string name="save_style_message">Guarda los ajustes actuales como estilo reutilizable.</string>
     <string name="save_style_position_bound">El curado, el pincel, el selectivo y la pose se quedan en esta foto: son sitios de ella, y un estilo va a otras fotos.</string>
     <string name="name">Nombre</string>
-    <string name="reading">Leyendo...</string>
+    <string name="reading">Leyendo…</string>
     <string name="no_image_open">No hay imagen abierta.</string>
     <string name="dimensions">Dimensiones: %1$d x %2$d\n</string>
     <string name="exif_capture_date">Fecha de captura</string>
@@ -620,11 +620,11 @@
     <string name="tip_whiteBalance">Temperatura hacia ámbar o azul; el tinte corrige el verde y el magenta.</string>
     <string name="tip_details">Estructura da cuerpo a las texturas; el enfoque es más agresivo.</string>
     <string name="tip_hdr">Comprime el rango: recupera cielo y sombras en la misma foto.</string>
-    <string name="tip_grain">Grano determinista, como el de la película. A 100% se ve sobre todo en sombras.</string>
+    <string name="tip_grain" formatted="false">Grano determinista, como el de la película. A 100% se ve sobre todo en sombras.</string>
     <string name="tip_glow">Brillo suave por pantalla: favorece los retratos sin perder detalle.</string>
     <string name="tip_lensBlur">Desenfoca en círculo alrededor de un centro que puedes mover.</string>
     <string name="tip_doubleExpo">Coloca la segunda foto, ajusta la mezcla y baja la opacidad.</string>
-    <string name="tip_textOverlay">Texto sobre la foto con tamaño y posición. Prueba a bajarlo al 40%.</string>
+    <string name="tip_textOverlay" formatted="false">Texto sobre la foto con tamaño y posición. Prueba a bajarlo al 40%.</string>
     <string name="tip_frame">Un marco fino separa la foto del fondo de la pantalla.</string>
     <string name="tip_tonalContrast">Sombras, medios y luces por separado: sube las sombras sin lavar los blancos.</string>
     <string name="tip_drama">Contraste dramático con cuerpo en los medios. A media intensidad no empasta.</string>
@@ -635,5 +635,5 @@
     <string name="tip_noir">Blanco y negro con negros profundos y viñeta.</string>
     <string name="tip_portrait">Piel suave y cálida, pensado para retratos en exterior.</string>
     <string name="tip_looks">Los estilos son ajustes completos: apílalos o crea el tuyo con +.</string>
-    <string name="tip_new_step">Cada visita añade un paso nuevo. Para retocar uno, tócalo en Ver modificaciones.</string>
+    <string name="tip_new_step">Cada visita añade un paso nuevo. Para retocar uno, tócalo en Modificaciones.</string>
 </resources>

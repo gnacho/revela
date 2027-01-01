@@ -238,7 +238,7 @@
     <string name="save_style_message">Saves the current adjustments as a reusable style.</string>
     <string name="save_style_position_bound">Healing, brush, selective and head pose stay with this photo: they are places on it, and a style goes on other photos.</string>
     <string name="name">Name</string>
-    <string name="reading">Reading...</string>
+    <string name="reading">Reading…</string>
     <string name="no_image_open">No image open.</string>
     <string name="dimensions">Dimensions: %1$d x %2$d\n</string>
     <string name="exif_capture_date">Capture date</string>
@@ -625,11 +625,11 @@
     <string name="tip_whiteBalance">Temperature towards amber or blue; tint fixes green and magenta casts.</string>
     <string name="tip_details">Structure adds body to texture; sharpening is more aggressive.</string>
     <string name="tip_hdr">Compresses the range: keep the sky and the shadows in the same shot.</string>
-    <string name="tip_grain">Deterministic film-like grain. At 100% it shows most in the shadows.</string>
+    <string name="tip_grain" formatted="false">Deterministic film-like grain. At 100% it shows most in the shadows.</string>
     <string name="tip_glow">Soft screen-blend glow: flatters portraits without losing detail.</string>
     <string name="tip_lensBlur">Blurs in a circle around a centre you can move.</string>
     <string name="tip_doubleExpo">Place the second photo, pick the blend and lower the opacity.</string>
-    <string name="tip_textOverlay">Text over the photo with size and position. Try dropping it to 40%.</string>
+    <string name="tip_textOverlay" formatted="false">Text over the photo with size and position. Try dropping it to 40%.</string>
     <string name="tip_frame">A thin frame separates the photo from the screen background.</string>
     <string name="tip_tonalContrast">Shadows, midtones and highlights separately: lift the shadows without washing the whites.</string>
     <string name="tip_drama">Dramatic contrast with body in the midtones. Half strength keeps it from mushing.</string>
@@ -640,5 +640,5 @@
     <string name="tip_noir">Black and white with deep blacks and a vignette.</string>
     <string name="tip_portrait">Soft, warm skin, made for outdoor portraits.</string>
     <string name="tip_looks">Looks are complete adjustments: stack them or create your own with +.</string>
-    <string name="tip_new_step">Each visit adds a new step. To change one, tap it in View edits.</string>
+    <string name="tip_new_step">Each visit adds a new step. To change one, tap it in Edits.</string>
 </resources>
