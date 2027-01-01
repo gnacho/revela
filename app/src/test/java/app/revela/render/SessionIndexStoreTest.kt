@@ -678,6 +678,25 @@ class SessionIndexStoreTest {
     }
 
     @Test
+    fun `al caducar una sesion solo se borran sus propios ficheros`() {
+        val dir = tmpDir()
+        val other = File(dir, "otro.txt").apply { writeText("x") }
+        fun save(n: Int) = SessionIndexStore.upsert(
+            dir, "content://media/external/images/media/$n", stackWithExposure(), GeometryModel(), now = n.toLong()
+        )
+        val first = save(1)
+        SessionIndexStore.saveThumb(dir, first, byteArrayOf(1))
+        val index = File(dir, "revela_index.json")
+        index.writeText(index.readText().replace("thumbs/$first.png", "otro.txt"))
+
+        (2..SessionIndexStore.MAX_SESSIONS + 1).forEach(::save)
+
+        assertTrue(SessionIndexStore.list(dir).none { it.id == first })
+        assertTrue(other.exists())
+        assertFalse(File(dir, "thumbs/$first.png").exists())
+    }
+
+    @Test
     fun `un indice cortado no pierde las demas sesiones`() {
         val dir = tmpDir()
         fun save(n: Int) = SessionIndexStore.upsert(

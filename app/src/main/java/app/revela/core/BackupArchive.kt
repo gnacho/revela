@@ -271,11 +271,13 @@ object BackupArchive {
             }
             File(dir, "sessions").mkdirs()
             File(File(dir, "sessions"), "${entry.id}.json").writeBytes(body)
-            files["thumbs/${entry.id}.png"]?.let {
+            val thumbName = "thumbs/${entry.id}.png"
+            val thumb = files[thumbName]
+            if (thumb != null) {
                 File(dir, "thumbs").mkdirs()
-                File(File(dir, "thumbs"), "${entry.id}.png").writeBytes(it)
+                File(dir, thumbName).writeBytes(thumb)
             }
-            merged += entry
+            merged += entry.copy(thumbPath = if (thumb != null) thumbName else "")
             added++
         }
 
