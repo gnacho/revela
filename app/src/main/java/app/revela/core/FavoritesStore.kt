@@ -24,7 +24,7 @@ object FavoritesStore {
 
     fun save(dir: File, ids: List<String>) {
         runCatching {
-            File(dir, FILE).writeText(json.encodeToString(ListSerializer(String.serializer()), ids))
+            File(dir, FILE).writeAtomic(json.encodeToString(ListSerializer(String.serializer()), ids))
         }
     }
 }
