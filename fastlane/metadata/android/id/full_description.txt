@@ -1,0 +1,33 @@
+revela adalah editor foto yang bekerja seperti Snapseed: Anda mengetuk sebuah alat, lalu menyeret di atas foto untuk menyesuaikannya. Seret secara vertikal untuk memilih parameter, dan secara horizontal untuk mengatur nilainya. Foto Anda tidak pernah keluar dari ponsel, tidak perlu membuat akun, dan foto asli Anda tidak pernah ditimpa.
+
+Aplikasi ini sengaja dibuat sebagai klon, ditulis dari nol. Tidak ada kode atau aset milik Google maupun Nik Software di dalamnya; nama-nama alatnya sengaja disamakan agar siapa pun yang pindah dari Snapseed langsung merasa familier. Seluruh alur pemrosesan gambar ditulis dalam Kotlin murni yang berjalan di CPU, tanpa shader GPU dan tanpa pustaka native.
+
+<b>29 alat</b>
+
+* Sesuaikan gambar: eksposur, kontras, saturasi, suasana, sorotan, bayangan, suhu, dan rona, dengan histogram langsung dan Otomatis sekali ketuk
+* Detail, Kurva (per kanal dan luminans), White balance dengan Otomatis dan pipet, Kontras nada, HDR scape, Glamour glow, Drama, Vintage, Film berbutir, Butiran film, Retrolux, Grunge, Noir, Blur lensa, Vignet
+* Pangkas, Putar, Perspektif dengan empat mode, Perluas dengan isian berulang, cermin, atau warna polos
+* Selektif: hingga delapan titik kontrol, masing-masing hanya memengaruhi warna yang mirip dengan warna di bawahnya
+* Kuas: eksposur, saturasi, suhu, dodge & burn, masing-masing di lapisannya sendiri
+* Penyembuhan: olesi noda, lalu area itu akan diisi dengan inpainting difusi
+* Potret dan Pose kepala, bekerja dari titik penanda yang Anda tempatkan sendiri, sehingga tidak ada model yang perlu diunduh
+* Hitam putih dengan enam filter warna dan lima preset cuci film
+* Eksposur ganda dengan delapan mode campuran, Teks, dan Bingkai
+
+<b>Di luar alat</b>
+
+* Tampilan: karosel preset yang dirender dari foto Anda sendiri, dan setiap kumpulan penyesuaian bisa disimpan sebagai tampilan dengan nama sendiri
+* Bagikan tampilan sebagai teks atau kode QR yang dibuat di perangkat. Penerimanya mendapatkan hasil edit Anda, bukan foto Anda
+* Panel lapisan di atas tumpukan edit: sembunyikan, ubah, atau hapus alat apa pun, dan beri mask pada lapisan mana pun agar hanya berlaku di area yang Anda sapukan kuas
+* Setiap foto yang diedit menyimpan sesinya, jadi saat dibuka lagi seminggu kemudian, Anda langsung kembali ke titik terakhir
+* Membuka DNG dengan membaca pratinjau tertanamnya, sehingga file RAW 50 MB terbuka secepat JPEG
+* Ekspor ke JPEG atau PNG dengan data EXIF tetap terbawa
+* 16 bahasa, tema terang, gelap, dan mengikuti sistem
+
+<b>Privasi</b>
+
+Tanpa analitik, tanpa laporan kerusakan, tanpa iklan, tanpa akun. Build ini dikompilasi tanpa pembaru bawaan aplikasi karena pembaruan ditangani oleh F-Droid, dan bersamanya izin INTERNET juga dihapus: aplikasi ini sama sekali tidak bisa mengakses jaringan.
+
+Ada satu hal yang keluar dari ponsel, dan yang melakukannya adalah sistem, bukan aplikasi. Jika cadangan Android aktif, sistem menyalin empat file ke Google Drive Anda: pengaturan, favorit, item tersembunyi, dan tampilan yang Anda simpan, dienkripsi end-to-end dengan PIN perangkat Anda. Foto, sesi edit, dan thumbnail sengaja tidak disertakan. Anda dapat menonaktifkannya untuk revela di pengaturan Android.
+
+Jika Anda lebih suka menyimpan salinan sendiri, menu Pengaturan dapat mengekspor sesi, tampilan tersimpan, dan preferensi Anda ke dalam satu file di lokasi pilihan Anda, lalu mengimpornya kembali tanpa menimpa apa pun yang sudah ada. Foto Anda tidak pernah disertakan di dalamnya.

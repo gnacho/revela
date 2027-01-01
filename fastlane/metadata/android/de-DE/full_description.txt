@@ -1,0 +1,33 @@
+revela ist ein Fotoeditor, der so funktioniert wie Snapseed: Du tippst auf ein Werkzeug und ziehst dann auf dem Foto, um es anzupassen. Senkrecht wählst du den Parameter, waagerecht stellst du ihn ein. Deine Fotos verlassen das Telefon nie, du musst kein Konto anlegen, und das Ausgangsfoto wird nie überschrieben.
+
+revela ist ein bewusster Klon, von Grund auf neu geschrieben. Es enthält weder Code noch Grafiken von Google oder Nik Software. Die Werkzeugnamen sind absichtlich dieselben, damit sich jeder, der von Snapseed kommt, sofort zurechtfindet. Die gesamte Bildverarbeitung ist reines Kotlin auf der CPU, ohne GPU-Shader und ohne native Bibliotheken.
+
+<b>29 Werkzeuge</b>
+
+* Feinabstimmung: Belichtung, Kontrast, Sättigung, Atmosphäre, Lichter, Schatten, Temperatur und Tönung, mit Live-Histogramm und Auto per Fingertipp
+* Details, Kurven (pro Kanal und für die Luminanz), Weißabgleich mit Auto und Pipette, Tonwertkontrast, HDR Scape, Glamour Glow, Drama, Vintage, Grobkörniger Film, Filmkorn, Retrolux, Grunge, Noir, Objektivunschärfe, Vignette
+* Zuschneiden, Drehen, Perspektive in vier Modi, Erweitern mit wiederholter, gespiegelter oder einfarbiger Füllung
+* Selektiv: bis zu acht Kontrollpunkte, die jeweils nur Farben verändern, die der Farbe darunter ähneln
+* Pinsel: Belichtung, Sättigung, Temperatur, Abwedeln und Nachbelichten, jeweils auf einer eigenen Ebene
+* Reparieren: Übermale einen Makel, und er wird per Diffusions-Inpainting aufgefüllt
+* Porträt und Kopfhaltung, anhand von Markierungspunkten, die du selbst setzt, sodass kein Modell heruntergeladen werden muss
+* Schwarzweiß mit sechs Farbfiltern und fünf Entwicklungsvorgaben
+* Doppelbelichtung mit acht Mischmodi, Text und Rahmen
+
+<b>Rund um die Werkzeuge</b>
+
+* Stile: ein Karussell von Vorgaben, berechnet aus deinem eigenen Foto, und jede Kombination von Anpassungen lässt sich als benannter Stil speichern
+* Teile einen Stil als Text oder als QR-Code, direkt auf dem Gerät erzeugt. Dein Gegenüber bekommt deine Bearbeitung, nicht dein Foto
+* Eine Ebenenansicht über dem Bearbeitungsstapel: Blende jedes Werkzeug aus, passe es an oder entferne es, und maskiere jede Ebene, damit sie nur dort wirkt, wo du malst
+* Jedes bearbeitete Foto behält seine Sitzung, sodass du beim erneuten Öffnen eine Woche später genau dort weitermachst, wo du aufgehört hast
+* Öffnet DNG über die eingebettete Vorschau, deshalb öffnet sich ein 50-MB-Raw so schnell wie ein JPEG
+* Exportiert als JPEG oder PNG und übernimmt die EXIF-Daten
+* 16 Sprachen, helles und dunkles Design oder wie das System
+
+<b>Datenschutz</b>
+
+Keine Analyse, keine Absturzberichte, keine Werbung, keine Konten. Dieser Build wird ohne den app-eigenen Updater kompiliert, weil F-Droid die Updates übernimmt, und mit ihm entfällt die Berechtigung INTERNET: Die App kann das Netz überhaupt nicht erreichen.
+
+Eine Sache verlässt das Telefon doch, und zwar durch das System, nicht durch die App. Wenn die Android-Sicherung aktiviert ist, kopiert sie vier Dateien in dein Google Drive: deine Einstellungen, deine Favoriten, deine ausgeblendeten Elemente und deine gespeicherten Stile, Ende-zu-Ende-verschlüsselt mit der PIN deines Geräts. Fotos, Bearbeitungssitzungen und Miniaturansichten sind bewusst davon ausgenommen. Du kannst die Sicherung für revela in den Android-Einstellungen abschalten.
+
+Wenn du lieber eine eigene Kopie behältst, exportiert revela in den Einstellungen deine Sitzungen, gespeicherten Stile und Präferenzen in eine einzige Datei, wo immer du sie ablegen willst, und importiert sie wieder, ohne etwas zu überschreiben, das du schon hast. Deine Fotos sind nie darin enthalten.

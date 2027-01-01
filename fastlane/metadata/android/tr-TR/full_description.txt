@@ -1,0 +1,33 @@
+revela, Snapseed gibi çalışan bir fotoğraf düzenleyicidir: bir araca dokunur, ardından ayarlamak için parmağınızı fotoğrafın üzerinde sürüklersiniz. Dikey sürükleme parametreyi seçer, yatay sürükleme değerini belirler. Fotoğraflarınız telefondan hiç çıkmaz, hesap oluşturmanız gerekmez ve başladığınız orijinal fotoğrafın üzerine asla yazılmaz.
+
+Bilinçli olarak sıfırdan yazılmış bir klondur. İçinde Google'a veya Nik Software'e ait hiçbir kod ya da varlık yoktur; araç adları, Snapseed'den gelen herkes kendini evinde hissetsin diye bilerek aynı tutulmuştur. Görüntü işleme hattının tamamı CPU üzerinde çalışan saf Kotlin ile yazılmıştır; GPU gölgelendiricisi veya yerel kütüphane kullanılmaz.
+
+<b>29 araç</b>
+
+* Görüntü ayarı: pozlama, kontrast, doygunluk, ambiyans, açık tonlar, gölgeler, sıcaklık ve renk tonu; canlı histogram ve tek dokunuşla Otomatik
+* Ayrıntılar, Eğriler (kanal başına ve parlaklık), Otomatik ve damlalıklı Beyaz dengesi, Ton kontrastı, HDR manzara, Cazibe parıltısı, Drama, Vintage, Grenli film, Film greni, Retrolux, Grunge, Noir, Lens bulanıklığı, Vinyet
+* Kırp, Döndür, dört modlu Perspektif, tekrarlanan, yansıtılan veya düz dolgulu Genişlet
+* Seçmeli: her biri yalnızca altındaki renge benzeyen renkleri etkileyen en fazla sekiz kontrol noktası
+* Fırça: pozlama, doygunluk, sıcaklık, açma ve yakma; her biri kendi katmanında
+* Düzeltme: bir kusurun üzerini boyayın, difüzyon tabanlı onarımla doldurulsun
+* Portre ve Baş pozu, kendi yerleştirdiğiniz yüz noktalarıyla çalışır; bu yüzden indirilecek bir model yoktur
+* Altı renk filtresi ve beş film banyosu ön ayarıyla S/B
+* Sekiz karıştırma moduyla Çift pozlama, Metin ve Çerçeveler
+
+<b>Araçların ötesinde</b>
+
+* Stiller: kendi fotoğrafınız üzerinde oluşturulan ön ayarlardan bir karusel; istediğiniz ayar setini adlandırılmış bir stil olarak kaydedebilirsiniz
+* Bir stili metin olarak veya cihazda oluşturulan bir QR kodla paylaşın. Karşı taraf fotoğrafınızı değil, düzenlemenizi alır
+* Düzenleme yığını üzerinde bir katmanlar paneli: herhangi bir aracı gizleyin, değiştirin veya kaldırın; herhangi bir katmanı maskeleyerek yalnızca fırçayla boyadığınız yerde uygulanmasını sağlayın
+* Düzenlenen her fotoğraf kendi oturumunu saklar; bir hafta sonra yeniden açtığınızda tam kaldığınız yerden devam edersiniz
+* DNG dosyalarını gömülü önizlemeyi okuyarak açar; böylece 50 MB'lık bir RAW, bir JPEG kadar hızlı açılır
+* JPEG veya PNG olarak dışa aktarır, EXIF verilerini korur
+* 16 dil; açık, koyu ve sistemi izleyen tema
+
+<b>Gizlilik</b>
+
+Analiz yok, çökme raporu yok, reklam yok, hesap yok. Güncellemeleri F-Droid yaptığı için bu sürüm uygulamanın kendi güncelleyicisi olmadan derlenmiştir; onunla birlikte INTERNET izni de kaldırılmıştır: uygulama ağa hiçbir şekilde erişemez.
+
+Telefondan çıkan tek bir şey var ve bunu uygulama değil, sistem yapar. Android yedeklemesi açıksa dört dosya Google Drive'ınıza kopyalanır: ayarlarınız, favorileriniz, gizlediğiniz öğeler ve kaydettiğiniz stiller; hepsi cihazınızın PIN'iyle uçtan uca şifrelenir. Fotoğraflar, düzenleme oturumları ve küçük resimler bilerek bunun dışında tutulur. Bunu Android ayarlarından revela için kapatabilirsiniz.
+
+Kendi kopyanızı saklamayı tercih ederseniz Ayarlar bölümü oturumlarınızı, kaydettiğiniz stilleri ve tercihlerinizi seçtiğiniz yere tek bir dosya olarak dışa aktarır ve mevcut hiçbir şeyin üzerine yazmadan geri içe aktarır. Fotoğraflarınız asla bu dosyada yer almaz.

@@ -1,0 +1,33 @@
+revela to edytor zdjęć, który działa tak jak Snapseed: dotykasz narzędzia, a potem przeciągasz palcem po zdjęciu, żeby je dostosować. W pionie wybierasz parametr, w poziomie ustawiasz jego wartość. Twoje zdjęcia nigdy nie opuszczają telefonu, nie trzeba zakładać konta, a oryginalne zdjęcie nigdy nie jest nadpisywane.
+
+To celowy klon, napisany od zera. Nie zawiera kodu ani zasobów Google czy Nik Software. Nazwy narzędzi są takie same celowo, żeby każdy, kto przychodzi ze Snapseed, od razu wiedział, gdzie co jest. Całe przetwarzanie obrazu to czysty Kotlin działający na CPU, bez shaderów GPU i bez bibliotek natywnych.
+
+<b>29 narzędzi</b>
+
+* Dostrajanie zdjęcia: ekspozycja, kontrast, nasycenie, atmosfera, światła, cienie, temperatura i odcień, z histogramem na żywo i funkcją Auto jednym dotknięciem
+* Szczegóły, Krzywe (dla każdego kanału i luminancji), Balans bieli z trybem Auto i pipetą, Kontrast tonalny, HDR Scape, Blask glamour, Dramatyzm, Vintage, Ziarnisty film, Ziarno filmu, Retrolux, Grunge, Noir, Rozmycie soczewki, Winieta
+* Kadrowanie, Obracanie, Perspektywa w czterech trybach, Rozszerzanie z wypełnieniem powielonym, lustrzanym lub jednolitym
+* Selektywne: do ośmiu punktów kontrolnych, z których każdy zmienia tylko kolory podobne do tego pod nim
+* Pędzel: ekspozycja, nasycenie, temperatura, rozjaśnianie i ściemnianie, każde na osobnej warstwie
+* Poprawianie: zamaluj skazę, a zostanie wypełniona metodą dyfuzji
+* Portret i Poza głowy, na podstawie punktów, które rozmieszczasz sam, więc nie trzeba pobierać żadnego modelu
+* Czarno-białe z sześcioma filtrami kolorów i pięcioma ustawieniami wywoływania
+* Podwójna ekspozycja z ośmioma trybami mieszania, Tekst i Ramki
+
+<b>Wokół narzędzi</b>
+
+* Style: karuzela ustawień wstępnych generowanych na podstawie Twojego zdjęcia, a każdy zestaw korekt można zapisać jako nazwany styl
+* Udostępniaj styl jako tekst lub kod QR, generowany na urządzeniu. Odbiorca dostaje Twoją edycję, a nie Twoje zdjęcie
+* Panel warstw nad stosem edycji: ukryj, popraw lub usuń dowolne narzędzie i nałóż maskę na dowolną warstwę, żeby działała tylko tam, gdzie malujesz
+* Każde edytowane zdjęcie zachowuje swoją sesję, więc otwierając je tydzień później, wracasz dokładnie tam, gdzie skończyłeś
+* Otwiera pliki DNG, odczytując osadzony podgląd, dzięki czemu raw o rozmiarze 50 MB otwiera się tak szybko jak JPEG
+* Eksportuje do JPEG lub PNG, zachowując dane EXIF
+* 16 języków, motyw jasny, ciemny lub zgodny z systemem
+
+<b>Prywatność</b>
+
+Bez analityki, bez raportów o awariach, bez reklam, bez kont. Ta wersja jest kompilowana bez wbudowanego mechanizmu aktualizacji aplikacji, bo aktualizacjami zajmuje się F-Droid, a razem z nim znika uprawnienie INTERNET: aplikacja w ogóle nie ma dostępu do sieci.
+
+Jedna rzecz jednak opuszcza telefon, ale robi to system, a nie aplikacja. Jeśli masz włączoną kopię zapasową Androida, kopiuje ona cztery pliki na Twój Google Drive: Twoje ustawienia, ulubione, ukryte elementy i zapisane style, zaszyfrowane end-to-end kodem PIN urządzenia. Zdjęcia, sesje edycji i miniatury są z niej celowo wyłączone. Możesz ją wyłączyć dla revela w ustawieniach Androida.
+
+Jeśli wolisz mieć własną kopię, w Ustawieniach możesz wyeksportować swoje sesje, zapisane style i preferencje do jednego pliku, w wybranym przez siebie miejscu, a potem zaimportować go z powrotem bez nadpisywania niczego, co już masz. Twoich zdjęć nigdy w nim nie ma.

@@ -1,0 +1,33 @@
+revela és un editor de fotos que funciona com funciona Snapseed: toques una eina i arrossegues sobre la foto per ajustar-la. En vertical tries el paràmetre, en horitzontal l'ajustes. Les teves fotos no surten mai del telèfon, no cal crear cap compte i la foto de partida no es toca mai.
+
+És un clon deliberat, escrit des de zero. No porta codi ni recursos de Google ni de Nik Software. Els noms de les eines sí que són els seus, a propòsit, perquè qui vingui de Snapseed sàpiga on és. Tot el motor d'imatge és Kotlin pur sobre la CPU, sense shaders de GPU i sense biblioteques natives.
+
+<b>29 eines</b>
+
+* Ajusta la imatge: exposició, contrast, saturació, ambient, llums, ombres, temperatura i tint, amb histograma en directe i un Auto d'un toc
+* Detalls, Corbes (per canal i de luminància), Balanç de blancs amb Auto i comptagotes, Contrast tonal, HDR-scape, Brillantor glamur, Drama, Vintage, Pel·lícula granulada, Gra, Retrolux, Grunge, Noir, Desenfocament, Vinyeta
+* Retalla, Gira, Perspectiva en quatre modes, Amplia amb emplenament replicat, en mirall o pla
+* Selectiu: fins a vuit punts de control, cadascun tocant només els colors semblants al que té a sota
+* Pinzell: exposició, saturació, temperatura, sobreexposar i subexposar, cadascun a la seva capa
+* Corrector: pintes sobre una taca i s'omple per difusió
+* Retrat i Posició del cap, a partir de punts que col·loques tu, així que no cal descarregar cap model
+* Blanc i negre amb sis filtres de color i cinc revelats
+* Doble exposició amb vuit modes de fusió, Text i Marcs
+
+<b>Al voltant de les eines</b>
+
+* Estils: un carrusel de predefinits generats amb la teva pròpia foto, i qualsevol conjunt d'ajustos es pot desar com a estil amb nom
+* Comparteix un estil com a text o com a codi QR, generat al mateix telèfon. Qui el rep es queda amb la teva edició, no amb la teva foto
+* Un full de capes sobre la pila d'edicions: amaga, retoca o treu qualsevol eina, i emmascara una capa perquè només s'apliqui on la pintis
+* Cada foto editada desa la seva sessió, així que si la tornes a obrir una setmana després et trobes just on ho havies deixat
+* Obre DNG llegint la previsualització incrustada, que és el que fa que un raw de 50 MB s'obri tan de pressa com un JPEG
+* Exporta a JPEG o PNG, conservant l'EXIF
+* 16 idiomes, tema clar, fosc o segons el sistema
+
+<b>Privadesa</b>
+
+Sense analítiques, sense informes d'errors, sense publicitat i sense comptes. Aquesta compilació no porta l'actualitzador propi de l'aplicació, perquè de les actualitzacions ja se n'encarrega F-Droid, i amb ell se'n va el permís INTERNET: no pot sortir a la xarxa de cap manera.
+
+Hi ha una cosa que sí que surt del telèfon, i ho fa el sistema, no l'aplicació. Si tens activada la còpia de seguretat d'Android, copia quatre fitxers al teu Google Drive: la teva configuració, els teus preferits, els teus elements amagats i els teus estils desats, xifrats d'extrem a extrem amb el PIN del dispositiu. Les fotos, les sessions d'edició i les miniatures en queden fora a propòsit. La pots desactivar per a revela a la configuració d'Android.
+
+Si prefereixes guardar-te la teva pròpia còpia, des de Configuració pots exportar les sessions, els estils desats i les preferències a un sol fitxer, on tu triïs, i tornar-lo a importar sense sobreescriure res del que ja tinguis. Les teves fotos no hi van mai.
